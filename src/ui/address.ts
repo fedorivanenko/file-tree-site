@@ -1,0 +1,52 @@
+// The address holds everything that is open, folders and files alike:
+//   /software/kbs/                      that entry and the folders around it
+//   /?open=collabs,collabs/alkamind,CONTACT        any other combination
+// A search is added as `q`, and `result` when it is not at the first one.
+// Folders that are only open to reveal a result are not part of the address;
+// they follow from the search.
+import { canonical } from "../content/paths.ts";
+
+type Values = Record<string, string | undefined>;
+
+/** Plain text values, unlike the router's own JSON. */
+export const parseSearch = (search: string): Values => Object.fromEntries(new URLSearchParams(search));
+
+export function stringifySearch(values: Values) {
+  const text = Object.entries(values)
+    .filter(([, value]) => value)
+    .map(([key, value]) => `${key}=${encodeURIComponent(value as string).replaceAll("%2C", ",").replaceAll("%2F", "/")}`)
+    .join("&");
+  return text && `?${text}`;
+}
+
+export type Address = { open: string[]; query: string; result: number };
+
+/** The entry at a URL and the folders around it. */
+export const pathTo = (urls: string[], url: string) => urls.filter((each) => url.startsWith(each));
+
+/** `urls` are all entries that can be open, in the order of the tree. */
+export function readAddress(urls: string[], pathname: string, search: Values): Address {
+  const { open, q = "", result = "1" } = search;
+  const named = open === undefined ? null : new Set(open.split(",").map((name) => canonical(`/${name}/`)));
+  return {
+    open: named ? urls.filter((url) => named.has(url)) : pathTo(urls, canonical(pathname)),
+    query: q,
+    result: Math.max(0, (Number.parseInt(result, 10) || 1) - 1),
+  };
+}
+
+export function writeAddress(urls: string[], { open, query, result }: Address) {
+  const sorted = urls.filter((url) => open.includes(url));
+  const last = sorted.at(-1) ?? "/";
+  // One entry's own path describes everything that is open, or a list does.
+  const isSingle = sorted.join() === pathTo(urls, last).join();
+  const names = sorted.map((url) => decodeURIComponent(url.slice(1, -1)));
+  return (
+    (isSingle ? last : "/") +
+    stringifySearch({
+      open: isSingle ? undefined : names.join(),
+      q: query.trim(),
+      result: query.trim() && result ? String(result + 1) : undefined,
+    })
+  );
+}

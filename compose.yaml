@@ -1,0 +1,32 @@
+# The site with automatic HTTPS, for a server with Docker:
+#   DOMAINS="example.com, www.example.com" docker compose up -d
+services:
+  site:
+    build: .
+    restart: unless-stopped
+    env_file: [{ path: .env, required: false }]
+    environment:
+      # Only Caddy can reach the site, so what it says about visitors is true.
+      TRUST_PROXY: "1"
+    volumes: [data:/data]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAINS: ${DOMAINS:-localhost}
+    configs: [{ source: caddy, target: /etc/caddy/Caddyfile }]
+    volumes: [caddy:/data]
+
+configs:
+  caddy:
+    content: |
+      {$$DOMAINS} {
+        encode zstd gzip
+        reverse_proxy site:3000
+      }
+
+volumes:
+  data:
+  caddy:

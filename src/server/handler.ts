@@ -1,0 +1,171 @@
+// The addresses that are not pages: login, search, the feed and original files.
+import { handleAuth, whoIs } from "../auth/sessions.ts";
+import { canonical } from "../content/paths.ts";
+import { addPiece } from "../content/uploads.ts";
+import { Problem } from "../db/problem.ts";
+import { PART, type Platform, type Range } from "../platform/types.ts";
+import { search } from "../search/index.ts";
+import { loadSite, renderFeed, snapshot } from "../content/tree.ts";
+
+const LONGEST_QUERY = 200;
+
+/** Types that browsers may show. Anything else is downloaded. */
+const SHOWN = /^(image\/|video\/|audio\/|application\/pdf$|text\/(plain|csv)$|application\/json$)/;
+
+const plain = (status: number, message: string) => new Response(message, { status });
+
+async function handleSearch(platform: Platform, request: Request, url: URL) {
+  const query = url.searchParams.get("q")?.trim() ?? "";
+  if (query.length < 2 || query.length > LONGEST_QUERY) return plain(400, `q must have 2 to ${LONGEST_QUERY} characters`);
+  if (!(await platform.allowSearch(request.headers.get(platform.addressHeader) ?? "unknown"))) {
+    return plain(429, "Too many searches");
+  }
+  try {
+    const results = await search(platform, query);
+    return Response.json({ results }, { headers: { "cache-control": "private, max-age=60" } });
+  } catch (error) {
+    console.error(error);
+    return plain(502, "Search is unavailable");
+  }
+}
+
+async function handleFile(platform: Platform, request: Request, url: URL) {
+  const raw = canonical(url.pathname);
+  const person = await whoIs(platform, request);
+  const { nodes } = await loadSite(platform.db, person !== null);
+  const node = nodes.find((node) => node.raw === raw);
+  const item = node && (await snapshot(platform.db)).entries.find(({ id }) => id === node.id);
+  if (!item) return null;
+  const tag = `"${item.id}-${item.version}"`;
+  const headers = new Headers({
+    "cache-control": "private, no-cache",
+    etag: tag,
+    "x-content-type-options": "nosniff",
+    // An SVG can hold scripts. This keeps them from running on the site's address.
+    "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+  });
+  if (request.headers.get("if-none-match")?.includes(tag)) return new Response(null, { status: 304, headers });
+  if (item.kind === "note") {
+    headers.set("content-type", "text/plain; charset=utf-8");
+    return new Response(item.source, { headers });
+  }
+  const mime = item.mime ?? "";
+  const shown = SHOWN.test(mime);
+  headers.set("content-type", shown ? mime : "application/octet-stream");
+  if (!shown) headers.set("content-disposition", "attachment");
+  // Chrome's PDF viewer does not work inside a sandbox, and PDFs can't reach the site.
+  if (mime === "application/pdf") headers.delete("content-security-policy");
+  headers.set("accept-ranges", "bytes");
+  const range = readRange(request.headers, item.size, tag);
+  if (range === "impossible") {
+    headers.set("content-range", `bytes */${item.size}`);
+    return new Response(null, { status: 416, headers });
+  }
+  const data = await platform.files.get(item.id, range ?? undefined);
+  if (!data) return null;
+  if (!range) {
+    headers.set("content-length", String(item.size));
+    return new Response(data, { headers });
+  }
+  headers.set("content-length", String(range.last - range.first + 1));
+  headers.set("content-range", `bytes ${range.first}-${range.last}/${item.size}`);
+  return new Response(data, { status: 206, headers });
+}
+
+/** The part that was asked for. Safari plays no video without this, and nobody could skip ahead. */
+export function readRange(headers: Headers, size: number, tag: string): Range | "impossible" | null {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(headers.get("range") ?? "");
+  // Several ranges at once are allowed to get the whole file as an answer.
+  if (!match || (!match[1] && !match[2])) return null;
+  const condition = headers.get("if-range");
+  if (condition && condition !== tag) return null;
+  const [from, to] = [match[1], match[2]].map((text) => (text ? Number(text) : null));
+  // "-500" means the last 500 bytes.
+  const first = from ?? Math.max(0, size - (to as number));
+  const last = from === null || to === null ? size - 1 : Math.min(to, size - 1);
+  return first > last || first >= size ? "impossible" : { first, last };
+}
+
+/** Takes one piece of a large file and answers with its tag. */
+async function handlePiece(platform: Platform, request: Request, url: URL) {
+  const person = await whoIs(platform, request);
+  if (!person) return plain(401, "You are not logged in any more. Log in on another tab, then try again.");
+  const [, , , id, number] = url.pathname.split("/");
+  // Checked before reading, so that nobody can fill the memory.
+  if (!(Number(request.headers.get("content-length")) <= PART)) return plain(413, "The piece is too large");
+  try {
+    return plain(200, await addPiece(platform, person, id, Number(number), await request.arrayBuffer()));
+  } catch (error) {
+    if (error instanceof Problem) return plain(400, error.message);
+    console.error(error);
+    return plain(502, "The file storage did not answer. Try again.");
+  }
+}
+
+/** Browsers say where a request comes from. Only the site's own pages may change things. */
+function isForeign(request: Request, { origin }: URL) {
+  if (request.method === "GET" || request.method === "HEAD") return false;
+  return request.headers.get("origin") !== origin;
+}
+
+/** Answers a request, or returns null if a page should. */
+async function answer(platform: Platform, request: Request, url: URL): Promise<Response | null> {
+  if (isForeign(request, url)) return plain(403, "Forbidden");
+  if (url.pathname.startsWith("/api/auth/")) return handleAuth(platform, request);
+  if (request.method === "PUT" && url.pathname.startsWith("/api/upload/")) return handlePiece(platform, request, url);
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  if (url.pathname === "/api/search") return handleSearch(platform, request, url);
+  if (url.pathname === "/feed.xml") {
+    return new Response(renderFeed(await loadSite(platform.db, false), url.origin), {
+      headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=300" },
+    });
+  }
+  const isFile = /\.[^/.]+$/.test(url.pathname);
+  return isFile ? handleFile(platform, request, url) : null;
+}
+
+const MOST_PAGES = 100;
+type Page = { type: string; html: string };
+const rendered = new WeakMap<Platform, { revision: string; pages: Map<string, Page> }>();
+
+/**
+ * Pages without a login are the same for everyone until something is saved, so
+ * each is rendered once. Rendering is most of the work of a request, and free
+ * hosting allows little of it.
+ */
+async function reusePage(platform: Platform, request: Request, renderPage: () => Promise<Response>) {
+  if (request.method !== "GET" || request.headers.has("cookie")) return renderPage();
+  const { origin, pathname, search } = new URL(request.url);
+  if (pathname.startsWith("/_serverFn/")) return renderPage();
+  const { revision } = await snapshot(platform.db);
+  let store = rendered.get(platform);
+  if (store?.revision !== revision) rendered.set(platform, (store = { revision, pages: new Map() }));
+  const { pages } = store;
+  const key = origin + pathname + search;
+  let page = pages.get(key);
+  if (!page) {
+    const response = await renderPage();
+    const type = response.headers.get("content-type") ?? "";
+    if (response.status !== 200 || !type.startsWith("text/html")) return response;
+    page = { type, html: await response.text() };
+    if (pages.size >= MOST_PAGES) pages.delete(pages.keys().next().value as string);
+    pages.set(key, page);
+  }
+  return new Response(page.html, { headers: { "content-type": page.type } });
+}
+
+/** Free addresses of the hosts. Only a real domain should appear in search engines. */
+const TEMPORARY = /\.(workers\.dev|vercel\.app)$/;
+
+export async function handle(platform: Platform, request: Request, renderPage: () => Promise<Response>) {
+  const url = new URL(request.url);
+  const response = (await answer(platform, request, url)) ?? (await reusePage(platform, request, renderPage));
+  const headers = new Headers(response.headers);
+  headers.set("referrer-policy", "strict-origin-when-cross-origin");
+  if (!headers.has("content-security-policy")) {
+    headers.set("content-security-policy", "frame-ancestors 'none'; base-uri 'none'; object-src 'none'");
+  }
+  if (!headers.has("cache-control")) headers.set("cache-control", "private, no-cache");
+  if (TEMPORARY.test(url.hostname)) headers.set("x-robots-tag", "noindex");
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}

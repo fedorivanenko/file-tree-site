@@ -1,0 +1,152 @@
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { useState } from "react";
+import {
+  emptyTrash,
+  getAdmin,
+  invitePerson,
+  removePerson,
+  resetPassword,
+  restoreEntry,
+  setDomain,
+  setRole,
+} from "../server/api.ts";
+import { ROLES } from "../auth/roles.ts";
+import { useAction } from "../ui/action.ts";
+
+export const Route = createFileRoute("/admin")({
+  loader: async () => {
+    const data = await getAdmin();
+    if (!data) throw redirect({ href: "/login" });
+    return data;
+  },
+  head: () => ({ meta: [{ title: "Admin" }, { name: "robots", content: "noindex" }] }),
+  component: Admin,
+});
+
+function Admin() {
+  const { person, people, trash, domain } = Route.useLoaderData();
+  const { busy, problem, run } = useAction();
+  const [link, setLink] = useState<{ text: string; url: string } | null>(null);
+  const [asking, setAsking] = useState<string | null>(null);
+
+  const showLink = (text: string, token: string) =>
+    setLink({ text, url: `${window.location.origin}/invite#${token}` });
+  const button = (label: string, onClick: () => unknown) => (
+    <button type="button" disabled={busy} onClick={onClick}>
+      [{label}]
+    </button>
+  );
+  /** Asks once more before something that can't be undone. */
+  const confirm = (key: string, label: string, onClick: () => unknown) =>
+    asking === key
+      ? button(`really ${label}?`, () => {
+          setAsking(null);
+          onClick();
+        })
+      : button(label, () => setAsking(key));
+
+  return (
+    <main className="admin">
+      <p>
+        <a href="/">Back to the site</a>
+      </p>
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
+      {people && (
+        <section>
+          <h1>People</h1>
+          <table>
+            <tbody>
+              {people.map(({ id, name, email, role }) => (
+                <tr key={id}>
+                  <td>{name}</td>
+                  <td>{email}</td>
+                  <td>
+                    {id === person.id ? (
+                      role
+                    ) : (
+                      <select
+                        aria-label={`Role of ${name}`}
+                        value={role}
+                        disabled={busy}
+                        onChange={(event) => run(() => setRole({ data: { id, role: event.target.value } }))}
+                      >
+                        {ROLES.map((role) => (
+                          <option key={role}>{role}</option>
+                        ))}
+                      </select>
+                    )}
+                  </td>
+                  <td>
+                    {button("new password", async () => {
+                      const made = await run(() => resetPassword({ data: { id } }), false);
+                      if (made) showLink(`Sets a new password for ${name}`, made.value);
+                    })}{" "}
+                    {id !== person.id && confirm(id, "remove", () => run(() => removePerson({ data: { id } })))}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p>
+            Invite:{" "}
+            {ROLES.map((role) => (
+              <span key={role}>
+                {button(role, async () => {
+                  const made = await run(() => invitePerson({ data: { role } }), false);
+                  if (made) showLink(`Invites one ${role}`, made.value);
+                })}{" "}
+              </span>
+            ))}
+          </p>
+          {link && (
+            <p className="link">
+              {link.text}. Send this link to them. It works once, within 7 days.
+              <br />
+              <strong>{link.url}</strong> {button("copy", () => navigator.clipboard.writeText(link.url))}
+            </p>
+          )}
+          <p>Writers make drafts. Editors change and publish everything. Owners also manage people.</p>
+        </section>
+      )}
+      {people && (
+        <section>
+          <h1>Main domain</h1>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              run(() => setDomain({ data: { domain: String(new FormData(event.currentTarget).get("domain")) } }));
+            }}
+          >
+            <input name="domain" defaultValue={domain} placeholder="example.com" aria-label="Main domain" />{" "}
+            <button type="submit" disabled={busy}>
+              [save]
+            </button>
+          </form>
+          <p>The site works on every domain you connect. If there are several, this is the one search engines list.</p>
+        </section>
+      )}
+      <section>
+        <h1>Trash</h1>
+        {trash.length === 0 && <p>Empty</p>}
+        <table>
+          <tbody>
+            {trash.map(({ id, path, deletedAt }) => (
+              <tr key={id}>
+                <td>/{path}</td>
+                <td>{new Date(deletedAt).toISOString().slice(0, 10)}</td>
+                <td>{person.role !== "writer" && button("restore", () => run(() => restoreEntry({ data: { id } })))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {trash.length > 0 && person.role === "owner" && (
+          <p>{confirm("trash", "delete everything for good", () => run(() => emptyTrash()))}</p>
+        )}
+      </section>
+    </main>
+  );
+}

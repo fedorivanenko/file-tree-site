@@ -1,0 +1,24 @@
+import path from "node:path";
+import { cloudflare } from "@cloudflare/vite-plugin";
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+
+/** Where the site will run: "cloudflare", or "node" for Docker and ordinary servers. */
+const target = process.env.SITE_TARGET ?? "cloudflare";
+if (!["cloudflare", "node"].includes(target)) throw new Error(`SITE_TARGET can't be ${target}`);
+
+export default defineConfig(({ command }) => {
+  // Search by meaning runs on Cloudflare even during development, so it needs
+  // a login. `pnpm dev --ai` turns it on.
+  const hasAi = command === "build" || process.env.SITE_AI === "1";
+  return {
+    define: { __HAS_AI__: JSON.stringify(hasAi) },
+    resolve: { alias: { "#platform": path.resolve(import.meta.dirname, `src/platform/${target}-server.ts`) } },
+    plugins: [
+      target === "cloudflare" && cloudflare({ viteEnvironment: { name: "ssr" }, remoteBindings: hasAi }),
+      tanstackStart(),
+      react(),
+    ],
+  };
+});

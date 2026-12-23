@@ -1,0 +1,159 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import path from "node:path";
+import { after, test } from "node:test";
+import { addFile, addPiece, finishUpload, startUpload } from "../src/content/uploads.ts";
+import { loadSite } from "../src/content/tree.ts";
+import { createDiskFiles } from "../src/platform/files/disk.ts";
+import { createS3Files } from "../src/platform/files/s3.ts";
+import { type Files, PART } from "../src/platform/types.ts";
+import { handle, readRange } from "../src/server/handler.ts";
+import { createPlatform, person } from "./setup.ts";
+
+/** Enough of S3 to notice wrong addresses, orders and tags. */
+async function startS3() {
+  const objects = new Map<string, Buffer>();
+  const uploads = new Map<string, Map<number, Buffer>>();
+  const tagOf = (data: Buffer) => `"${createHash("md5").update(data).digest("hex")}"`;
+  const server = createServer(async (request, response) => {
+    const url = new URL(request.url ?? "", "http://s3");
+    const chunks: Buffer[] = [];
+    for await (const chunk of request) chunks.push(chunk);
+    const body = Buffer.concat(chunks);
+    const id = url.searchParams.get("uploadId") ?? "";
+    const send = (status: number, data?: Buffer | string, headers = {}) => response.writeHead(status, headers).end(data);
+    if (!/^AWS4-HMAC-SHA256 Credential=key\/\d+\/auto\/s3\//.test(request.headers.authorization ?? "")) return send(403);
+    if (request.method === "POST" && url.searchParams.has("uploads")) {
+      uploads.set("up/1", new Map());
+      return send(200, "<r><UploadId>up/1</UploadId></r>");
+    }
+    const parts = uploads.get(id);
+    if (request.method === "PUT" && parts) {
+      parts.set(Number(url.searchParams.get("partNumber")), body);
+      return send(200, "", { etag: tagOf(body) });
+    }
+    if (request.method === "POST" && parts) {
+      const listed = [...body.toString().matchAll(/<PartNumber>(\d+)<\/PartNumber><ETag>&quot;(\w+)&quot;<\/ETag>/g)];
+      const found = listed.map(([, number]) => parts.get(Number(number)) as Buffer);
+      if (listed.some(([, , tag], at) => tagOf(found[at]) !== `"${tag}"`)) return send(200, "<Error>InvalidPart</Error>");
+      objects.set(url.pathname, Buffer.concat(found));
+      return send(200, "<ok/>");
+    }
+    if (request.method === "DELETE") return send(objects.delete(url.pathname) || uploads.delete(id) ? 204 : 404);
+    if (request.method === "PUT") return objects.set(url.pathname, body) && send(200);
+    const data = objects.get(url.pathname);
+    if (!data) return send(404);
+    const range = /bytes=(\d+)-(\d+)/.exec(request.headers.range ?? "");
+    return range ? send(206, data.subarray(Number(range[1]), Number(range[2]) + 1)) : send(200, data);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  after(() => server.close());
+  const { port } = server.address() as { port: number };
+  return createS3Files({ endpoint: `http://127.0.0.1:${port}`, bucket: "bucket", region: "auto", accessKeyId: "key", secretAccessKey: "secret" });
+}
+
+const large = Buffer.alloc(PART + 1000, "0123456789");
+const buffer = (data: Uint8Array) => new Uint8Array(data).buffer;
+const text = async (stream: ReadableStream | null) => (stream ? Buffer.from(await new Response(stream).arrayBuffer()) : null);
+
+const storages: Record<string, (directory: string) => Files | Promise<Files>> = {
+  disk: (directory) => createDiskFiles(path.join(directory, "files")),
+  s3: startS3,
+};
+
+for (const [name, create] of Object.entries(storages)) {
+  test(`${name}: a video arrives in pieces and plays from anywhere`, async () => {
+    const { platform, directory } = await createPlatform();
+    platform.files = await create(directory);
+    const editor = person("editor");
+    const about = { folder: "", name: "demo.mp4", type: "video/mp4", size: large.length, width: 1280, height: 720 };
+    const { id, part } = await startUpload(platform, editor, about);
+    const pieces = [large.subarray(0, part), large.subarray(part)];
+    await assert.rejects(addPiece(platform, person("owner"), id, 1, buffer(pieces[0])), /not finished in time/, "someone else's");
+    await assert.rejects(addPiece(platform, editor, id, 2, buffer(pieces[0])), /damaged/);
+    await assert.rejects(finishUpload(platform, editor, id, ["1"]), /missing/);
+    const second = await addPiece(platform, editor, id, 2, buffer(pieces[1]));
+    const first = await addPiece(platform, editor, id, 1, buffer(pieces[0]));
+    assert.equal(await finishUpload(platform, editor, id, [first, second]), "/demo/");
+    const [node] = (await loadSite(platform.db, false)).nodes;
+    assert.equal(node.kind, "video");
+    assert.match(node.html, /<video src="\/demo.mp4"[^>]* width="1280" height="720" controls playsinline preload="none">/);
+
+    const ask = (headers = {}) =>
+      handle(platform, new Request("https://site.example/demo.mp4", { headers }), async () => new Response("page"));
+    const whole = await ask();
+    assert.equal(whole.headers.get("accept-ranges"), "bytes");
+    assert.ok((await text(whole.body))?.equals(large));
+    const some = await ask({ range: `bytes=${PART - 2}-${PART + 2}` });
+    assert.equal(some.status, 206);
+    assert.equal(some.headers.get("content-range"), `bytes ${PART - 2}-${PART + 2}/${large.length}`);
+    assert.ok((await text(some.body))?.equals(large.subarray(PART - 2, PART + 3)));
+    assert.equal((await ask({ range: `bytes=${large.length}-` })).status, 416);
+
+    await platform.files.delete([id]);
+    assert.equal(await platform.files.get(id), null);
+    if (name === "disk") assert.deepEqual(readdirSync(path.join(directory, "files")), []);
+  });
+}
+
+test("disk: keys can't leave the folder", async () => {
+  const { directory } = await createPlatform();
+  const files = createDiskFiles(path.join(directory, "files"));
+  await assert.rejects(async () => files.put("../outside", new ArrayBuffer(1), ""), /Bad key/);
+  assert.equal(existsSync(path.join(directory, "outside")), false);
+});
+
+test("the database keeps small files and refuses large ones", async () => {
+  const { platform } = await createPlatform();
+  const editor = person("editor");
+  const data = buffer(Buffer.from(Array.from({ length: 70_000 }, (_, at) => at % 256)));
+  await addFile(platform, editor, { folder: "", name: "a.bin", type: "" }, data);
+  const [{ id }] = (await loadSite(platform.db, true)).nodes;
+  assert.deepEqual(await text(await platform.files.get(id)), Buffer.from(data));
+  assert.deepEqual(await text(await platform.files.get(id, { first: 255, last: 257 })), Buffer.from([255, 0, 1]));
+  await assert.rejects(addFile(platform, editor, { folder: "", name: "b.mp4", type: "" }, buffer(large)), /up to 1 MB/);
+});
+
+test("ranges are read as browsers write them", () => {
+  const read = (range: string, more = {}) => readRange(new Headers({ range, ...more }), 100, '"tag"');
+  assert.deepEqual(read("bytes=0-"), { first: 0, last: 99 });
+  assert.deepEqual(read("bytes=0-1"), { first: 0, last: 1 });
+  assert.deepEqual(read("bytes=90-500"), { first: 90, last: 99 });
+  assert.deepEqual(read("bytes=-10"), { first: 90, last: 99 });
+  assert.deepEqual(read("bytes=-500"), { first: 0, last: 99 });
+  for (const bad of ["bytes=100-", "bytes=5-2", "bytes=-0"]) assert.equal(read(bad), "impossible", bad);
+  for (const odd of ["bytes=-", "bytes=0-1,5-6", "lines=1-2"]) assert.equal(read(odd), null, odd);
+  assert.equal(read("bytes=0-1", { "if-range": '"old"' }), null);
+});
+
+/** What each part of the app may use. The platform's types are the only thing that everyone knows. */
+const MAY_USE: Record<string, string[]> = {
+  db: [],
+  platform: ["db"],
+  auth: ["db"],
+  content: ["db", "auth"],
+  search: ["db", "content"],
+  server: ["db", "auth", "content", "search"],
+  ui: ["server", "content", "auth"],
+};
+
+test("the parts of the app only use what they should", () => {
+  const src = path.join(import.meta.dirname, "../src");
+  for (const [part, allowed] of Object.entries(MAY_USE)) {
+    for (const file of readdirSync(path.join(src, part), { recursive: true, encoding: "utf8" })) {
+      if (!/\.tsx?$/.test(file)) continue;
+      const from = path.join(src, part, file);
+      for (const [, name] of readFileSync(from, "utf8").matchAll(/from "([^"]+)"/g)) {
+        const where = `${part}/${file} uses ${name}`;
+        if (part !== "platform") assert.doesNotMatch(name, /^(node:|cloudflare:|srvx|aws4fetch|@libsql)/, where);
+        if (part !== "ui") assert.doesNotMatch(name, /^react/, where);
+        if (!name.startsWith(".")) continue;
+        const target = path.relative(src, path.resolve(path.dirname(from), name));
+        const other = target.split(path.sep)[0];
+        assert.ok(other === part || allowed.includes(other) || target === path.join("platform", "types.ts"), where);
+      }
+    }
+  }
+});

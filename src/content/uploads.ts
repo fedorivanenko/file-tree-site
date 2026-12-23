@@ -1,0 +1,142 @@
+// Files that are not notes: images, videos and anything else.
+import { and, eq, lt } from "drizzle-orm";
+import { imageSize } from "image-size";
+import { canPublish, type Person } from "../auth/roles.ts";
+import { Problem } from "../db/problem.ts";
+import { entry, upload } from "../db/schema.ts";
+import { type Db, PART, type Platform } from "../platform/types.ts";
+import { mustChange, mustHaveParent, newEntry, write } from "./changes.ts";
+import { checkPath, IMAGE, kindOf, VIDEO } from "./paths.ts";
+import { snapshot } from "./tree.ts";
+
+const DAY = 24 * 60 * 60 * 1000;
+
+type Size = { width?: number | null; height?: number | null };
+type About = Size & { folder: string; name: string; type: string; size: number };
+
+function measure(name: string, data: ArrayBuffer): Size {
+  try {
+    const { width, height } = imageSize(new Uint8Array(data));
+    return { width: Math.round(width), height: Math.round(height) };
+  } catch {
+    throw new Problem(`${name} is not an image that browsers can show.`);
+  }
+}
+
+const formatLimit = (bytes: number) =>
+  bytes >= 1e9 ? `${Math.floor(bytes / 1e9)} GB` : `${Math.floor(bytes / 1e6)} MB`;
+
+async function check({ db, files }: Platform, person: Person, { folder, name, size }: About) {
+  const path = folder + name;
+  checkPath(path);
+  if (kindOf(path) !== "file") throw new Problem("Create a note and paste the text into it.");
+  if (!/\.[a-z\d]+$/i.test(name)) throw new Problem("The file needs an extension, such as .png");
+  if (!size) throw new Problem(`${name} is empty.`);
+  if (size > files.largest) throw new Problem(`${name} is too large. This site takes files up to ${formatLimit(files.largest)}.`);
+  await mustHaveParent(db, path);
+  const existing = (await snapshot(db)).entries.find((item) => item.path === path);
+  if (existing) mustChange(person, existing);
+  return { path, existing };
+}
+
+/** Puts a stored file in the tree. One with the same name goes to the trash. */
+async function place(
+  { db }: Platform,
+  person: Person,
+  { path, existing }: Awaited<ReturnType<typeof check>>,
+  file: Size & { id: string; size: number; mime: string },
+) {
+  const row = {
+    ...newEntry(person, path, ""),
+    published: existing?.published ?? canPublish(person.role),
+    ...file,
+  };
+  await write(
+    db,
+    [
+      ...(existing ? [db.update(entry).set({ deletedAt: Date.now() }).where(eq(entry.id, existing.id))] : []),
+      db.insert(entry).values(row),
+    ] as unknown as Parameters<Db["batch"]>[0],
+    `${row.url} is already taken.`,
+  );
+  return row.url;
+}
+
+/** Browsers measure videos, because servers can't without extra tools. */
+const checkSize = (name: string, { width, height }: Size): Size =>
+  VIDEO.test(name) && Number.isInteger(width) && Number.isInteger(height) && Number(width) > 0 && Number(height) > 0
+    ? { width, height }
+    : {};
+
+/** Adds a file that fits in one request. */
+export async function addFile(platform: Platform, person: Person, about: Omit<About, "size">, data: ArrayBuffer) {
+  const { name, type } = about;
+  const size = data.byteLength;
+  const checked = await check(platform, person, { ...about, size });
+  const file = {
+    // A new id for every upload, so that a stored file never changes.
+    id: crypto.randomUUID(),
+    size,
+    mime: type || "application/octet-stream",
+    ...(IMAGE.test(name) ? measure(name, data) : checkSize(name, about)),
+  };
+  await platform.files.put(file.id, data, file.mime);
+  return place(platform, person, checked, file);
+}
+
+/** Starts an upload in pieces of PART bytes. */
+export async function startUpload(platform: Platform, person: Person, about: About) {
+  const { db, files } = platform;
+  const { name, size, type } = about;
+  if (!Number.isSafeInteger(size)) throw new Problem("The size of the file is missing.");
+  const { path } = await check(platform, person, about);
+  if (!files.pieces) throw new Problem(`${name} is too large.`);
+  for (const old of await db.select().from(upload).where(lt(upload.startedAt, Date.now() - DAY))) {
+    await files.pieces.abort(old.id, old.storageId).catch(() => {});
+    await db.delete(upload).where(eq(upload.id, old.id));
+  }
+  const id = crypto.randomUUID();
+  const mime = type || "application/octet-stream";
+  const storageId = await files.pieces.start(id, mime);
+  await db
+    .insert(upload)
+    .values({ id, path, mime, size, ...checkSize(name, about), storageId, userId: person.id, startedAt: Date.now() });
+  return { id, part: PART };
+}
+
+async function findUpload({ db, files }: Platform, person: Person, id: string) {
+  const [found] = await db
+    .select()
+    .from(upload)
+    .where(and(eq(upload.id, id), eq(upload.userId, person.id)));
+  if (!found || !files.pieces) throw new Problem("This upload was not finished in time. Start it again.");
+  return { found, pieces: files.pieces, count: Math.ceil(found.size / PART) };
+}
+
+export async function addPiece(platform: Platform, person: Person, id: string, number: number, data: ArrayBuffer) {
+  const { found, pieces, count } = await findUpload(platform, person, id);
+  const expected = number === count ? found.size - (count - 1) * PART : PART;
+  if (!Number.isInteger(number) || number < 1 || number > count || data.byteLength !== expected) {
+    throw new Problem("A piece of the file arrived damaged. Start the upload again.");
+  }
+  if (number === 1 && IMAGE.test(found.path)) {
+    await platform.db.update(upload).set(measure(found.path, data)).where(eq(upload.id, id));
+  }
+  return pieces.put(id, found.storageId, number, data);
+}
+
+export async function finishUpload(platform: Platform, person: Person, id: string, tags: string[]) {
+  const { found, pieces, count } = await findUpload(platform, person, id);
+  if (tags.length !== count || tags.some((tag) => typeof tag !== "string")) {
+    throw new Problem("Some pieces of the file are missing. Start the upload again.");
+  }
+  const at = found.path.lastIndexOf("/") + 1;
+  const about = { folder: found.path.slice(0, at), name: found.path.slice(at), type: found.mime, size: found.size };
+  // Checked again, because the tree may have changed during a long upload.
+  const checked = await check(platform, person, about);
+  await pieces.finish(id, found.storageId, tags);
+  const { size, mime, width, height } = found;
+  const url = await place(platform, person, checked, { id, size, mime, width, height });
+  await platform.db.delete(upload).where(eq(upload.id, id));
+  return url;
+}
