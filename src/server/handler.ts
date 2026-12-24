@@ -1,8 +1,9 @@
-// The addresses that are not pages: login, search, the feed and original files.
-import { handleAuth, whoIs } from "../auth/sessions.ts";
+// The addresses that are not pages: login, apps, search, the feed and original files.
+import { asApp, handleAuth, whoIs } from "../auth/sessions.ts";
 import { canonical, isFileAddress, isPlain } from "../content/paths.ts";
 import { addPiece } from "../content/uploads.ts";
 import { Problem } from "../db/problem.ts";
+import { serveMcp } from "../mcp/server.ts";
 import { PART, type Platform, type Range } from "../platform/types.ts";
 import { search } from "../search/index.ts";
 import { findMoved, findOriginal, findRowless, loadSite, renderFeed, snapshot } from "../content/tree.ts";
@@ -106,10 +107,14 @@ function isForeign(request: Request, { origin }: URL) {
   return request.headers.get("origin") !== origin;
 }
 
+/** What apps call from their own servers. A cookie does nothing here, so other pages gain nothing from it. */
+const FOR_APPS = new Set(["/mcp", "/api/auth/oauth2/token"]);
+
 /** Answers a request, or returns null if a page should. */
 async function answer(platform: Platform, request: Request, url: URL): Promise<Response | null> {
-  if (isForeign(request, url)) return plain(403, "Forbidden");
-  if (url.pathname.startsWith("/api/auth/")) return handleAuth(platform, request);
+  if (!FOR_APPS.has(url.pathname) && isForeign(request, url)) return plain(403, "Forbidden");
+  if (url.pathname === "/mcp") return asApp(platform, request, (person) => serveMcp(platform, person, request));
+  if (/^\/(api\/auth|\.well-known\/oauth-[a-z-]+)(\/|$)/.test(url.pathname)) return handleAuth(platform, request);
   if (request.method === "PUT" && url.pathname.startsWith("/api/upload/")) return handlePiece(platform, request, url);
   if (request.method !== "GET" && request.method !== "HEAD") return null;
   if (url.pathname === "/api/search") return handleSearch(platform, request, url);

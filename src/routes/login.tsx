@@ -5,17 +5,18 @@ import { Field } from "../ui/form.tsx";
 import { logIn } from "../ui/login.ts";
 
 export const Route = createFileRoute("/login")({
-  loader: async () => {
+  loaderDeps: ({ search }) => ({ request: (search as Record<string, string | undefined>).request }),
+  loader: async ({ deps: { request } }) => {
     const data = await getLogin();
     if (!data) throw redirect({ href: "/" });
-    return data;
+    return { ...data, request };
   },
   head: () => ({ meta: [{ title: "Log in" }, { name: "robots", content: "noindex" }] }),
   component: Login,
 });
 
 function Login() {
-  const { salt } = Route.useLoaderData();
+  const { salt, request } = Route.useLoaderData();
   const [problem, setProblem] = useState<string | null>(null);
   // The password is prepared in the browser, so the form needs its script first.
   const [busy, setBusy] = useState(true);
@@ -26,8 +27,8 @@ function Login() {
     const data = new FormData(event.currentTarget);
     setBusy(true);
     setProblem(null);
-    const wrong = await logIn(salt, String(data.get("email")), String(data.get("password")));
-    if (!wrong) return window.location.assign("/");
+    const wrong = await logIn(salt, String(data.get("email")), String(data.get("password")), request);
+    if (!wrong) return;
     setProblem(wrong);
     setBusy(false);
   };

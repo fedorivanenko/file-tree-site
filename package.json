@@ -18,8 +18,13 @@
     "start": "SITE_TARGET=node node cli/serve.ts"
   },
   "dependencies": {
+    "@better-auth/cimd": "1.7.31",
+    "@better-auth/mcp": "1.7.31",
+    "@better-auth/oauth-provider": "1.7.31",
     "@libsql/client": "^0.18.0",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@portabletext/editor": "8.3.0",
+    "@portabletext/markdown": "^2.10.2",
     "@portabletext/plugin-markdown-shortcuts": "9.0.35",
     "@portabletext/schema": "3.1.2",
     "@portabletext/to-html": "6.0.0",
@@ -33,7 +38,8 @@
     "jsonc-parser": "^3.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "srvx": "^1.0.11"
+    "srvx": "^1.0.11",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.72.3",

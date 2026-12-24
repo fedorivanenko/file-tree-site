@@ -36,7 +36,7 @@ export function Toolbar({ viewer, isPreview, busy, problem, onSwitch }: Props) {
         <span className="person">
           {viewer.name} ({viewer.role})
         </span>
-        <a href="/admin" title={canManage(viewer.role) ? "People and trash" : "Trash"}>
+        <a href="/admin" title={canManage(viewer.role) ? "People, apps and trash" : "Apps and trash"}>
           [{canManage(viewer.role) ? "admin" : "trash"}]
         </a>
         <button type="button" onClick={logOut}>

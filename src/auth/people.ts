@@ -1,4 +1,5 @@
 import { and, asc, eq, gt, lt, ne } from "drizzle-orm";
+import { forgetApps } from "./apps.ts";
 import { hashPassword, normalizeEmail, sha256 } from "./password.ts";
 import type { Db, Platform } from "../platform/types.ts";
 import { Problem } from "../db/problem.ts";
@@ -70,6 +71,7 @@ export async function acceptInvite(
           .set({ password, updatedAt: now })
           .where(and(eq(account.userId, person.id), eq(account.providerId, "credential"))),
         db.delete(session).where(eq(session.userId, person.id)),
+        ...forgetApps(db, person.id),
       ]);
       return;
     }
@@ -130,6 +132,7 @@ export async function removePerson({ db }: Platform, person: Person, userId: str
   mustBeSomeoneElse(person, userId);
   await db.batch([
     db.delete(invite).where(eq(invite.userId, userId)),
+    ...forgetApps(db, userId),
     db.delete(session).where(eq(session.userId, userId)),
     db.delete(account).where(eq(account.userId, userId)),
     db.delete(user).where(eq(user.id, userId)),

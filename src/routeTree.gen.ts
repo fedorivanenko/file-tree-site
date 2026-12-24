@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as TreeRouteImport } from './routes/_tree'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as ConnectRouteImport } from './routes/connect'
 import { Route as InviteRouteImport } from './routes/invite'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as TreeIndexRouteImport } from './routes/_tree/index'
@@ -23,6 +24,11 @@ const TreeRoute = TreeRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConnectRoute = ConnectRouteImport.update({
+  id: '/connect',
+  path: '/connect',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InviteRoute = InviteRouteImport.update({
@@ -49,12 +55,14 @@ const TreeSplatRoute = TreeSplatRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof TreeIndexRoute
   '/admin': typeof AdminRoute
+  '/connect': typeof ConnectRoute
   '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
   '/$': typeof TreeSplatRoute
 }
 export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
+  '/connect': typeof ConnectRoute
   '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
   '/$': typeof TreeSplatRoute
@@ -64,6 +72,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_tree': typeof TreeRouteWithChildren
   '/admin': typeof AdminRoute
+  '/connect': typeof ConnectRoute
   '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
   '/_tree/$': typeof TreeSplatRoute
@@ -71,13 +80,14 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/admin' | '/invite' | '/login' | '/$'
+  fullPaths: '/' | '/admin' | '/connect' | '/invite' | '/login' | '/$'
   fileRoutesByTo: FileRoutesByTo
-  to: '/admin' | '/invite' | '/login' | '/$' | '/'
+  to: '/admin' | '/connect' | '/invite' | '/login' | '/$' | '/'
   id:
     | '__root__'
     | '/_tree'
     | '/admin'
+    | '/connect'
     | '/invite'
     | '/login'
     | '/_tree/$'
@@ -87,6 +97,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   TreeRoute: typeof TreeRouteWithChildren
   AdminRoute: typeof AdminRoute
+  ConnectRoute: typeof ConnectRoute
   InviteRoute: typeof InviteRoute
   LoginRoute: typeof LoginRoute
 }
@@ -105,6 +116,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/connect': {
+      id: '/connect'
+      path: '/connect'
+      fullPath: '/connect'
+      preLoaderRoute: typeof ConnectRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/invite': {
@@ -153,6 +171,7 @@ const TreeRouteWithChildren = TreeRoute._addFileChildren(TreeRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   TreeRoute: TreeRouteWithChildren,
   AdminRoute: AdminRoute,
+  ConnectRoute: ConnectRoute,
   InviteRoute: InviteRoute,
   LoginRoute: LoginRoute,
 }

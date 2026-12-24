@@ -70,6 +70,22 @@ pnpm site deploy                  # after changing the code
 pnpm site domain add example.com  # the domain must be in the same Cloudflare account
 ```
 
+## Editing with Claude
+
+The site is also an MCP server, at `/mcp`. Add `https://your-site/mcp` to Claude as a custom
+connector, or run `claude mcp add --transport http my-site https://your-site/mcp` for Claude Code
+and then `/mcp` in it to log in. You log in on your own site and agree once.
+
+Claude reads and writes Markdown. The site turns that into its own blocks and leaves the ones
+that didn't change as they are. Claude can find and read everything, drafts included, and write
+drafts. It can't publish, or move or delete what visitors can see. The history shows what it
+wrote as `Your name (Claude)`. Each person connects it for themselves, and can disconnect it on
+the admin page, which works at once.
+
+Only apps from claude.ai can connect. To let others in, add their host to `TRUSTED` in
+`src/auth/apps.ts`; they need to have a Client ID Metadata Document there. Apps need https,
+except on your own computer.
+
 ## Commands
 
 ```sh
@@ -97,9 +113,10 @@ videos that belong to texts: they have no place in the tree.
 |---|---|---|
 | `src/ui`, `src/routes` | the pages; all colors and sizes are at the top of `style.css` | `server`, and types and rules from `content` and `auth` |
 | `src/server` | what pages and browsers can ask for | everything below |
+| `src/mcp` | what Claude can do here | `search`, `content`, `auth` |
 | `src/search` | search by meaning | `content` |
 | `src/content` | notes, files, history and who may change them | `auth`, `db` |
-| `src/auth` | accounts, sessions and invitations | `db` |
+| `src/auth` | accounts, sessions, invitations and connected apps | `db` |
 | `src/db` | the tables | |
 | `src/platform` | database, files and AI model of each host | `db` |
 

@@ -172,3 +172,159 @@ export const rateLimit = sqliteTable("rateLimit", {
   count: integer().notNull(),
   lastRequest: integer().notNull(),
 });
+
+/** The keys that sign the access of connected apps. */
+export const jwks = sqliteTable("jwks", {
+  id: text().primaryKey(),
+  publicKey: text().notNull(),
+  privateKey: text().notNull(),
+  createdAt: date().notNull(),
+  expiresAt: date(),
+  alg: text(),
+  crv: text(),
+});
+
+const flag = () => integer({ mode: "boolean" });
+const ofUser = () => text().references(() => user.id, { onDelete: "cascade" });
+const ofClient = () => text().notNull().references(() => oauthClient.clientId, { onDelete: "cascade" });
+const ofSession = () => text().references(() => session.id, { onDelete: "set null" });
+
+/** Apps that asked to connect, like Claude. Lists are JSON in all of these tables. */
+export const oauthClient = sqliteTable("oauthClient", {
+  id: text().primaryKey(),
+  clientId: text().notNull().unique(),
+  clientSecret: text(),
+  clientDiscoveryId: text(),
+  disabled: flag().default(false),
+  skipConsent: flag(),
+  enableEndSession: flag(),
+  subjectType: text(),
+  scopes: text(),
+  clientCredentialsScopes: text(),
+  userId: ofUser(),
+  createdAt: date(),
+  updatedAt: date(),
+  name: text(),
+  uri: text(),
+  icon: text(),
+  contacts: text(),
+  tos: text(),
+  policy: text(),
+  softwareId: text(),
+  softwareVersion: text(),
+  softwareStatement: text(),
+  redirectUris: text().notNull(),
+  postLogoutRedirectUris: text(),
+  backchannelLogoutUri: text(),
+  backchannelLogoutSessionRequired: flag(),
+  tokenEndpointAuthMethod: text(),
+  applicationType: text(),
+  jwks: text(),
+  jwksUri: text(),
+  grantTypes: text(),
+  responseTypes: text(),
+  requirePKCE: flag(),
+  dpopBoundAccessTokens: flag().default(false),
+  referenceId: text(),
+  metadata: text(),
+});
+
+/** What they can connect to: the /mcp address, on every domain of the site. */
+export const oauthResource = sqliteTable("oauthResource", {
+  id: text().primaryKey(),
+  identifier: text().notNull().unique(),
+  name: text().notNull(),
+  accessTokenTtl: integer(),
+  refreshTokenTtl: integer(),
+  signingAlgorithm: text(),
+  signingKeyId: text(),
+  allowedScopes: text(),
+  customClaims: text(),
+  dpopBoundAccessTokensRequired: flag().default(false),
+  disabled: flag().default(false),
+  createdAt: date(),
+  updatedAt: date(),
+  policyVersion: integer().default(1),
+  metadata: text(),
+});
+
+export const oauthClientResource = sqliteTable(
+  "oauthClientResource",
+  {
+    id: text().primaryKey(),
+    clientId: ofClient(),
+    resourceId: text().notNull().references(() => oauthResource.identifier, { onDelete: "cascade" }),
+    metadata: text(),
+    createdAt: date(),
+  },
+  (table) => [uniqueIndex("oauthClientResource_pair").on(table.clientId, table.resourceId)],
+);
+
+export const oauthRefreshToken = sqliteTable(
+  "oauthRefreshToken",
+  {
+    id: text().primaryKey(),
+    token: text().notNull().unique(),
+    clientId: ofClient(),
+    sessionId: ofSession(),
+    userId: ofUser().notNull(),
+    referenceId: text(),
+    authorizationCodeId: text(),
+    resources: text(),
+    requestedUserInfoClaims: text(),
+    expiresAt: date().notNull(),
+    createdAt: date().notNull(),
+    revoked: date(),
+    rotatedAt: date(),
+    rotationReplayResponse: text(),
+    rotationReplayExpiresAt: date(),
+    authTime: date(),
+    confirmation: text(),
+    scopes: text().notNull(),
+  },
+  (table) => [index("oauthRefreshToken_user").on(table.userId), index("oauthRefreshToken_code").on(table.authorizationCodeId)],
+);
+
+export const oauthAccessToken = sqliteTable(
+  "oauthAccessToken",
+  {
+    id: text().primaryKey(),
+    token: text().notNull().unique(),
+    clientId: ofClient(),
+    sessionId: ofSession(),
+    userId: ofUser(),
+    referenceId: text(),
+    authorizationCodeId: text(),
+    resources: text(),
+    requestedUserInfoClaims: text(),
+    refreshId: text().references(() => oauthRefreshToken.id, { onDelete: "cascade" }),
+    expiresAt: date().notNull(),
+    createdAt: date().notNull(),
+    revoked: date(),
+    confirmation: text(),
+    scopes: text().notNull(),
+  },
+  (table) => [index("oauthAccessToken_user").on(table.userId), index("oauthAccessToken_code").on(table.authorizationCodeId)],
+);
+
+/** Who let which app in. Without a row here an app gets nothing, whatever it still has. */
+export const oauthConsent = sqliteTable(
+  "oauthConsent",
+  {
+    id: text().primaryKey(),
+    clientId: ofClient(),
+    userId: ofUser(),
+    referenceId: text(),
+    resources: text(),
+    requestedUserInfoClaims: text(),
+    scopes: text().notNull(),
+    createdAt: date().notNull(),
+    updatedAt: date().notNull(),
+  },
+  (table) => [index("oauthConsent_user").on(table.userId)],
+);
+
+export const oauthClientAssertion = sqliteTable("oauthClientAssertion", {
+  id: text().primaryKey(),
+  expiresAt: date().notNull(),
+});

@@ -21,7 +21,7 @@ export const MEDIA = "media/";
 const isMedia = (path: string) => /^media\/[^/]+$/.test(path) && (IMAGE.test(path) || VIDEO.test(path));
 
 /** First parts of addresses that the app itself uses. */
-const RESERVED = new Set(["admin", "api", "assets", "invite", "login", "media", "_serverfn", "feed.xml", "icon.svg", "robots.txt"]);
+const RESERVED = new Set(["admin", "api", "assets", "connect", "invite", "login", "mcp", "media", "_serverfn", "feed.xml", "icon.svg", "robots.txt"]);
 
 export type Kind = "folder" | "note" | "file" | "media";
 

@@ -9,6 +9,7 @@ import { type Block, type Body, isBlock } from "../content/document.ts";
 import * as media from "../content/media.ts";
 import * as uploads from "../content/uploads.ts";
 import * as people from "../auth/people.ts";
+import { disconnectApp, listApps, readRequest } from "../auth/apps.ts";
 import { Problem } from "../db/problem.ts";
 import { canManage, type Person, type Role } from "../auth/roles.ts";
 import { updateIndex } from "../search/index.ts";
@@ -175,6 +176,7 @@ export const getAdmin = createServerFn({ method: "GET" }).handler(async () => {
   return {
     person,
     trash: await content.trash(platform),
+    apps: await listApps(platform, person),
     people: isOwner ? await people.listPeople(platform, person) : null,
     domain: (await snapshot(platform.db)).settings.get("domain") ?? "",
   };
@@ -195,6 +197,20 @@ export const setRole = post
 export const removePerson = post
   .validator(fields({ id: "string" }))
   .handler(({ data }) => asPerson((person) => people.removePerson(platform, person, data.id)));
+
+/** `id` is that of an app, which only disconnects from the person who asks. */
+export const removeApp = post
+  .validator(fields({ id: "string" }))
+  .handler(({ data }) => asPerson((person) => disconnectApp(platform, person, data.id)));
+
+/** What someone sees before they let an app in. */
+export const getRequestOfApp = createServerFn({ method: "GET" })
+  .validator((data: { request?: string }) => data)
+  .handler(async ({ data }) => {
+    const person = await whoIs(platform, getRequest());
+    const app = data.request && person ? await readRequest(platform, data.request) : null;
+    return app && person && { ...app, person: { name: person.name, email: person.email } };
+  });
 
 export const setDomain = post
   .validator(fields({ domain: "string" }))

@@ -1,9 +1,10 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   emptyTrash,
   getAdmin,
   invitePerson,
+  removeApp,
   removePerson,
   resetPassword,
   restoreEntry,
@@ -24,10 +25,13 @@ export const Route = createFileRoute("/admin")({
 });
 
 function Admin() {
-  const { person, people, trash, domain } = Route.useLoaderData();
+  const { person, people, trash, domain, apps } = Route.useLoaderData();
   const { busy, problem, run, change } = useAction();
   const [link, setLink] = useState<{ text: string; url: string } | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
+  // Only the browser knows the domain.
+  const [origin, setOrigin] = useState("");
+  useEffect(() => setOrigin(window.location.origin), []);
 
   const showLink = (text: string, token: string) =>
     setLink({ text, url: `${window.location.origin}/invite#${token}` });
@@ -129,6 +133,22 @@ function Admin() {
           <p>The site works on every domain you connect. If there are several, this is the one search engines list.</p>
         </section>
       )}
+      <section>
+        <h1>Your apps</h1>
+        <table>
+          <tbody>
+            {apps.map(({ id, name }) => (
+              <tr key={id}>
+                <td>{name ?? id}</td>
+                <td>{confirm(id, "disconnect", () => change(() => removeApp({ data: { id } })))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p>
+          Claude can write drafts here for you. Add this address to it as a connector: <strong>{origin}/mcp</strong>
+        </p>
+      </section>
       <section>
         <h1>Trash</h1>
         {trash.length === 0 && <p>Empty</p>}

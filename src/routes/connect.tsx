@@ -1,0 +1,54 @@
+// Asks someone whether an app may work on the site for them.
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { getRequestOfApp } from "../server/api.ts";
+import { answerApp } from "../ui/login.ts";
+import { Message } from "../ui/message.tsx";
+
+export const Route = createFileRoute("/connect")({
+  loaderDeps: ({ search }) => ({ request: (search as Record<string, string | undefined>).request }),
+  loader: async ({ deps: { request } }) => ({ request, app: await getRequestOfApp({ data: { request } }) }),
+  head: () => ({ meta: [{ title: "Connect an app" }, { name: "robots", content: "noindex" }] }),
+  component: Connect,
+});
+
+function Connect() {
+  const { request, app } = Route.useLoaderData();
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(true);
+  useEffect(() => setBusy(false), []);
+  if (!app || !request) return <Message title="This app can't be connected">The request is too old or not valid. Start again in the app.</Message>;
+
+  const answer = async (accept: boolean) => {
+    setBusy(true);
+    setProblem(await answerApp(request, accept));
+    setBusy(false);
+  };
+  return (
+    <main className="form">
+      <h1>
+        Connect {app.name} from {app.from}?
+      </h1>
+      <p>It will work on this site as {app.person.name} ({app.person.email}).</p>
+      <p>
+        It can read everything, drafts included, and write drafts.
+        <br />
+        It can't publish, or move or delete what visitors can see.
+      </p>
+      <p>You go back to {app.to} after this. You can disconnect it at any time on the admin page.</p>
+      <p>
+        <button type="button" disabled={busy} onClick={() => answer(true)}>
+          [connect]
+        </button>{" "}
+        <button type="button" disabled={busy} onClick={() => answer(false)}>
+          [cancel]
+        </button>
+      </p>
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
+    </main>
+  );
+}

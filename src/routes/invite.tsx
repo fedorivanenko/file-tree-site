@@ -38,8 +38,7 @@ function Invite() {
     }
     const accepted = await run(async () => acceptInvite({ data: { token, name, email, password: await stretch(found.salt, email, password) } }));
     if (!accepted) return;
-    const wrong = await logIn(found.salt, email, password);
-    window.location.assign(wrong ? "/login" : "/");
+    if (await logIn(found.salt, email, password)) window.location.assign("/login");
   };
 
   const isReset = found.email !== null;

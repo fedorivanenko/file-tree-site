@@ -135,7 +135,8 @@ const MAY_USE: Record<string, string[]> = {
   auth: ["db"],
   content: ["db", "auth"],
   search: ["db", "content"],
-  server: ["db", "auth", "content", "search"],
+  mcp: ["db", "auth", "content", "search"],
+  server: ["db", "auth", "content", "search", "mcp"],
   ui: ["server", "content", "auth"],
 };
 

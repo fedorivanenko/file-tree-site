@@ -1,14 +1,17 @@
-import { betterAuth } from "better-auth";
+import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { requireMcpAuth } from "@better-auth/mcp";
+import { appPlugins, canConnect, resourceOf, SCOPE, whoLets } from "./apps.ts";
 import { hashPassword, verifyPassword } from "./password.ts";
 import type { Platform } from "../platform/types.ts";
 import type { Person } from "./roles.ts";
+import { wrapRequest } from "./request.ts";
 import * as schema from "../db/schema.ts";
 
 const MONTH = 60 * 60 * 24 * 30;
 
-const create = ({ db, secret, addressHeader }: Platform, origin: string) =>
-  betterAuth({
+const settings = ({ db, secret, addressHeader }: Platform, origin: string) =>
+  ({
     // The site does not know its domains. It is whatever the visitor asked for.
     baseURL: origin,
     trustedOrigins: [origin],
@@ -29,27 +32,77 @@ const create = ({ db, secret, addressHeader }: Platform, origin: string) =>
       customRules: { "/sign-in/email": { window: 60, max: 5 }, "/sign-out": false },
     },
     advanced: { ipAddress: { ipAddressHeaders: [addressHeader] } },
+  }) satisfies BetterAuthOptions;
+
+const create = (platform: Platform, origin: string) => betterAuth(settings(platform, origin));
+
+/** The same with everything that apps need to connect. Only made when that is asked for. */
+const createForApps = (platform: Platform, origin: string) =>
+  betterAuth({
+    ...settings(platform, origin),
+    disabledPaths: ["/token"],
+    onAPIError: { errorURL: "/connect" },
+    plugins: appPlugins(origin),
   });
 
-type Auth = ReturnType<typeof create>;
-const known = new WeakMap<Platform, Map<string, Auth>>();
-
-function authFor(platform: Platform, request: Request) {
-  const { origin } = new URL(request.url);
-  let byOrigin = known.get(platform);
-  if (!byOrigin) known.set(platform, (byOrigin = new Map()));
-  let auth = byOrigin.get(origin);
-  if (!auth) byOrigin.set(origin, (auth = create(platform, origin)));
-  return auth;
+/** One for each domain, made when it is first needed. */
+function perOrigin<T>(make: (platform: Platform, origin: string) => T) {
+  const known = new WeakMap<Platform, Map<string, T>>();
+  return (platform: Platform, { url }: Request): T => {
+    const { origin } = new URL(url);
+    let byOrigin = known.get(platform);
+    if (!byOrigin) known.set(platform, (byOrigin = new Map()));
+    let made = byOrigin.get(origin);
+    if (!made) byOrigin.set(origin, (made = make(platform, origin)));
+    return made;
+  };
 }
+const authFor = perOrigin(create);
+const appAuthFor = perOrigin(createForApps);
 
 /** The only parts of Better Auth that are open to the outside. */
-const OPEN = new Set(["/api/auth/sign-in/email", "/api/auth/sign-out"]);
+const OPEN = new Set(["POST /api/auth/sign-in/email", "POST /api/auth/sign-out"]);
+const OPEN_FOR_APPS = new Set([
+  "GET /.well-known/oauth-protected-resource",
+  "GET /.well-known/oauth-protected-resource/mcp",
+  "GET /.well-known/oauth-authorization-server/api/auth",
+  "GET /api/auth/oauth2/authorize",
+  "POST /api/auth/oauth2/consent",
+  "POST /api/auth/oauth2/token",
+]);
 
 export async function handleAuth(platform: Platform, request: Request) {
-  const { pathname } = new URL(request.url);
-  if (request.method !== "POST" || !OPEN.has(pathname)) return new Response("Not found", { status: 404 });
-  return authFor(platform, request).handler(request);
+  const { origin, pathname } = new URL(request.url);
+  const asked = `${request.method} ${pathname}`;
+  const isForApps = OPEN_FOR_APPS.has(asked) && canConnect(origin);
+  if (!isForApps && !OPEN.has(asked)) return new Response("Not found", { status: 404 });
+  // A login can be a step on the way to connecting an app, and then goes on to that.
+  const auth = isForApps || (asked.endsWith("/sign-in/email") && canConnect(origin)) ? appAuthFor(platform, request) : authFor(platform, request);
+  const response = await auth.handler(request);
+  const target = response.headers.get("location");
+  if (!target) return response;
+  const headers = new Headers(response.headers);
+  headers.set("location", wrapRequest(target, origin));
+  return new Response(response.body, { status: response.status, headers });
+}
+
+/** Lets an app in that someone has connected, and tells any other how to ask for that. */
+export async function asApp(platform: Platform, request: Request, work: (person: Person) => Promise<Response>) {
+  const { origin } = new URL(request.url);
+  if (!canConnect(origin)) return new Response("Apps can only connect with https", { status: 403 });
+  const refused = { error: "This app was disconnected. Connect it again." };
+  return requireMcpAuth(
+    appAuthFor(platform, request),
+    async (_, { sub, azp }) => {
+      const person = typeof sub === "string" && typeof azp === "string" ? await whoLets(platform, sub, azp) : null;
+      if (person) return work(person);
+      return Response.json(refused, {
+        status: 401,
+        headers: { "www-authenticate": `Bearer error="invalid_token", resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp", scope="${SCOPE}"` },
+      });
+    },
+    { resource: resourceOf(origin), requiredScopes: [SCOPE] },
+  )(request);
 }
 
 export async function whoIs(platform: Platform, request: Request): Promise<Person | null> {

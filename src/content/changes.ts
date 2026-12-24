@@ -53,12 +53,18 @@ function pathOf(folder: string, name: string, kind: Kind) {
   return folder + name + (kind === "folder" ? "/" : "");
 }
 
-/** New notes and folders start as drafts. */
-export async function create({ db }: Platform, person: Person, { folder, name, kind }: { folder: string; name: string; kind: "folder" | "note" }) {
+/** New notes and folders start as drafts, with their name as the title unless there is a text. */
+export async function create(
+  { db }: Platform,
+  person: Person,
+  { folder, name, kind, text }: { folder: string; name: string; kind: "folder" | "note"; text?: Text },
+) {
   const path = pathOf(await findFolder(db, folder), name, kind);
   if (!isText(kindOf(path))) throw new Problem(`Notes have no extension. Leave out ${name.slice(baseOf(name).length)}`);
   checkPath(path);
-  const row = newEntry(person.name, path, isPlain(path) ? "" : writeDocument({ attributes: [], content: [toBlock(name, "h1")] }));
+  if (text !== undefined) checkText(text);
+  const first = text ?? (isPlain(path) ? "" : { attributes: [], content: [toBlock(name, "h1")] });
+  const row = newEntry(person.name, path, store(await finder(db), path, first));
   await write(db, [db.insert(entry).values(row), db.insert(revision).values(newRevision(person.name, row.id, 1, row.source))], `${row.url} is already taken.`);
   return row;
 }
