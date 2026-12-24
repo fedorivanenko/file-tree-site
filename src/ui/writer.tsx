@@ -255,7 +255,7 @@ type Props = {
 };
 
 export default function Writer({ node, desk, start, className, children }: Props) {
-  const draft = useDraft(node.id);
+  const draft = useDraft(node.id, desk.store);
   const { conflict } = draft;
   const { text } = draft;
   const { finish } = desk;
@@ -266,7 +266,7 @@ export default function Writer({ node, desk, start, className, children }: Props
   /** Saves, and waits until the page has the text. False if it could not be saved. */
   const settle = async () => {
     collect.current?.();
-    return draft.finish();
+    return draft.save();
   };
   const close = async () => {
     if (await settle()) onClose();
@@ -316,7 +316,7 @@ export default function Writer({ node, desk, start, className, children }: Props
             onClick={async () => {
               collect.current = null;
               draft.resolve("theirs");
-              if (await draft.finish()) onClose();
+              if (await draft.save()) onClose();
             }}
           >
             [use theirs]
@@ -333,7 +333,7 @@ export default function Writer({ node, desk, start, className, children }: Props
       ) : typeof text === "string" ? (
         <Plain text={text} start={start} className={className} onWrite={draft.write} />
       ) : (
-        <Rich text={text} largest={desk.viewer.largest} {...{ node, start, className, collect }} onWrite={draft.write} save={draft.save}>
+        <Rich text={text} desk={desk} {...{ node, start, className, collect }} onWrite={draft.write} save={draft.save}>
           {children}
         </Rich>
       )}
@@ -376,8 +376,7 @@ type RichProps = {
   /** Only what it starts with counts. */
   text: Document;
   node: Node;
-  /** The largest file that can be uploaded. */
-  largest: number;
+  desk: Desk;
   start: Start;
   className: string;
   collect: RefObject<(() => void) | null>;
@@ -387,7 +386,7 @@ type RichProps = {
   children: ReactNode;
 };
 
-function Rich({ text, node, largest, start, className, collect, onWrite, save, children }: RichProps) {
+function Rich({ text, node, desk, start, className, collect, onWrite, save, children }: RichProps) {
   const [isReady, setReady] = useState(false);
   const [{ attributes, title, content }] = useState(() => {
     const { attributes, content } = text;
@@ -471,7 +470,7 @@ function Rich({ text, node, largest, start, className, collect, onWrite, save, c
     }
     current.send({ type: "focus" });
   };
-  const uploads = useUploads(largest, insert);
+  const uploads = useUploads(desk.viewer.largest, insert);
   /** Takes files out of a paste or drop. Copied text may come with a picture of itself. */
   const take = (event: React.ClipboardEvent | React.DragEvent, data: DataTransfer) => {
     if (!data.files.length || data.types.includes("text/plain")) return;
@@ -563,7 +562,7 @@ function Rich({ text, node, largest, start, className, collect, onWrite, save, c
           role="dialog"
           aria-label="Images and videos"
         >
-          <Gallery save={save} onPick={(url) => insert([url])} onFiles={uploads.upload} />
+          <Gallery save={save} remove={desk.removeMedium} onPick={(url) => insert([url])} onFiles={uploads.upload} />
         </div>
       )}
       {(uploads.progress || uploads.problem) && <Notice>{uploads.progress ?? <Problem text={uploads.problem ?? ""} />}</Notice>}

@@ -27,12 +27,17 @@ export const isWithin = (url: string, entry: string) => url === entry || (entry.
 /** The entry at a URL and the folders around it. */
 export const pathTo = (urls: string[], url: string) => urls.filter((each) => url.startsWith(each));
 
-/** `urls` are all entries that can be open, in the order of the tree. */
-export function readAddress(urls: string[], pathname: string, search: Values): Address {
+/**
+ * `urls` are all entries that can be open, in the order of the tree. `moves` lead
+ * from addresses that nothing has any more to the ones of today.
+ */
+export function readAddress(urls: string[], pathname: string, search: Values, moves: { from: string; to: string }[] = []): Address {
   const { open, q = "", result = "1" } = search;
-  const named = open === undefined ? null : new Set(open.split(",").map((name) => canonical(`/${name}/`)));
+  const known = new Set(urls);
+  const follow = (url: string) => moves.reduce((at, { from, to }) => (!known.has(at) && isWithin(at, from) ? to + at.slice(from.length) : at), url);
+  const named = open === undefined ? null : new Set(open.split(",").map((name) => follow(canonical(`/${name}/`))));
   return {
-    open: named ? urls.filter((url) => named.has(url)) : pathTo(urls, canonical(pathname)),
+    open: named ? urls.filter((url) => named.has(url)) : pathTo(urls, follow(canonical(pathname))),
     query: q,
     result: Math.max(0, (Number.parseInt(result, 10) || 1) - 1),
   };

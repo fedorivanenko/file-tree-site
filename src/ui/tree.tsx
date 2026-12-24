@@ -14,15 +14,17 @@ import { usePlace } from "./place.ts";
 import { Problem } from "./problem.tsx";
 import { loadWriter, Row, Text, View } from "./row.tsx";
 import { useSearch } from "./search.ts";
+import { useSite } from "./site.ts";
 import { Status } from "./status.tsx";
 import { Toolbar } from "./toolbar.tsx";
 
-export function Tree({ site: own }: { site: SiteData }) {
+export function Tree({ loaded }: { loaded: SiteData }) {
+  const { site, store } = useSite(loaded);
   const listing = useRef<HTMLUListElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const clicked = useRef<string | null>(null);
-  const place = usePlace(own);
-  const { site, urls, query, open, go } = place;
+  const place = usePlace(site, store);
+  const { urls, query, open, go } = place;
   const { root, viewer } = site;
   const search = useSearch(site, query, place.result, listing);
   const children = useMemo(() => Map.groupBy(site.nodes, ({ parent }) => parent), [site]);
@@ -36,8 +38,8 @@ export function Tree({ site: own }: { site: SiteData }) {
     requestAnimationFrame(() =>
       listing.current?.querySelector(`li[data-url="${CSS.escape(url)}"] .row`)?.scrollIntoView({ block: "nearest" }),
     );
-  const { desk, stop } = useDesk(site, place, jump, showRow);
-  const mode = useMode(site.isEditing, listing, async () => {
+  const { desk, stop } = useDesk(site, store, place, jump, showRow);
+  const mode = useMode(site.isEditing, store, listing, async () => {
     jump();
     return stop();
   });

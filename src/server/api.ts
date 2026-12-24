@@ -12,6 +12,7 @@ import * as people from "../auth/people.ts";
 import { Problem } from "../db/problem.ts";
 import { canManage, type Person, type Role } from "../auth/roles.ts";
 import { updateIndex } from "../search/index.ts";
+import { loadDraft, withPatch } from "../content/compare.ts";
 import { loadSite, snapshot } from "../content/tree.ts";
 import { readMode } from "./mode.ts";
 
@@ -35,6 +36,9 @@ const asPerson = <T>(work: (person: Person) => Promise<T>) =>
     return work(person);
   });
 
+/** The same for what changes the tree: the answer also has what is different now. */
+const asEditor = <T>(work: (person: Person) => Promise<T>) => asPerson((person) => withPatch(platform.db, () => work(person)));
+
 /** Checks what a browser sent: the named fields must be there and have these types. */
 const fields =
   <T extends Record<string, "string" | "number" | "boolean">>(shape: T) =>
@@ -50,7 +54,7 @@ export const getSite = createServerFn({ method: "GET" }).handler(async () => {
   if (!person) return { ...(await loadSite(platform.db, "public")), isEditing: false as const, viewer: null };
   const viewer = { name: person.name, role: person.role, largest: platform.files.largest };
   if (!readMode(getRequest().headers.get("cookie"))) return { ...(await loadSite(platform.db, "preview")), isEditing: false as const, viewer };
-  return { ...(await loadSite(platform.db, "drafts")), isEditing: true as const, viewer };
+  return { ...(await loadDraft(platform.db)), isEditing: true as const, viewer };
 });
 
 export type SiteData = Awaited<ReturnType<typeof getSite>>;
@@ -64,7 +68,7 @@ export const createEntry = post
     return data;
   })
   .handler(({ data }) =>
-    asPerson(async (person) => {
+    asEditor(async (person) => {
       const { id, url } = await content.create(platform, person, data);
       return { id, url };
     }),
@@ -80,27 +84,27 @@ export const saveDraft = post
     fields({ id: "string", edits: "number", keep: "boolean" })(data);
     return data;
   })
-  .handler(({ data }) => asPerson((person) => content.saveDraft(platform, person, data)));
+  .handler(({ data }) => asEditor((person) => content.saveDraft(platform, person, data)));
 
 export const setAttribute = post
   .validator((data: { id: string; name: string; value: Block }) => {
     if (typeof data?.id !== "string" || typeof data.name !== "string" || !isBlock(data.value)) throw new Error("id, name and value are needed");
     return data;
   })
-  .handler(({ data }) => asPerson((person) => content.setAttribute(platform, person, data)));
+  .handler(({ data }) => asEditor((person) => content.setAttribute(platform, person, data)));
 
 export const reuseVersion = post
   .validator(fields({ id: "string", version: "number", edits: "number" }))
-  .handler(({ data }) => asPerson((person) => content.reuse(platform, person, data)));
+  .handler(({ data }) => asEditor((person) => content.reuse(platform, person, data)));
 
 export const discardDraft = post
   .validator(fields({ id: "string", edits: "number" }))
-  .handler(({ data }) => asPerson((person) => content.discard(platform, person, data.id, data.edits)));
+  .handler(({ data }) => asEditor((person) => content.discard(platform, person, data.id, data.edits)));
 
 export const publishEntry = post
   .validator(fields({ id: "string", edits: "number" }))
   .handler(({ data }) =>
-    asPerson(async (person) => {
+    asEditor(async (person) => {
       await content.publish(platform, person, data.id, data.edits);
       platform.after(updateIndex(platform));
     }),
@@ -108,20 +112,20 @@ export const publishEntry = post
 
 export const hideEntry = post
   .validator(fields({ id: "string" }))
-  .handler(({ data }) => asPerson((person) => content.hide(platform, person, data.id)));
+  .handler(({ data }) => asEditor((person) => content.hide(platform, person, data.id)));
 
 export const renameEntry = post
   .validator(fields({ id: "string", name: "string" }))
-  .handler(({ data }) => asPerson((person) => content.rename(platform, person, data.id, data.name)));
+  .handler(({ data }) => asEditor((person) => content.rename(platform, person, data.id, data.name)));
 
 /** `folder` is the id of a folder. */
 export const moveEntry = post
   .validator(fields({ id: "string", folder: "string" }))
-  .handler(({ data }) => asPerson((person) => content.move(platform, person, data.id, data.folder)));
+  .handler(({ data }) => asEditor((person) => content.move(platform, person, data.id, data.folder)));
 
 export const removeEntry = post
   .validator(fields({ id: "string" }))
-  .handler(({ data }) => asPerson((person) => content.remove(platform, person, data.id)));
+  .handler(({ data }) => asEditor((person) => content.remove(platform, person, data.id)));
 
 /** Adds a file that fits in one request. Larger ones come in pieces; see handler.ts. */
 export const addFile = post
@@ -140,7 +144,7 @@ export const getMedia = post.handler(() => asPerson(() => media.listMedia(platfo
 
 export const removeMedium = post
   .validator(fields({ id: "string" }))
-  .handler(({ data }) => asPerson((person) => media.removeMedium(platform, person, data.id)));
+  .handler(({ data }) => asEditor((person) => media.removeMedium(platform, person, data.id)));
 
 export const startUpload = post
   .validator(fields({ folder: "string", name: "string", type: "string", size: "number", width: "number", height: "number" }))
@@ -163,7 +167,7 @@ export const readVersion = post
 
 export const restoreEntry = post
   .validator(fields({ id: "string" }))
-  .handler(({ data }) => asPerson((person) => content.restore(platform, person, data.id)));
+  .handler(({ data }) => asEditor((person) => content.restore(platform, person, data.id)));
 
 export const emptyTrash = post.handler(() => asPerson((person) => content.emptyTrash(platform, person)));
 

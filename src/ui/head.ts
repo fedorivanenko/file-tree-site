@@ -2,8 +2,7 @@ import type { SiteData } from "../server/api.ts";
 import { canonical } from "../content/paths.ts";
 
 /** Title, description and links for the entry at an address. */
-export async function pageHead(parent: Promise<{ loaderData?: SiteData }>, pathname: string) {
-  const site = (await parent).loaderData;
+export function pageHead(site: SiteData | undefined, pathname: string) {
   if (!site) return { meta: [{ title: "Not found" }], links: [] };
   const url = canonical(pathname);
   const node = site.nodes.find((node) => node.url === url);

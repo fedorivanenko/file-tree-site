@@ -5,6 +5,9 @@ import { test } from "node:test";
 import { eq } from "drizzle-orm";
 import { entry } from "../src/db/schema.ts";
 import * as content from "../src/content/changes.ts";
+import { loadDraft, withPatch } from "../src/content/compare.ts";
+import { applyPatch } from "../src/content/patch.ts";
+import { readAddress } from "../src/ui/address.ts";
 import { search, updateIndex } from "../src/search/index.ts";
 import { listMedia, removeMedium } from "../src/content/media.ts";
 import { addFile } from "../src/content/uploads.ts";
@@ -458,4 +461,35 @@ test("an export can be imported again without changes", async () => {
   for (const [name, data] of Object.entries(files)) {
     assert.deepEqual(readFileSync(path.join(target, name)), Buffer.from(data), name);
   }
+});
+
+test("a patch updates a page to what a fresh one shows", async () => {
+  const { platform } = await createPlatform();
+  const { db } = platform;
+  const editor = person("editor");
+  const folder = await create(platform, editor, "a/");
+  const other = await create(platform, editor, "b/");
+  const note = await create(platform, editor, "a/note");
+  const user = await create(platform, editor, "user");
+  let page = await loadDraft(db);
+  const run = async <T>(work: () => Promise<T>) => {
+    const { value, patch } = await withPatch(db, work);
+    assert.equal(patch.from, page.version);
+    page = applyPatch(page, patch);
+    assert.deepEqual({ ...page, moves: [] }, await loadDraft(db));
+    return { value, ids: patch.changed.map(({ id }) => id) };
+  };
+  const link: Block = { ...toBlock("see"), children: [{ _type: "span", _key: "s", text: "see", marks: ["m"] }], markDefs: [{ _type: "link", _key: "m", href: "/a/note/" }] };
+  assert.deepEqual((await run(() => content.saveDraft(platform, editor, { id: user.id, edits: 0, text: text(link) }))).ids, [user.id]);
+  assert.deepEqual((await run(() => content.setAttribute(platform, editor, { id: note.id, name: "summary", value: toBlock("Short") }))).ids, [note.id]);
+  // The text with the link shows the new address.
+  assert.deepEqual((await run(() => content.rename(platform, editor, note.id, "first"))).ids.sort(), [note.id, user.id].sort());
+  assert.deepEqual((await run(() => content.move(platform, editor, folder.id, other.id))).ids.sort(), [folder.id, note.id, user.id].sort());
+  assert.deepEqual(readAddress(["/b/", "/b/a/", "/b/a/first/"], "/a/note/", {}, page.moves).open, ["/b/", "/b/a/", "/b/a/first/"]);
+  await run(() => content.remove(platform, editor, folder.id));
+  await run(() => content.restore(platform, editor, folder.id));
+  await run(() => create(platform, editor, "c/"));
+  await run(() => content.hide(platform, editor, note.id));
+  await create(platform, editor, "elsewhere");
+  assert.notEqual((await withPatch(db, async () => {})).patch.from, page.version);
 });

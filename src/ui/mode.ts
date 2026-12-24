@@ -1,10 +1,8 @@
 // Switches between edit and preview, and keeps the reader's place on the page.
-import { useRouter } from "@tanstack/react-router";
 import { type RefObject, useLayoutEffect, useRef } from "react";
-import { getSite } from "../server/api.ts";
 import { modeCookie } from "../server/mode.ts";
 import { useAction } from "./action.ts";
-import { reload } from "./shown.ts";
+import type { Store } from "./site.ts";
 
 /**
  * The rows and where they are. First the one whose text is being read, which is
@@ -25,8 +23,7 @@ function remember(isEditing: boolean) {
 }
 
 /** `before` saves what is being written, and answers false if that failed. */
-export function useMode(isEditing: boolean, listing: RefObject<Element | null>, before: () => Promise<boolean>) {
-  const router = useRouter();
+export function useMode(isEditing: boolean, store: Store, listing: RefObject<Element | null>, before: () => Promise<boolean>) {
   const { busy, problem, run } = useAction();
   const places = useRef<ReturnType<typeof placesOf>>([]);
   const scrolled = useRef({ now: 0, before: 0, after: -1 });
@@ -34,11 +31,11 @@ export function useMode(isEditing: boolean, listing: RefObject<Element | null>, 
   const toggle = async () => {
     if (busy || !(await before())) return;
     remember(!isEditing);
-    // Asked first, because the page would show an error if the site can't be reached.
-    if (!(await run(async () => ({ ok: true, value: await getSite() })))) return remember(isEditing);
     places.current = placesOf(listing.current);
     scrolled.current.now = scrollY;
-    await reload(router);
+    if (await run(async () => ({ ok: true, value: await store.reload() }))) return;
+    places.current = [];
+    remember(isEditing);
   };
 
   // Tools come and go above what is being read, which should not move.

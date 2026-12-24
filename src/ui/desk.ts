@@ -1,15 +1,15 @@
 // Everything that people who edit can do with entries, and what they are writing in.
-import { useRouter } from "@tanstack/react-router";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { canChange, canPublish } from "../auth/roles.ts";
 import type { Block } from "../content/document.ts";
+import type { Patch } from "../content/patch.ts";
 import type { EditorNode, Node } from "../content/tree.ts";
 import * as api from "../server/api.ts";
 import type { Result, SiteData } from "../server/api.ts";
 import { isWithin } from "./address.ts";
 import { finishLine } from "./input.ts";
 import type { Place } from "./place.ts";
-import { reload, shown } from "./shown.ts";
+import type { Store } from "./site.ts";
 import type { Start } from "./writer.tsx";
 
 export type Viewer = NonNullable<SiteData["viewer"]>;
@@ -29,8 +29,7 @@ type Parts = {
   jump: () => void;
   showRow: (url: string) => void;
   writing: ReturnType<typeof useWriting>;
-  /** Reads the site again, and waits until the page shows it. */
-  refresh: () => Promise<void>;
+  store: Store;
 };
 
 const isTextual = ({ kind }: Node) => kind === "folder" || kind === "note" || kind === "text";
@@ -75,27 +74,21 @@ const DONE: Result<undefined> = { ok: true, value: undefined };
  * Every command answers with a Result, and the page shows what it did by then.
  * Nobody else has to save, count edits or read the site again.
  */
-function createDesk({ site, place, jump, showRow, writing, refresh }: Parts) {
+function createDesk({ site, place, jump, showRow, writing, store }: Parts) {
   const { viewer } = site;
   const { text, past, naming, removed, setText, setPast, setNaming, setRemoved } = writing;
 
-  async function change<T>(request: () => Promise<Result<T>>, then?: (value: T) => unknown): Promise<Result<T>> {
-    const result = await request();
-    if (!result.ok) return result;
-    await then?.(result.value);
-    await refresh();
-    return result;
-  }
   /** For commands on an entry as a whole: what is being written in it comes first. */
-  async function after<T>(node: EditorNode, work: (now: EditorNode) => Promise<Result<T>>): Promise<Result<T>> {
+  async function after<T>(node: EditorNode, request: (now: EditorNode) => Promise<Result<{ value: T; patch: Patch }>>): Promise<Result<T>> {
     if (!(await writing.save())) return UNSAVED;
     const written = text && [site.root, ...site.nodes].find(({ id }) => id === text.id);
     if (written && isWithin(written.url, node.url)) setText(null);
-    // Saving has counted up its edits.
-    const now = [shown.site?.root, ...(shown.site?.nodes ?? [])].find((each) => each?.id === node.id);
-    return now?.state ? work(now) : GONE;
+    return store.change(async ({ root, nodes }) => {
+      // Saving has counted up its edits.
+      const now = [root, ...nodes].find(({ id }) => id === node.id);
+      return now?.state ? request(now) : GONE;
+    });
   }
-  const folderOf = (node: Node) => site.nodes.find(({ url }) => url === node.parent) ?? site.root;
   /** Opens an entry without motion. */
   const reveal = ({ url }: Node) => {
     if (url === "/" || place.isOpen(url)) return;
@@ -105,6 +98,7 @@ function createDesk({ site, place, jump, showRow, writing, refresh }: Parts) {
 
   return {
     viewer,
+    store,
     text,
     past,
     naming,
@@ -148,57 +142,50 @@ function createDesk({ site, place, jump, showRow, writing, refresh }: Parts) {
     closeHistory: () => setPast(null),
 
     create: async (folder: Node, name: string, kind: "folder" | "note") => {
-      const result = await change(() => api.createEntry({ data: { folder: folder.id, name, kind } }));
+      const result = await store.change(() => api.createEntry({ data: { folder: folder.id, name, kind } }));
       if (!result.ok) return result;
       jump();
       await place.show(result.value.url);
       if (kind === "note") setText({ id: result.value.id, start: null });
       return result;
     },
-    setAttribute: (node: Node, name: string, value: Block) => change(() => api.setAttribute({ data: { id: node.id, name, value } })),
-    rename: (node: Node, name: string) =>
-      change(
-        () => api.renameEntry({ data: { id: node.id, name } }),
-        (placed) => {
-          jump();
-          return place.follow(node, placed, folderOf(node));
-        },
-      ),
-    move: (node: EditorNode, folder: Node) =>
-      after(node, () =>
-        change(
-          () => api.moveEntry({ data: { id: node.id, folder: folder.id } }),
-          async (placed) => {
-            jump();
-            await place.follow(node, placed, folder);
-            showRow(placed.url);
-          },
-        ),
-      ),
-    publish: (node: EditorNode) => after(node, ({ id, state }) => change(() => api.publishEntry({ data: { id, edits: state.edits } }))),
-    hide: (node: EditorNode) => after(node, ({ id }) => change(() => api.hideEntry({ data: { id } }))),
-    discard: (node: EditorNode) => after(node, ({ id, state }) => change(() => api.discardDraft({ data: { id, edits: state.edits } }))),
-    reuse: (node: EditorNode, version: number) => after(node, ({ id, state }) => change(() => api.reuseVersion({ data: { id, version, edits: state.edits } }))),
-    remove: (node: EditorNode) =>
-      after(node, ({ id, name, url }) => {
-        const wasOpen = place.isOpen(url);
-        return change(
-          () => api.removeEntry({ data: { id } }),
-          () => {
-            setRemoved({ id, name, url, wasOpen });
-            jump();
-            return place.leave(url);
-          },
-        );
-      }),
+    setAttribute: (node: Node, name: string, value: Block) => store.change(() => api.setAttribute({ data: { id: node.id, name, value } })),
+    rename: async (node: Node, name: string) => {
+      const result = await store.change(() => api.renameEntry({ data: { id: node.id, name } }));
+      if (result.ok) await place.follow(result.value.url);
+      return result;
+    },
+    move: async (node: EditorNode, folder: Node) => {
+      const result = await after(node, ({ id }) => api.moveEntry({ data: { id, folder: folder.id } }));
+      if (!result.ok) return result;
+      jump();
+      await place.follow(result.value.url);
+      showRow(result.value.url);
+      return result;
+    },
+    publish: (node: EditorNode) => after(node, ({ id, state }) => api.publishEntry({ data: { id, edits: state.edits } })),
+    hide: (node: EditorNode) => after(node, ({ id }) => api.hideEntry({ data: { id } })),
+    discard: (node: EditorNode) => after(node, ({ id, state }) => api.discardDraft({ data: { id, edits: state.edits } })),
+    reuse: (node: EditorNode, version: number) => after(node, ({ id, state }) => api.reuseVersion({ data: { id, version, edits: state.edits } })),
+    removeMedium: (id: string) => store.change(() => api.removeMedium({ data: { id } })),
+    remove: async (node: EditorNode) => {
+      const { id, name, url } = node;
+      const wasOpen = place.isOpen(url);
+      const result = await after(node, () => api.removeEntry({ data: { id } }));
+      if (!result.ok) return result;
+      jump();
+      setRemoved({ id, name, url, wasOpen });
+      await place.follow(url);
+      return result;
+    },
     /** Takes back the last `remove`. */
     undo: async () => {
       if (!removed) return DONE;
       const { id, url, wasOpen } = removed;
-      const result = await change(() => api.restoreEntry({ data: { id } }));
+      const result = await store.change(() => api.restoreEntry({ data: { id } }));
       if (!result.ok) return result;
-      setRemoved(null);
       jump();
+      setRemoved(null);
       if (wasOpen) await place.show(url);
       showRow(url);
       return DONE;
@@ -208,11 +195,9 @@ function createDesk({ site, place, jump, showRow, writing, refresh }: Parts) {
 }
 
 /** The desk, which only is there in edit, and `stop`, which saves and closes what is open on it. */
-export function useDesk(site: SiteData, place: Place, jump: () => void, showRow: (url: string) => void) {
-  const router = useRouter();
+export function useDesk(site: SiteData, store: Store, place: Place, jump: () => void, showRow: (url: string) => void) {
   const writing = useWriting();
-  const refresh = () => reload(router);
-  const desk = site.isEditing ? createDesk({ site, place, jump, showRow, writing, refresh }) : null;
+  const desk = site.isEditing ? createDesk({ site, place, jump, showRow, writing, store }) : null;
 
   // Closing the entry closes its text.
   const written = writing.text && site.nodes.find(({ id }) => id === writing.text?.id);

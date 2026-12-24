@@ -23,6 +23,7 @@
     "@portabletext/plugin-markdown-shortcuts": "9.0.35",
     "@portabletext/schema": "3.1.2",
     "@portabletext/to-html": "6.0.0",
+    "@tanstack/react-query": "^5.108.9",
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-start": "^1.170.1",
     "aws4fetch": "^1.0.20",

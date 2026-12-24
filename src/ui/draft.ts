@@ -1,21 +1,17 @@
 // A text that saves itself while someone is typing.
-import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import type { Saved } from "../content/changes.ts";
 import type { Text } from "../content/document.ts";
 import { readEntry, saveDraft } from "../server/api.ts";
-import { reload } from "./shown.ts";
+import type { Store } from "./site.ts";
 
 /** At most this long after a key, the text is on the server. */
 const SAVE_AFTER = 800;
-/** The page behind the editor follows once typing pauses. */
-const REFRESH_AFTER = 1000;
 const RETRY_AFTER = 5000;
 
 type Conflict = Extract<Saved, { saved: false }>;
 
-export function useDraft(id: string) {
-  const router = useRouter();
+export function useDraft(id: string, store: Store) {
   const [text, setText] = useState<Text | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
@@ -27,24 +23,13 @@ export function useDraft(id: string) {
     edits: 0,
     keep: false,
     isBlocked: false,
-    /** Whether the page doesn't show yet what was saved. */
-    isStale: false,
-    refreshing: null as Promise<void> | null,
     sending: null as Promise<boolean> | null,
     saveTimer: 0,
-    refreshTimer: 0,
   }));
-
-  const refresh = () => {
-    clearTimeout(work.refreshTimer);
-    work.isStale = false;
-    work.refreshing = reload(router).finally(() => (work.refreshing = null));
-    return work.refreshing;
-  };
 
   const send = async (): Promise<boolean> => {
     const { text, edits, keep } = work;
-    const result = await saveDraft({ data: { id, edits, text, keep } }).catch(() => null);
+    const result = await store.change(() => saveDraft({ data: { id, edits, text, keep } })).catch(() => null);
     if (!result?.ok) {
       setProblem(result ? result.problem : "Not saved: the site can't be reached. Trying again.");
       work.saveTimer = window.setTimeout(save, RETRY_AFTER);
@@ -56,9 +41,7 @@ export function useDraft(id: string) {
       setConflict(result.value);
       return false;
     }
-    Object.assign(work, { saved: text, edits: result.value.edits, keep: false, isStale: true });
-    clearTimeout(work.refreshTimer);
-    work.refreshTimer = window.setTimeout(refresh, REFRESH_AFTER);
+    Object.assign(work, { saved: text, edits: result.value.edits, keep: false });
     return true;
   };
 
@@ -90,13 +73,6 @@ export function useDraft(id: string) {
     save();
   };
 
-  /** Saves, and waits until the page shows the text. False if it could not be saved. */
-  const finish = async () => {
-    if (!(await save())) return false;
-    while (work.isStale || work.refreshing) await (work.refreshing ?? refresh());
-    return true;
-  };
-
   // biome-ignore lint/correctness/useExhaustiveDependencies: once for every entry; `save` only uses `work`
   useEffect(() => {
     let isGone = false;
@@ -122,9 +98,7 @@ export function useDraft(id: string) {
       isGone = true;
       document.removeEventListener("visibilitychange", onHide);
       removeEventListener("beforeunload", onLeave);
-      save().then(() => {
-        if (work.isStale) refresh();
-      });
+      save();
     };
   }, [id]);
 
@@ -134,7 +108,6 @@ export function useDraft(id: string) {
     conflict,
     write,
     save,
-    finish,
     resolve,
   };
 }

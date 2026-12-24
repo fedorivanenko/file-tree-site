@@ -1,19 +1,13 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { useLayoutEffect } from "react";
 import { getSite } from "../server/api.ts";
 import { canonical } from "../content/paths.ts";
-import { setShown, shown } from "../ui/shown.ts";
 import { Tree } from "../ui/tree.tsx";
 
-// Every address shows the whole tree, so it is loaded once and only read again
-// after a change.
+// Every address shows the whole tree, so it is loaded once. How it changes after
+// that is in ui/site.ts.
 export const Route = createFileRoute("/_tree")({
   loader: async ({ location }) => {
-    const site = await getSite().catch((error) => {
-      // Offline, the page stays as it is. An error in its place would take an unsaved text with it.
-      if (shown.site) return shown.site;
-      throw error;
-    });
+    const site = await getSite();
     const url = canonical(location.pathname);
     // A preview has no drafts, but the page of one can still switch to editing.
     const isPreview = site.viewer !== null && !site.isEditing;
@@ -26,8 +20,5 @@ export const Route = createFileRoute("/_tree")({
 });
 
 function Page() {
-  const site = Route.useLoaderData();
-  useLayoutEffect(() => setShown(site), [site]);
-  useLayoutEffect(() => () => setShown(null), []);
-  return <Tree site={site} />;
+  return <Tree loaded={Route.useLoaderData()} />;
 }

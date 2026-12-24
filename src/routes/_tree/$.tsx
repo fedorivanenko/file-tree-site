@@ -1,6 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { isFileAddress } from "../../content/paths.ts";
 import { pageHead } from "../../ui/head.ts";
+import { cachedSite } from "../../ui/site.ts";
 
 export const Route = createFileRoute("/_tree/$")({
   beforeLoad: ({ location }) => {
@@ -9,6 +10,6 @@ export const Route = createFileRoute("/_tree/$")({
     if (pathname.endsWith("/") || isFileAddress(pathname)) return;
     throw redirect({ href: `${pathname}/${searchStr}`, statusCode: 308 });
   },
-  loader: ({ parentMatchPromise, location }) => pageHead(parentMatchPromise, location.pathname),
+  loader: async ({ context, parentMatchPromise, location }) => pageHead(cachedSite(context.cache) ?? (await parentMatchPromise).loaderData, location.pathname),
   head: ({ loaderData }) => loaderData ?? {},
 });
