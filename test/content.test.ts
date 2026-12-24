@@ -7,7 +7,7 @@ import { entry, revision } from "../src/db/schema.ts";
 import * as content from "../src/content/changes.ts";
 import { loadDraft, withPatch } from "../src/content/compare.ts";
 import { applyPatch } from "../src/content/patch.ts";
-import { readAddress } from "../src/ui/address.ts";
+import { readAddress, writeAddress } from "../src/ui/address.ts";
 import { withoutRest } from "../src/ui/rest.ts";
 import { pageHead } from "../src/ui/head.ts";
 import { previewLines } from "../src/server/preview.ts";
@@ -541,10 +541,27 @@ test("a page only has the texts that are open at its address", async () => {
   assert.deepEqual(shown(at("/")), []);
   assert.deepEqual(shown(at("/work/one/")), ["work/", "work/one"]);
   assert.deepEqual(shown(at("/", "?open=work/two")), ["work/two"]);
+  assert.deepEqual(shown(at("/", "?full=work/two")), ["work/two"]);
   assert.deepEqual(at("/work/two/").nodes.map(({ name, summary, detail }) => [name, summary, detail]), site.nodes.map(({ name, summary, detail }) => [name, summary, detail]));
   assert.equal(at("/").root.html, site.root.html);
   const person = { ...site, viewer: { name: "a", role: "editor" as const, largest: 1 } };
   assert.equal(withoutRest(person, { pathname: "/", searchStr: "" }), person);
+});
+
+test("the address says what fills the window", () => {
+  const urls = ["/work/", "/work/one/"];
+  const full = (value: string, moves = [{ from: "/old/", to: "/work/" }]) => readAddress(urls, "/", { full: value }, moves).full;
+  assert.deepEqual(["work/one", "/work/one/", "old/one", "work/a b.webp", "media/clip.mp4"].map((value) => full(value)), ["/work/one/", "/work/one/", "/work/one/", "/work/a%20b.webp", "/media/clip.mp4"]);
+  assert.deepEqual(["", "nothing", "../work"].map((value) => full(value)), [null, null, null]);
+  // Never the picture of another site.
+  for (const value of ["//evil.example/a.png", "https://evil.example/a.png", "\\\\evil.example/a.png"]) {
+    assert.equal(new URL(full(value) ?? "", "https://site.example").origin, "https://site.example", value);
+  }
+  for (const url of ["/work/one/", "/work/a%20b.webp"]) {
+    const address = writeAddress(urls, { open: ["/work/"], query: "", result: 0, full: url });
+    const { pathname, searchParams } = new URL(address, "https://site.example");
+    assert.deepEqual([pathname, readAddress(urls, pathname, Object.fromEntries(searchParams)).full], ["/work/", url]);
+  }
 });
 
 test("other sites learn what a page is about, and nothing about drafts", async () => {

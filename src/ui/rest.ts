@@ -11,7 +11,8 @@ type Location = { pathname: string; searchStr: string };
 export function withoutRest(site: SiteData, { pathname, searchStr }: Location): SiteData {
   if (site.isEditing || site.viewer) return site;
   const urls = site.nodes.filter(({ kind }) => kind !== "file").map(({ url }) => url);
-  const open = new Set(readAddress(urls, pathname, parseSearch(searchStr)).open);
+  const address = readAddress(urls, pathname, parseSearch(searchStr));
+  const open = new Set([...address.open, address.full]);
   return { ...site, isPartial: true, nodes: site.nodes.map((node) => (open.has(node.url) ? node : { ...node, html: "", metadata: [] })) };
 }
 

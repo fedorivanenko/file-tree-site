@@ -11,7 +11,7 @@ import { Problem } from "./problem.tsx";
 /** The toolbar covers the end of the window. */
 const COVERED = 60;
 
-export function Menu({ node, desk }: { node: EditorNode; desk: Desk }) {
+export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onFill?: () => void }) {
   const { busy, problem, setProblem, run } = useAction();
   const [shown, setShown] = useState<"actions" | "folders" | null>(null);
   const [isAsking, setAsking] = useState(false);
@@ -75,6 +75,7 @@ export function Menu({ node, desk }: { node: EditorNode; desk: Desk }) {
               {node.state.published
                 ? can.hide && tool("hide", () => act(() => desk.commands.hide(node)))
                 : can.publish && tool("publish", () => act(() => desk.commands.publish(node)))}
+              {onFill && tool("whole window", leave(onFill))}
               {tool("copy link", async () => {
                 if (await copyLink(node.url)) close();
                 else setProblem("The browser did not allow copying.");

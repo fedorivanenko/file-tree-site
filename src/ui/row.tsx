@@ -4,6 +4,7 @@ import { toBlock } from "../content/document.ts";
 import type { EditorNode, Node } from "../content/tree.ts";
 import type { Desk } from "./desk.ts";
 import { Field, NewAttribute, RemoveAttribute, Value } from "./field.tsx";
+import { fullOf } from "./address.ts";
 import { History } from "./history.tsx";
 import { Icon, type IconName } from "./icon.tsx";
 import { copyLink } from "./input.ts";
@@ -28,6 +29,8 @@ export type View = {
   result: { url?: string; line: string | null };
   /** The entry that was just clicked. Only that one moves; others jump. */
   motion: { clicked: string | null; closing: string | null; finishClosing: () => void };
+  /** Lets something fill the window. */
+  fill: (url: string) => void;
 };
 export const View = createContext<View | null>(null);
 
@@ -64,7 +67,7 @@ function iconOf({ kind, name }: Node): IconName {
 }
 
 /** In the place where editors have the menu, which can do the same. */
-function CopyLink({ node }: { node: Node }) {
+function Tools({ node, onFill }: { node: Node; onFill?: () => void }) {
   const [isCopied, setCopied] = useState(false);
   useEffect(() => {
     if (!isCopied) return;
@@ -74,6 +77,11 @@ function CopyLink({ node }: { node: Node }) {
   const label = isCopied ? "Link copied" : `Copy link to ${node.name}`;
   return (
     <span className="actions copy" data-tool="">
+      {onFill && (
+        <button type="button" aria-label={`Show ${node.name} in the whole window`} title="Whole window" onClick={onFill}>
+          <Icon name="full" />
+        </button>
+      )}
       <button type="button" aria-label={label} title={label} onClick={async () => setCopied(await copyLink(node.url))}>
         <Icon name={isCopied ? "done" : "link"} />
       </button>
@@ -89,12 +97,14 @@ export function Row({ node }: { node: Node }) {
   const view = useContext(View) as View;
   const { desk, result } = view;
   const isCurrent = result.url === node.url;
+  const full = fullOf(node);
+  const onFill = full ? () => view.fill(full) : undefined;
   const isPublic = !node.state || (node.state.published && !node.state.edited);
   const cells = (
     <>
       <span className="summary">{node.summary}</span>
       <span className="detail">{!desk || isPublic || !node.state ? node.detail : <Status node={node} desk={desk} />}</span>
-      {desk && node.state ? <Menu node={node} desk={desk} /> : <CopyLink node={node} />}
+      {desk && node.state ? <Menu node={node} desk={desk} onFill={onFill} /> : <Tools node={node} onFill={onFill} />}
       {isCurrent && result.line !== null && <span className="match">{result.line}</span>}
     </>
   );
@@ -203,7 +213,7 @@ function Details({ node, view, children: summary }: { node: Node; view: View; ch
   );
 }
 
-const Metadata = ({ node }: { node: Node }) =>
+export const Metadata = ({ node }: { node: Node }) =>
   node.metadata.length > 0 && (
     <dl className="metadata">
       {node.metadata.map(([label, value]) => (

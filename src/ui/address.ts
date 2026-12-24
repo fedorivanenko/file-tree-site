@@ -2,9 +2,11 @@
 //   /software/kbs/                      that entry and the folders around it
 //   /?open=collabs,collabs/alkamind,CONTACT        any other combination
 // A search is added as `q`, and `result` when it is not at the first one.
+// `full` is what fills the window: a note, or the file of an image or video.
 // Folders that are only open to reveal a result are not part of the address;
 // they follow from the search.
-import { canonical } from "../content/paths.ts";
+import { canonical, IMAGE, VIDEO } from "../content/paths.ts";
+import type { Node } from "../content/tree.ts";
 
 type Values = Record<string, string | undefined>;
 
@@ -19,7 +21,13 @@ export function stringifySearch(values: Values) {
   return text && `?${text}`;
 }
 
-export type Address = { open: string[]; query: string; result: number };
+export type Address = { open: string[]; query: string; result: number; full: string | null };
+
+/** Whether an address is that of the file of an image or video. */
+export const isPicture = (url: string) => IMAGE.test(url) || VIDEO.test(url);
+
+/** What fills the window for an entry, if anything can. */
+export const fullOf = ({ kind, url, raw }: Node) => (kind === "note" ? url : raw && isPicture(raw) ? raw : null);
 
 /** Whether an address is that of an entry or of something in it. */
 export const isWithin = (url: string, entry: string) => url === entry || (entry.endsWith("/") && url.startsWith(entry));
@@ -32,18 +40,22 @@ export const pathTo = (urls: string[], url: string) => urls.filter((each) => url
  * from addresses that nothing has any more to the ones of today.
  */
 export function readAddress(urls: string[], pathname: string, search: Values, moves: { from: string; to: string }[] = []): Address {
-  const { open, q = "", result = "1" } = search;
+  const { open, q = "", result = "1", full = "" } = search;
   const known = new Set(urls);
   const follow = (url: string) => moves.reduce((at, { from, to }) => (!known.has(at) && isWithin(at, from) ? to + at.slice(from.length) : at), url);
   const named = open === undefined ? null : new Set(open.split(",").map((name) => follow(canonical(`/${name}/`))));
+  // Without the first slashes, or it could lead to another site.
+  const shown = canonical(`/${full.replace(/^\/+|\/+$/g, "")}`);
+  const note = follow(`${shown}/`);
   return {
+    full: isPicture(shown) ? shown : known.has(note) ? note : null,
     open: named ? urls.filter((url) => named.has(url)) : pathTo(urls, follow(canonical(pathname))),
     query: q,
     result: Math.max(0, (Number.parseInt(result, 10) || 1) - 1),
   };
 }
 
-export function writeAddress(urls: string[], { open, query, result }: Address) {
+export function writeAddress(urls: string[], { open, query, result, full }: Address) {
   const sorted = urls.filter((url) => open.includes(url));
   const last = sorted.at(-1) ?? "/";
   // One entry's own path describes everything that is open, or a list does.
@@ -55,6 +67,7 @@ export function writeAddress(urls: string[], { open, query, result }: Address) {
       open: isSingle ? undefined : names.join(),
       q: query.trim(),
       result: query.trim() && result ? String(result + 1) : undefined,
+      full: full ? decodeURIComponent(full.replace(/^\/|\/$/g, "")) : undefined,
     })
   );
 }

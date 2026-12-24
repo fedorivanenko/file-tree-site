@@ -3,8 +3,9 @@ import { flushSync } from "react-dom";
 import { canonical } from "../content/paths.ts";
 import type { SiteData } from "../server/api.ts";
 import { useAction } from "./action.ts";
-import { pathTo } from "./address.ts";
+import { isPicture, pathTo } from "./address.ts";
 import { type Desk, useDesk } from "./desk.ts";
+import { Full } from "./full.tsx";
 import { isPlainClick, pointer } from "./input.ts";
 import { Menu } from "./menu.tsx";
 import { useMode } from "./mode.ts";
@@ -114,13 +115,20 @@ export function Tree({ loaded }: { loaded: SiteData }) {
       return;
     }
     const link = target.closest<HTMLAnchorElement>("a[href]");
+    const picture = target.closest<HTMLImageElement>(".content img");
+    const { origin, pathname } = new URL(link?.href ?? picture?.src ?? "", window.location.href);
+    if (picture && origin === window.location.origin && isPicture(pathname)) {
+      event.preventDefault();
+      place.fill(canonical(pathname));
+      return;
+    }
     if (!link || link.origin !== window.location.origin || link.hash) return;
     const url = canonical(link.pathname);
     if (url !== "/" && !urls.includes(url)) return;
     event.preventDefault();
     if (url === "/") {
       jump();
-      go({ open: [] });
+      go({ open: [], full: null });
       window.scrollTo(0, 0);
     } else {
       withText(url, () => {
@@ -162,7 +170,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
         mode.toggle();
         return;
       }
-      if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
+      if (place.full || event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
       const target = event.target as HTMLElement;
       if (target !== input.current) {
         if (event.key !== "/" || target.isContentEditable || target.closest("input, textarea, select")) return;
@@ -189,6 +197,11 @@ export function Tree({ loaded }: { loaded: SiteData }) {
     revealed,
     result: { url: search.current, line: search.line },
     motion: { clicked: clicked.current, closing, finishClosing },
+    fill: (url) => {
+      for (const video of listing.current?.querySelectorAll("video") ?? []) video.pause();
+      if (isPicture(url)) place.fill(url);
+      else withText(url, () => place.fill(url));
+    },
   };
   const status = !search.searching
     ? null
@@ -266,6 +279,9 @@ export function Tree({ loaded }: { loaded: SiteData }) {
             {desk && <NewRow folder={root} desk={desk} />}
           </ul>
         </View>
+        {place.full && (
+          <Full key={place.full} url={place.full} node={site.nodes.find(({ url, raw }) => place.full === url || place.full === raw)} onClose={place.leaveFull} />
+        )}
       </main>
       {desk?.panels.removed && <Undo key={desk.panels.removed.id} name={desk.panels.removed.name} desk={desk} />}
       {viewer && (
