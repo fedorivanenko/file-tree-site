@@ -1,0 +1,68 @@
+{
+  "attributes": [
+    [
+      "summary",
+      {
+        "_key": "df251e04",
+        "_type": "block",
+        "children": [
+          {
+            "_key": "657a9f5b",
+            "_type": "span",
+            "marks": [],
+            "text": "Notes with a full date also appear in the RSS feed"
+          }
+        ],
+        "markDefs": [],
+        "style": "normal"
+      }
+    ],
+    [
+      "date",
+      {
+        "_key": "4bbb5045",
+        "_type": "block",
+        "children": [
+          {
+            "_key": "d7eb9795",
+            "_type": "span",
+            "marks": [],
+            "text": "2026-01-01"
+          }
+        ],
+        "markDefs": [],
+        "style": "normal"
+      }
+    ]
+  ],
+  "content": [
+    {
+      "_key": "m0",
+      "_type": "block",
+      "children": [
+        {
+          "_key": "m1",
+          "_type": "span",
+          "marks": [],
+          "text": "A dated note"
+        }
+      ],
+      "markDefs": [],
+      "style": "h1"
+    },
+    {
+      "_key": "m2",
+      "_type": "block",
+      "children": [
+        {
+          "_key": "m3",
+          "_type": "span",
+          "marks": [],
+          "text": "Names that start with a date are sorted newest first."
+        }
+      ],
+      "markDefs": [],
+      "style": "normal"
+    }
+  ]
+}

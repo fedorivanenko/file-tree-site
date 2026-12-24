@@ -9,6 +9,8 @@ export function getRouter() {
     parseSearch,
     stringifySearch,
     trailingSlash: "preserve",
+    // For Back and reloading; see `go` in tree.tsx for the rest.
+    scrollRestoration: true,
     defaultNotFoundComponent: () => (
       <Message title="No such file or directory">
         <a href="/">Back to the root directory</a>

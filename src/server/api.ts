@@ -5,6 +5,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { whoIs } from "../auth/sessions.ts";
 import * as content from "../content/changes.ts";
+import { type Block, isBlock } from "../content/document.ts";
+import * as media from "../content/media.ts";
 import * as uploads from "../content/uploads.ts";
 import * as people from "../auth/people.ts";
 import { Problem } from "../db/problem.ts";
@@ -42,47 +44,64 @@ const fields =
     return data;
   };
 
+/** The page keeps its mode in a cookie, so that it opens in the same one; see ui/tree.tsx. */
+const EDITING = /(?:^|; )mode=edit(?:;|$)/;
+
 export const getSite = createServerFn({ method: "GET" }).handler(async () => {
   const person = await whoIs(platform, getRequest());
-  const site = await loadSite(platform.db, person !== null);
-  return { ...site, viewer: person && { name: person.name, role: person.role, largest: platform.files.largest } };
+  const isEditing = person !== null && EDITING.test(getRequest().headers.get("cookie") ?? "");
+  const site = person && !isEditing ? await previewSite(platform.db) : await loadSite(platform.db, isEditing);
+  return { ...site, isEditing, viewer: person && { name: person.name, role: person.role, largest: platform.files.largest } };
 });
 
 export type SiteData = Awaited<ReturnType<typeof getSite>>;
 
 const post = createServerFn({ method: "POST" });
 
-/** `texts` are pairs of an entry's id and its unsaved text. */
-export const getPreview = post
-  .validator((data: { texts: [string, string][] }) => {
-    if (!Array.isArray(data?.texts) || !data.texts.every((pair) => pair.length === 2 && pair.every((text) => typeof text === "string"))) {
-      throw new Error("texts must be pairs");
-    }
-    return data;
-  })
-  .handler(({ data }) => asPerson(() => previewSite(platform.db, new Map(data.texts))));
-
 export const createEntry = post
   .validator(fields({ path: "string" }))
-  .handler(({ data }) => asPerson(async (person) => (await content.create(platform, person, data.path)).url));
+  .handler(({ data }) =>
+    asPerson(async (person) => {
+      const { id, url } = await content.create(platform, person, data.path);
+      return { id, url };
+    }),
+  );
 
 export const readEntry = post
   .validator(fields({ id: "string" }))
   .handler(({ data }) => asPerson(() => content.read(platform, data.id)));
 
-export const saveEntry = post
-  .validator(fields({ id: "string", version: "number", source: "string" }))
+export const saveDraft = post
+  .validator(fields({ id: "string", edits: "number", source: "string", keep: "boolean" }))
+  .handler(({ data }) => asPerson((person) => content.saveDraft(platform, person, data)));
+
+export const setAttribute = post
+  .validator((data: { id: string; name: string; value: Block }) => {
+    if (typeof data?.id !== "string" || typeof data.name !== "string" || !isBlock(data.value)) throw new Error("id, name and value are needed");
+    return data;
+  })
+  .handler(({ data }) => asPerson((person) => content.setAttribute(platform, person, data)));
+
+export const reuseVersion = post
+  .validator(fields({ id: "string", version: "number", edits: "number" }))
+  .handler(({ data }) => asPerson((person) => content.reuse(platform, person, data)));
+
+export const discardDraft = post
+  .validator(fields({ id: "string", edits: "number" }))
+  .handler(({ data }) => asPerson((person) => content.discard(platform, person, data.id, data.edits)));
+
+export const publishEntry = post
+  .validator(fields({ id: "string", edits: "number" }))
   .handler(({ data }) =>
     asPerson(async (person) => {
-      const result = await content.save(platform, person, data);
-      if (result.saved) platform.after(updateIndex(platform));
-      return result;
+      await content.publish(platform, person, data.id, data.edits);
+      platform.after(updateIndex(platform));
     }),
   );
 
-export const publishEntry = post
-  .validator(fields({ id: "string", published: "boolean" }))
-  .handler(({ data }) => asPerson((person) => content.setPublished(platform, person, data.id, data.published)));
+export const hideEntry = post
+  .validator(fields({ id: "string" }))
+  .handler(({ data }) => asPerson((person) => content.hide(platform, person, data.id)));
 
 export const moveEntry = post
   .validator(fields({ id: "string", path: "string" }))
@@ -104,6 +123,12 @@ export const addFile = post
       uploads.addFile(platform, person, { ...about, name: file.name, type: file.type }, await file.arrayBuffer()),
     ),
   );
+
+export const getMedia = post.handler(() => asPerson(() => media.listMedia(platform)));
+
+export const removeMedium = post
+  .validator(fields({ id: "string" }))
+  .handler(({ data }) => asPerson((person) => media.removeMedium(platform, person, data.id)));
 
 export const startUpload = post
   .validator(fields({ folder: "string", name: "string", type: "string", size: "number", width: "number", height: "number" }))

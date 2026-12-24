@@ -1,21 +1,23 @@
 // Every change to the tree. Each one checks what the person's role allows.
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
-import { checkPath, kindOf, nameOf, parentOf, urlOf } from "./paths.ts";
+import { checkPath, isPlain, type Kind, kindOf, nameOf, parentOf, urlOf } from "./paths.ts";
 import type { Db, Platform } from "../platform/types.ts";
 import { Problem } from "../db/problem.ts";
 import { canChange, canManage, canPublish, type Person } from "../auth/roles.ts";
-import { entry, passage, revision } from "../db/schema.ts";
-import { readSource } from "./source.ts";
-import { type Entry, snapshot } from "./tree.ts";
+import { entry, moved as movedTable, passage, revision } from "../db/schema.ts";
+import { type Attribute, type Block, checkDocument, isBlank, readDocument, toBlock, writeDocument } from "./document.ts";
+import { type Entry, renderVersion, sizeOf, snapshot } from "./tree.ts";
 import { bump } from "../db/settings.ts";
 
-const LARGEST_NOTE = 500_000;
+const LARGEST_NOTE = 1_000_000;
 
 const byteLength = (text: string) => new TextEncoder().encode(text).length;
 
 /** Entries at or below a path. */
 const within = (path: string) =>
   path.endsWith("/") ? sql`substr(${entry.path}, 1, ${path.length}) = ${path}` : eq(entry.path, path);
+
+const isText = (kind: Kind) => kind === "folder" || kind === "note";
 
 const isTaken = (error: unknown): boolean =>
   error instanceof Error && (/UNIQUE|constraint/i.test(error.message) || isTaken(error.cause));
@@ -48,9 +50,11 @@ async function mustChangeAll(db: Db, person: Person, item: Entry) {
   return all;
 }
 
-function checkSource(path: string, source: string) {
-  if (byteLength(source) > LARGEST_NOTE) throw new Problem("A note can have at most 500 kB of text.");
-  if (!path.endsWith(".txt")) readSource(source);
+/** The form in which the database keeps a text. */
+function store(path: string, source: string) {
+  const stored = isPlain(path) ? source : writeDocument(readDocument(source));
+  if (byteLength(stored) > LARGEST_NOTE) throw new Problem("This text is too long. Split it into two notes.");
+  return stored;
 }
 
 export async function mustHaveParent(db: Db, path: string) {
@@ -66,7 +70,7 @@ export const newEntry = (person: Person, path: string, source: string) => ({
   kind: kindOf(path),
   source,
   published: false,
-  size: byteLength(source),
+  size: sizeOf(source),
   updatedAt: Date.now(),
   updatedBy: person.name,
 });
@@ -81,11 +85,11 @@ const newRevision = (person: Person, entryId: string, version: number, source: s
 
 /** New notes and folders start as drafts. A path that ends in / is a folder. */
 export async function create({ db }: Platform, person: Person, path: string) {
-  if (kindOf(path) === "file") path = `${path}.md`;
+  if (!isText(kindOf(path))) throw new Problem(`Notes have no extension. Leave out ${/\.[^.]*$/.exec(path)?.[0]}`);
   checkPath(path);
   await mustHaveParent(db, path);
-  const title = nameOf(path).replace(/(\.[^.]+|\/)$/, "");
-  const row = newEntry(person, path, path.endsWith(".txt") ? "" : `# ${title}\n`);
+  const title = nameOf(path).replace(/\/$/, "");
+  const row = newEntry(person, path, isPlain(path) ? "" : writeDocument({ attributes: [], content: [toBlock(title, "h1")] }));
   await write(
     db,
     [db.insert(entry).values(row), db.insert(revision).values(newRevision(person, row.id, 1, row.source))],
@@ -94,59 +98,146 @@ export async function create({ db }: Platform, person: Person, path: string) {
   return row;
 }
 
+/** The text to edit, and the one that visitors get. */
 export async function read({ db }: Platform, id: string) {
-  const { source, version, updatedBy } = await find(db, id);
-  return { source, version, updatedBy };
+  const { path, source, draft, edits } = await find(db, id);
+  return { source: store(path, draft ?? source), edits };
 }
 
-export type Saved = { saved: true; version: number } | { saved: false; source: string; version: number; updatedBy: string };
+export type Saved = { saved: true; edits: number } | { saved: false; source: string; html: string; edits: number; draftBy: string };
 
-/** `version` is the one the person started from. If someone saved since, nothing is written. */
-export async function save(
+/** A draft that is replaced after this long is kept in the history. */
+const KEEP_AFTER = 10 * 60 * 1000;
+
+const isAt = (id: string, edits: number) => and(eq(entry.id, id), eq(entry.edits, edits), isNull(entry.deletedAt));
+
+/** Copies the draft to the history, unless someone has changed it since `edits`. */
+const keepDraft = (db: Db, id: string, edits: number, { by, isDraft }: { by: string; isDraft: boolean }) =>
+  db.insert(revision).select(
+    // The columns are in the order of the table.
+    sql`select ${entry.id}, ${entry.version} + 1, ${entry.draft}, ${Date.now()}, ${by}, ${Number(isDraft)}
+      from ${entry} where ${isAt(id, edits)} and ${entry.draft} is not null`,
+  );
+
+/**
+ * Saves the draft; visitors notice nothing. `edits` is what the person started
+ * from. If someone saved since, nothing is written. With `keep`, the text that
+ * is replaced goes to the history in any case.
+ */
+export async function saveDraft(
   { db }: Platform,
   person: Person,
-  { id, version, source }: { id: string; version: number; source: string },
+  { id, edits, source, keep = false }: { id: string; edits: number; source: string; keep?: boolean },
 ): Promise<Saved> {
   const item = await find(db, id);
   mustChange(person, item);
-  if (item.kind === "file") throw new Problem("Only text can be edited here.");
-  checkSource(item.path, source);
-  const conflict = async (): Promise<Saved> => {
-    const { source, version, updatedBy } = await find(db, id);
-    return { saved: false, source, version, updatedBy };
-  };
-  if (item.version !== version) return conflict();
-  const next = version + 1;
-  try {
-    await db.batch([
-      // Fails, and undoes the rest, if this version was saved in the meantime.
-      db.insert(revision).values(newRevision(person, id, next, source)),
-      db
-        .update(entry)
-        .set({ source, version: next, size: byteLength(source), updatedAt: Date.now(), updatedBy: person.name })
-        .where(eq(entry.id, id)),
-      bump(db),
-    ]);
-  } catch (error) {
-    if (isTaken(error)) return conflict();
-    throw error;
-  }
-  return { saved: true, version: next };
+  if (!isText(item.kind)) throw new Problem("Only text can be edited here.");
+  const next = store(item.path, source);
+  const now = Date.now();
+  const isKept =
+    item.draft !== null && (keep || item.draftBy !== person.name || now - (item.draftAt ?? 0) > KEEP_AFTER);
+  const isSame = next === store(item.path, item.source);
+  const update = db
+    .update(entry)
+    .set({
+      draft: isSame ? null : next,
+      draftBy: isSame ? null : person.name,
+      draftAt: isSame ? null : isKept || item.draft === null ? now : item.draftAt,
+      edits: edits + 1,
+      ...(isKept ? { version: sql`${entry.version} + 1` } : {}),
+    })
+    .where(isAt(id, edits))
+    .returning({ id: entry.id });
+  const [written] = (isKept
+    ? ((await db.batch([keepDraft(db, id, edits, { by: item.draftBy ?? "", isDraft: true }), update, bump(db)])) as unknown[]).slice(1)
+    : await db.batch([update, bump(db)])) as { id: string }[][];
+  if (written.length) return { saved: true, edits: edits + 1 };
+  const theirs = await find(db, id);
+  const other = theirs.draft ?? theirs.source;
+  return { saved: false, source: store(theirs.path, other), html: await renderVersion(db, theirs.path, other), edits: theirs.edits, draftBy: theirs.draftBy ?? theirs.updatedBy };
 }
 
-export async function setPublished({ db }: Platform, person: Person, id: string, published: boolean) {
+/**
+ * Changes one attribute of the draft, or adds it. Without a value it is removed.
+ * It can't undo what others write at the same time, so nobody has to be asked.
+ */
+export async function setAttribute(platform: Platform, person: Person, { id, name, value }: { id: string; name: string; value: Block }) {
+  const key = name.trim();
+  const { _key, children = [], markDefs = [] } = value;
+  const changed: Attribute = [key, { _type: "block", _key, style: "normal", children, markDefs }];
+  const isRemoved = isBlank(value);
+  if (!isRemoved) checkDocument({ attributes: [changed], content: [] });
+  for (let tries = 0; tries < 5; tries++) {
+    const { path, edits, source } = { ...(await find(platform.db, id)), ...(await read(platform, id)) };
+    if (isPlain(path)) throw new Problem("Text files have no attributes.");
+    const { attributes, content } = readDocument(source);
+    const isKnown = attributes.some(([each]) => each === key);
+    const next = isKnown ? attributes.map((each) => (each[0] === key ? changed : each)) : [...attributes, changed];
+    const document = { attributes: isRemoved ? next.filter((each) => each !== changed) : next, content };
+    if ((await saveDraft(platform, person, { id, edits, source: writeDocument(document) })).saved) return;
+  }
+  throw new Problem("Someone is changing this right now. Try again.");
+}
+
+/** Makes an earlier version the draft. The current one goes to the history. */
+export async function reuse(platform: Platform, person: Person, { id, version, edits }: { id: string; version: number; edits: number }) {
+  const { saved } = await saveDraft(platform, person, { id, edits, source: await findVersion(platform.db, id, version), keep: true });
+  if (!saved) throw new Problem("Someone changed this a moment ago. Look at it again first.");
+}
+
+/** Shows an entry to visitors, with the draft as its new text. */
+export async function publish({ db }: Platform, person: Person, id: string, edits: number) {
   if (!canPublish(person.role)) throw new Problem("Writers can't publish. Ask an editor.");
+  const { path, draft } = await find(db, id);
+  if (draft === null) {
+    await db.batch([db.update(entry).set({ published: true }).where(isAt(id, edits)), bump(db)]);
+    return;
+  }
+  if (!isPlain(path)) checkDocument(readDocument(draft));
+  const [, written] = (await db.batch([
+    keepDraft(db, id, edits, { by: person.name, isDraft: false }),
+    db
+      .update(entry)
+      .set({
+        source: draft,
+        draft: null,
+        draftBy: null,
+        draftAt: null,
+        published: true,
+        version: sql`${entry.version} + 1`,
+        size: sizeOf(draft),
+        updatedAt: Date.now(),
+        updatedBy: person.name,
+      })
+      .where(isAt(id, edits))
+      .returning({ id: entry.id }),
+    bump(db),
+  ])) as { id: string }[][];
+  if (!written.length) throw new Problem("Someone changed this a moment ago. Look at it again, then publish.");
+}
+
+export async function hide({ db }: Platform, person: Person, id: string) {
+  if (!canPublish(person.role)) throw new Problem("Writers can't hide anything. Ask an editor.");
   const item = await find(db, id);
   if (item.path === "") throw new Problem("The top of the site can't be hidden.");
-  await db.batch([db.update(entry).set({ published }).where(eq(entry.id, id)), bump(db)]);
+  await db.batch([db.update(entry).set({ published: false }).where(eq(entry.id, id)), bump(db)]);
 }
 
+/** Goes back to the published text. The draft stays in the history. */
+export async function discard(platform: Platform, person: Person, id: string, edits: number) {
+  const { source } = await find(platform.db, id);
+  const { saved } = await saveDraft(platform, person, { id, edits, source, keep: true });
+  if (!saved) throw new Problem("Someone changed this a moment ago. Look at it again first.");
+}
+
+/** Moves or renames an entry, at once and for everyone. Its old addresses lead to the new ones. */
 export async function move({ db }: Platform, person: Person, id: string, to: string) {
   const item = await find(db, id);
   const path = to.replace(/^\/+/, "");
   if (item.kind === "folder" && !path.endsWith("/")) throw new Problem("End the name of a folder with /");
-  if (kindOf(path) !== item.kind || (item.kind === "file" && !sameExtension(item.path, path))) {
-    throw new Problem("Keep the extension of the file.");
+  const isSameKind = kindOf(path) === item.kind && isPlain(path) === isPlain(item.path);
+  if (!isSameKind || (item.kind === "file" && !sameExtension(item.path, path))) {
+    throw new Problem(item.kind === "note" && !isPlain(item.path) ? "Notes have no extension." : "Keep the extension of the file.");
   }
   if (path === item.path) return item.url;
   checkPath(path);
@@ -155,7 +246,7 @@ export async function move({ db }: Platform, person: Person, id: string, to: str
   await mustHaveParent(db, path);
   const moved = all.map((each) => {
     const next = path + each.path.slice(item.path.length);
-    return { id: each.id, path: next, url: urlOf(next) };
+    return { id: each.id, from: each.path, path: next, url: urlOf(next) };
   });
   // One statement, however many entries the folder has.
   const list = sql`json_each(${JSON.stringify(moved)})`;
@@ -168,6 +259,10 @@ export async function move({ db }: Platform, person: Person, id: string, to: str
         .update(entry)
         .set({ path: column("path"), url: column("url") })
         .where(sql`${entry.id} in (select value ->> 'id' from ${list})`),
+      db
+        .insert(movedTable)
+        .select(sql`select value ->> 'from', value ->> 'id' from ${list} where true`)
+        .onConflictDoUpdate({ target: movedTable.path, set: { entryId: sql`excluded.entryId` } }),
     ],
     `${urlOf(path)} is already taken.`,
   );
@@ -209,7 +304,7 @@ export async function restore({ db }: Platform, person: Person, id: string) {
   if (!canPublish(person.role)) throw new Problem("Ask an editor to restore this.");
   const [item] = await db.select().from(entry).where(and(eq(entry.id, id), isNotNull(entry.deletedAt)));
   if (!item) throw new Problem("This is no longer in the trash.");
-  await mustHaveParent(db, item.path);
+  if (item.kind !== "media") await mustHaveParent(db, item.path);
   await write(
     db,
     [
@@ -229,28 +324,34 @@ export async function emptyTrash({ db, files }: Platform, person: Person) {
   const stored = await db
     .select({ id: entry.id })
     .from(entry)
-    .where(and(isNotNull(entry.deletedAt), eq(entry.kind, "file")));
+    .where(and(isNotNull(entry.deletedAt), inArray(entry.kind, ["file", "media"])));
   if (stored.length) await files.delete(stored.map(({ id }) => id));
   await db.batch([
     db.delete(revision).where(inArray(revision.entryId, gone)),
     db.delete(passage).where(inArray(passage.entryId, gone)),
+    db.delete(movedTable).where(inArray(movedTable.entryId, gone)),
     db.delete(entry).where(isNotNull(entry.deletedAt)),
   ]);
 }
 
 export const history = ({ db }: Platform, id: string) =>
   db
-    .select({ version: revision.version, savedAt: revision.savedAt, savedBy: revision.savedBy })
+    .select({ version: revision.version, savedAt: revision.savedAt, savedBy: revision.savedBy, isDraft: revision.isDraft })
     .from(revision)
     .where(eq(revision.entryId, id))
     .orderBy(desc(revision.version))
     .limit(100);
 
-export async function readVersion({ db }: Platform, id: string, version: number) {
+async function findVersion(db: Db, id: string, version: number) {
   const [row] = await db
     .select({ source: revision.source })
     .from(revision)
     .where(and(eq(revision.entryId, id), eq(revision.version, version)));
   if (!row) throw new Problem("This version no longer exists.");
   return row.source;
+}
+
+export async function readVersion({ db }: Platform, id: string, version: number) {
+  const { path } = await find(db, id);
+  return renderVersion(db, path, await findVersion(db, id, version));
 }

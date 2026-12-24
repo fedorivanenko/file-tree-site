@@ -48,7 +48,7 @@ export async function updateIndex(platform: Platform, most = 10) {
   const stale = await db
     .select()
     .from(entry)
-    .where(sql`${entry.deletedAt} is null and ${entry.kind} != 'file' and ${entry.path} != '' and (${entry.indexed} != ${entry.version}
+    .where(sql`${entry.deletedAt} is null and ${entry.kind} in ('folder', 'note') and ${entry.path} != '' and (${entry.indexed} != ${entry.version}
       or exists (select 1 from ${passage} where ${passage.entryId} = ${entry.id} and ${passage.model} != ${embedder.model}))`)
     .limit(most);
   for (const item of stale) await indexEntry(platform, embedder, item);

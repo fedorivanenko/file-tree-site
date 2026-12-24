@@ -6,12 +6,14 @@ import { Problem } from "../db/problem.ts";
 import { entry, upload } from "../db/schema.ts";
 import { type Db, PART, type Platform } from "../platform/types.ts";
 import { mustChange, mustHaveParent, newEntry, write } from "./changes.ts";
-import { checkPath, IMAGE, kindOf, VIDEO } from "./paths.ts";
-import { snapshot } from "./tree.ts";
+import { freePath } from "./media.ts";
+import { checkPath, IMAGE, kindOf, MEDIA, VIDEO } from "./paths.ts";
+import { type Entry, snapshot } from "./tree.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 
 type Size = { width?: number | null; height?: number | null };
+/** The folder is MEDIA for what belongs to a text. */
 type About = Size & { folder: string; name: string; type: string; size: number };
 
 function measure(name: string, data: ArrayBuffer): Size {
@@ -26,13 +28,22 @@ function measure(name: string, data: ArrayBuffer): Size {
 const formatLimit = (bytes: number) =>
   bytes >= 1e9 ? `${Math.floor(bytes / 1e9)} GB` : `${Math.floor(bytes / 1e6)} MB`;
 
-async function check({ db, files }: Platform, person: Person, { folder, name, size }: About) {
-  const path = folder + name;
+async function check(
+  { db, files }: Platform,
+  person: Person,
+  { folder, name, size }: About,
+): Promise<{ path: string; existing?: Entry }> {
+  const isMedia = folder === MEDIA;
+  if (isMedia && !IMAGE.test(name) && !VIDEO.test(name)) {
+    throw new Problem(`${name} can't be shown in a text. Use PNG, JPEG, WebP, AVIF, GIF, SVG, MP4, WebM or MOV.`);
+  }
+  const path = isMedia ? await freePath(db, name) : folder + name;
   checkPath(path);
-  if (kindOf(path) !== "file") throw new Problem("Create a note and paste the text into it.");
+  if (!isMedia && kindOf(path) !== "file") throw new Problem("Create a note and paste the text into it.");
   if (!/\.[a-z\d]+$/i.test(name)) throw new Problem("The file needs an extension, such as .png");
   if (!size) throw new Problem(`${name} is empty.`);
   if (size > files.largest) throw new Problem(`${name} is too large. This site takes files up to ${formatLimit(files.largest)}.`);
+  if (isMedia) return { path };
   await mustHaveParent(db, path);
   const existing = (await snapshot(db)).entries.find((item) => item.path === path);
   if (existing) mustChange(person, existing);
@@ -46,9 +57,11 @@ async function place(
   { path, existing }: Awaited<ReturnType<typeof check>>,
   file: Size & { id: string; size: number; mime: string },
 ) {
+  const fresh = newEntry(person, path, "");
   const row = {
-    ...newEntry(person, path, ""),
-    published: existing?.published ?? canPublish(person.role),
+    ...fresh,
+    // Visitors get media with the first published text that uses it; see tree.ts.
+    published: fresh.kind === "media" || (existing?.published ?? canPublish(person.role)),
     ...file,
   };
   await write(

@@ -1,18 +1,28 @@
 import { sql } from "drizzle-orm";
 import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
-/** Everything in the tree. Only `file` entries keep their content outside the database. */
+/**
+ * Everything in the tree. `file` entries keep their content outside the database, and so do
+ * `media`, which belong to texts and are not in the tree.
+ */
 export const entry = sqliteTable(
   "entry",
   {
     id: text().primaryKey(),
-    /** "" is the root, "collabs/" a folder, "collabs/note.md" a note or file. */
+    /** "" is the root, "collabs/" a folder, "collabs/note" a note, "collabs/cat.png" a file. */
     path: text().notNull(),
     /** Where it opens. Two entries can never share one; see paths.ts. */
     url: text().notNull(),
-    kind: text({ enum: ["folder", "note", "file"] }).notNull(),
-    /** What the editor shows: Markdown with front matter, or plain text. */
+    kind: text({ enum: ["folder", "note", "file", "media"] }).notNull(),
+    /** What visitors get: JSON with Portable Text, or plain text. */
     source: text().notNull().default(""),
+    /** The text people are working on, if it differs. Saved while they type. */
+    draft: text(),
+    draftBy: text(),
+    /** When this draft was started, or last copied to the history. */
+    draftAt: integer(),
+    /** Goes up with every save of the draft, so that nobody overwrites what they haven't seen. */
+    edits: integer().notNull().default(0),
     published: integer({ mode: "boolean" }).notNull(),
     version: integer().notNull().default(1),
     /** The version whose passages are in the search index. */
@@ -28,7 +38,13 @@ export const entry = sqliteTable(
   (table) => [uniqueIndex("entry_url").on(table.url).where(sql`${table.deletedAt} is null`)],
 );
 
-/** Every version of every note. The key makes two saves of the same version impossible. */
+/** Where entries were before they moved, so that old addresses and links still work. */
+export const moved = sqliteTable("moved", {
+  path: text().primaryKey(),
+  entryId: text().notNull(),
+});
+
+/** What was published, and drafts that were replaced. */
 export const revision = sqliteTable(
   "revision",
   {
@@ -37,6 +53,7 @@ export const revision = sqliteTable(
     source: text().notNull(),
     savedAt: integer().notNull(),
     savedBy: text().notNull(),
+    isDraft: integer({ mode: "boolean" }).notNull().default(false),
   },
   (table) => [primaryKey({ columns: [table.entryId, table.version] })],
 );

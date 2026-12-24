@@ -117,6 +117,6 @@ test("pages are rendered once, until something changes or someone logs in", asyn
   };
   assert.deepEqual([await ask("/"), await ask("/"), await ask("/?q=x")], ["1", "1", "2"]);
   assert.deepEqual([await ask("/", { cookie: "a=b" }), await ask("/no/"), await ask("/no/")], ["3", "4", "5"]);
-  await content.create(platform, person("editor"), "new.md");
+  await content.create(platform, person("editor"), "new");
   assert.equal(await ask("/"), "6");
 });

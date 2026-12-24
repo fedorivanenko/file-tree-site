@@ -89,7 +89,11 @@ const commands: Record<string, () => Promise<unknown>> = {
     });
     showLink(token);
   },
-  export: async () => console.log(`Saved ${await withData(values.local, (data) => exportTo(data, folder()))} entries`),
+  export: async () => {
+    const { entries, edited } = await withData(values.local, (data) => exportTo(data, folder()));
+    console.log(`Saved ${entries} entries`);
+    if (edited) console.log(`${edited} of them have unpublished edits, which were left out. Publish them to export them.`);
+  },
   import: async () =>
     console.log(`Loaded ${await withData(values.local, (data) => importFrom(data, folder(), values.replace))} entries`),
 };

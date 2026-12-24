@@ -3,12 +3,20 @@
 A small website that looks like a file browser. Folders and notes open in place,
 search highlights results in the tree, and people with a login edit right on the page.
 
-- Notes are Markdown with drafts, history, a trash and conflict warnings
+- Notes with attributes, drafts, history, a trash and conflict warnings
 - Owners, editors and writers, invited with one-time links (no email service)
 - Search for exact words, and by meaning with a small AI model
-- Log in at `/login`. A small toolbar then switches between editing and a preview of what visitors
-  see, with your open edits in it (Cmd+E or Ctrl+E)
-- Images and videos, uploaded in the browser and played in the tree
+- Log in at `/login`. A toolbar switches between preview and edit (Cmd+E or Ctrl+E). In edit,
+  click any text, name, summary or attribute to write in it, right on the page. Click elsewhere
+  or press Esc when you are done; both save. Cmd or Ctrl+click opens links
+- Texts save themselves as drafts. Visitors keep the published text until you publish:
+  click the orange `edited` or `draft` in the row
+- `[…]` at the end of a row renames, moves, hides, publishes or deletes it, and has its history.
+  Editors and owners can undo a deletion right away, or later from the trash
+- The preview is what visitors would get if you published everything you edited
+- A new name counts at once, also for visitors. Old addresses and links lead to it
+- Images and videos: drop or paste them into a text, or type `/` in an empty line for the gallery.
+  Click one, then `[replace]`, to change it
 - Works on every domain that points to it, with the same accounts
 - Readable without JavaScript
 
@@ -76,10 +84,12 @@ the container: `docker compose exec site node cli/site.ts invite editor`.
 
 ## Files
 
-An export is a plain folder of `.md`, `.txt` and other files. `.folder.md` describes the
-folder it is in. The lines between `---` at the top of a note are its metadata:
-`summary` and `date` appear in the list, `published: false` marks a draft, and anything
-else is shown inside the note.
+Texts are [Portable Text](https://www.portabletext.org), in the database and in files. An export
+is a plain folder that can be imported again: `idea.note.json` is the note `idea`, `.folder.json`
+describes the folder it is in, and `.txt` and other files are as they are. A note has `attributes`
+and `content`. The attributes `summary` and `date` appear in the list, and anything else is shown
+inside the note. `"published": false` marks a draft. `media/` at the top holds the images and
+videos that belong to texts: they have no place in the tree.
 
 ## Code
 

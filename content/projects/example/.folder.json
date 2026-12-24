@@ -1,0 +1,93 @@
+{
+  "attributes": [
+    [
+      "summary",
+      {
+        "_key": "c38b8404",
+        "_type": "block",
+        "children": [
+          {
+            "_key": "b02000cf",
+            "_type": "span",
+            "marks": [],
+            "text": "A folder can describe itself"
+          }
+        ],
+        "markDefs": [],
+        "style": "normal"
+      }
+    ],
+    [
+      "role",
+      {
+        "_key": "m0",
+        "_type": "block",
+        "children": [
+          {
+            "_key": "m1",
+            "_type": "span",
+            "marks": [],
+            "text": "Design and code"
+          }
+        ],
+        "markDefs": [],
+        "style": "normal"
+      }
+    ],
+    [
+      "with",
+      {
+        "_key": "m0",
+        "_type": "block",
+        "children": [
+          {
+            "_key": "m2",
+            "_type": "span",
+            "marks": [
+              "m1"
+            ],
+            "text": "Someone else"
+          }
+        ],
+        "markDefs": [
+          {
+            "_key": "m1",
+            "_type": "link",
+            "href": "https://example.com"
+          }
+        ],
+        "style": "normal"
+      }
+    ]
+  ],
+  "content": [
+    {
+      "_key": "m0",
+      "_type": "block",
+      "children": [
+        {
+          "_key": "m1",
+          "_type": "span",
+          "marks": [],
+          "text": "Example"
+        }
+      ],
+      "markDefs": [],
+      "style": "h1"
+    },
+    {
+      "_key": "m2",
+      "_type": "block",
+      "children": [
+        {
+          "_key": "m3",
+          "_type": "span",
+          "marks": [],
+          "text": "Use a folder for a project, with its description here and its notes and images inside."
+        }
+      ],
+      "markDefs": [],
+      "style": "normal"
+    }
+  ]
+}

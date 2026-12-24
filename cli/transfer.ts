@@ -3,15 +3,29 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { eq, isNull } from "drizzle-orm";
 import { imageSize } from "image-size";
-import { checkPath, IMAGE, kindOf, urlOf } from "../src/content/paths.ts";
+import { checkPath, IMAGE, isPlain, kindOf, MEDIA, urlOf } from "../src/content/paths.ts";
 import type { Db, Files } from "../src/platform/types.ts";
 import { Problem } from "../src/db/problem.ts";
 import { entry, revision } from "../src/db/schema.ts";
-import { fromFile, readSource, toFile } from "../src/content/source.ts";
+import { checkDocument, readDocument, writeDocument } from "../src/content/document.ts";
 import { bump } from "../src/db/settings.ts";
 
 /** Holds the description and metadata of the folder it is in. */
-const DESCRIPTION = ".folder.md";
+const DESCRIPTION = ".folder.json";
+/** What the names of notes end with in a folder of files. */
+const NOTE = ".note.json";
+
+/** `published: false` is only in files; the database has a column for it. */
+const toFile = (source: string, published: boolean) =>
+  `${JSON.stringify({ ...(published ? {} : { published }), ...JSON.parse(writeDocument(readDocument(source))) }, null, 2)}\n`;
+
+function fromFile(text: string) {
+  const document = readDocument(text);
+  checkDocument(document);
+  const { published = true } = JSON.parse(text);
+  if (typeof published !== "boolean") throw new Problem("published must be true or false");
+  return { source: writeDocument(document), published };
+}
 
 const TYPES: Record<string, string> = {
   avif: "image/avif", csv: "text/csv", gif: "image/gif", jpeg: "image/jpeg", jpg: "image/jpeg", json: "application/json",
@@ -32,20 +46,21 @@ async function readFolder(directory: string, folder: string): Promise<Row[]> {
   const text = async (name: string) => {
     const content = await readFile(path.join(directory, name), "utf8");
     try {
-      const { source, published } = name.endsWith(".txt") ? { source: content, published: true } : fromFile(content);
-      if (!name.endsWith(".txt")) readSource(source);
+      const { source, published } = isPlain(name) ? { source: content, published: true } : fromFile(content);
       return { source, published, size: Buffer.byteLength(source) };
     } catch (error) {
       throw new Problem(`${folder}${name}: ${(error as Error).message}`);
     }
   };
   const described = files.some(({ name }) => name === DESCRIPTION);
-  add({ path: folder, published: true, ...(described ? await text(DESCRIPTION) : {}) });
+  if (folder !== MEDIA) add({ path: folder, published: true, ...(described ? await text(DESCRIPTION) : {}) });
   for (const file of files) {
     if (file.name.startsWith(".")) continue;
     const at = folder + file.name;
     if (file.isDirectory()) rows.push(...(await readFolder(path.join(directory, file.name), `${at}/`)));
-    else if (kindOf(at) === "note") add({ path: at, ...(await text(file.name)) });
+    else if (at.endsWith(NOTE)) add({ path: at.slice(0, -NOTE.length), ...(await text(file.name)) });
+    else if (isPlain(at)) add({ path: at, ...(await text(file.name)) });
+    else if (kindOf(at) === "note") throw new Problem(`${at} has no extension, so it is not clear what it is.`);
     else {
       const data = await readFile(path.join(directory, file.name));
       const { width, height } = IMAGE.test(at) ? imageSize(data) : {};
@@ -85,19 +100,20 @@ export async function importFrom({ db, files }: { db: Db; files: Files }, direct
   return rows.length - 1;
 }
 
-/** Writes the tree, drafts included, to an empty folder. */
+/** Writes the tree to an empty folder: published texts, and drafts of what was never published. */
 export async function exportTo({ db, files }: { db: Db; files: Files }, directory: string) {
   await mkdir(directory, { recursive: true });
   if ((await readdir(directory)).length) throw new Problem(`${directory} is not empty.`);
   const rows = await db.select().from(entry).where(isNull(entry.deletedAt)).orderBy(entry.path);
-  for (const { id, path: at, kind, source, published } of rows) {
+  for (const { id, path: at, kind, source: live, draft, published } of rows) {
+    const source = published ? live : (draft ?? live);
     const target = path.join(directory, at);
     if (kind === "folder") {
       await mkdir(target, { recursive: true });
       await writeFile(path.join(target, DESCRIPTION), toFile(source, published));
     } else if (kind === "note") {
       await mkdir(path.dirname(target), { recursive: true });
-      await writeFile(target, at.endsWith(".txt") ? source : toFile(source, published));
+      await (isPlain(at) ? writeFile(target, source) : writeFile(target + NOTE, toFile(source, published)));
     } else {
       const stream = await files.get(id);
       if (!stream) throw new Problem(`${at} is missing from the file storage.`);
@@ -105,5 +121,5 @@ export async function exportTo({ db, files }: { db: Db; files: Files }, director
       await writeFile(target, new Uint8Array(await new Response(stream).arrayBuffer()));
     }
   }
-  return rows.length - 1;
+  return { entries: rows.length - 1, edited: rows.filter(({ published, draft }) => published && draft !== null).length };
 }

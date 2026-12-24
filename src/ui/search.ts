@@ -18,7 +18,7 @@ function readItems(listing: Element): Item[] {
     const row = li.querySelector(".row") as Element;
     const blocks = [
       ...li.querySelectorAll(
-        ":scope > details > div > .content > :not(ul, ol), :scope > details > div > .content > * > li, :scope > details > div > .metadata > div",
+        ":scope > details > div > .content > :not(ul, ol), :scope > details > div > .content > * > li, :scope > details > div > .metadata > div:not(.own)",
       ),
     ].filter((block) => block.textContent?.trim());
     return {

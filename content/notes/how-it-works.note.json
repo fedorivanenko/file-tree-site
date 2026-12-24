@@ -1,0 +1,163 @@
+{
+  "attributes": [
+    [
+      "summary",
+      {
+        "_key": "df33b290",
+        "_type": "block",
+        "children": [
+          {
+            "_key": "02701df4",
+            "_type": "span",
+            "marks": [],
+            "text": "Notes, folders and drafts in one minute"
+          }
+        ],
+        "markDefs": [],
+        "style": "normal"
+      }
+    ]
+  ],
+  "content": [
+    {
+      "_key": "m0",
+      "_type": "block",
+      "children": [
+        {
+          "_key": "m1",
+          "_type": "span",
+          "marks": [],
+          "text": "How it works"
+        }
+      ],
+      "markDefs": [],
+      "style": "h1"
+    },
+    {
+      "_key": "m2",
+      "_type": "block",
+      "children": [
+        {
+          "_key": "m3",
+          "_type": "span",
+          "marks": [],
+          "text": "Double-click any text, summary or attribute to write in it. Click elsewhere and it is saved as a draft."
+        }
+      ],
+      "markDefs": [],
+      "style": "normal"
+    },
+    {
+      "_key": "ma",
+      "_type": "block",
+      "children": [
+        {
+          "_key": "mb",
+          "_type": "span",
+          "marks": [],
+          "text": "New notes are drafts. Visitors can't see them until an editor clicks the orange mark in the row and publishes them."
+        }
+      ],
+      "level": 1,
+      "listItem": "bullet",
+      "markDefs": [],
+      "style": "normal"
+    },
+    {
+      "_key": "mc",
+      "_type": "block",
+      "children": [
+        {
+          "_key": "md",
+          "_type": "span",
+          "marks": [],
+          "text": "The same mark opens the history, with earlier versions of the text."
+        }
+      ],
+      "level": 1,
+      "listItem": "bullet",
+      "markDefs": [],
+      "style": "normal"
+    },
+    {
+      "_key": "me",
+      "_type": "block",
+      "children": [
+        {
+          "_key": "mf",
+          "_type": "span",
+          "marks": [],
+          "text": "Deleted notes go to the trash, and can be restored from there."
+        }
+      ],
+      "level": 1,
+      "listItem": "bullet",
+      "markDefs": [],
+      "style": "normal"
+    },
+    {
+      "_key": "mg",
+      "_type": "block",
+      "children": [
+        {
+          "_key": "mh",
+          "_type": "span",
+          "marks": [],
+          "text": "Links are written as they would be on disk, like "
+        },
+        {
+          "_key": "mj",
+          "_type": "span",
+          "marks": [
+            "mi"
+          ],
+          "text": "this example"
+        },
+        {
+          "_key": "mk",
+          "_type": "span",
+          "marks": [],
+          "text": "."
+        }
+      ],
+      "level": 1,
+      "listItem": "bullet",
+      "markDefs": [
+        {
+          "_key": "mi",
+          "_type": "link",
+          "href": "../projects/example/"
+        }
+      ],
+      "style": "normal"
+    },
+    {
+      "_key": "ml",
+      "_type": "block",
+      "children": [
+        {
+          "_key": "mm",
+          "_type": "span",
+          "marks": [],
+          "text": "Press "
+        },
+        {
+          "_key": "mn",
+          "_type": "span",
+          "marks": [
+            "code"
+          ],
+          "text": "/"
+        },
+        {
+          "_key": "mo",
+          "_type": "span",
+          "marks": [],
+          "text": " to search. Arrow keys move through the results, and Enter opens one."
+        }
+      ],
+      "markDefs": [],
+      "style": "normal"
+    }
+  ]
+}

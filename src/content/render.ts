@@ -1,0 +1,115 @@
+// Turns documents into HTML. The editor shows the same elements; see ui/writer.tsx.
+import { toHTML } from "@portabletext/to-html";
+import { type Block, type Document, type Mark, textOf } from "./document.ts";
+import { VIDEO } from "./paths.ts";
+
+export const escape = (text: string) =>
+  text.replace(
+    /[&<>"']/g,
+    (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] as string,
+  );
+
+export type Target = { url: string; raw: string; width?: number | null; height?: number | null };
+/** Finds what a relative link points to, or nothing if it is missing or hidden. */
+export type Resolve = (href: string, use: "link" | "embed") => Target | undefined;
+
+const EXTERNAL = /^(https?:|mailto:|tel:|#)/i;
+
+/** The dimensions let the browser reserve space before it loads. */
+export function renderMedia({ raw, width, height }: Target, alt: string) {
+  const size = width && height ? ` width="${width}" height="${height}"` : "";
+  if (VIDEO.test(raw)) {
+    // Every page has the whole tree, so nothing is loaded before its entry opens; see tree.tsx.
+    return `<video src="${escape(raw)}" aria-label="${escape(alt)}"${size} controls playsinline preload="none"></video>`;
+  }
+  return `<img src="${escape(raw)}" alt="${escape(alt)}"${size} loading="lazy">`;
+}
+
+/**
+ * Texts are escaped and links are limited to safe kinds, so that
+ * nobody who can write a draft can run code in an editor's browser.
+ */
+export function createRenderer(resolve: Resolve) {
+  const broken = (href: string, text: string) => `<span class="broken" title="${escape(href)} is missing or hidden">${text}</span>`;
+  const address = (href: string) => {
+    if (EXTERNAL.test(href)) return href;
+    const [, path, hash] = /^([^#]*)(.*)$/s.exec(href) as RegExpExecArray;
+    const target = resolve(path, "link");
+    return target && target.url + hash;
+  };
+  const image = ({ src, alt }: Block) => {
+    const [href, text] = [String(src ?? ""), String(alt ?? "")];
+    if (/^https:/i.test(href)) return `<img src="${escape(href)}" alt="${escape(text)}" loading="lazy">`;
+    const target = resolve(href, "embed");
+    if (!target) return broken(href, escape(text || href));
+    // A link around a video would get in the way of its controls.
+    if (VIDEO.test(target.raw)) return renderMedia(target, text);
+    return `<a href="${escape(target.raw)}">${renderMedia(target, text)}</a>`;
+  };
+  const table = ({ rows, headerRows }: Block): string => {
+    const cells = (row: Block, tag: string) =>
+      (row.cells as Block[]).map(({ value }) => `<${tag}>${render(value as Block[], true)}</${tag}>`).join("");
+    return `<table><tbody>${(rows as Block[]).map((row, at) => `<tr>${cells(row, at < Number(headerRows ?? 0) ? "th" : "td")}</tr>`).join("")}</tbody></table>`;
+  };
+  const render = (content: Block[], isInline = false): string =>
+    toHTML(content as Parameters<typeof toHTML>[0], {
+      onMissingComponent: false,
+      components: {
+        ...(isInline ? { block: ({ children }) => children ?? "" } : {}),
+        types: {
+          image: ({ value, isInline }) => (isInline ? image(value) : `<p>${image(value)}</p>`),
+          code: ({ value }) => `<pre><code>${escape(String(value.code ?? ""))}</code></pre>`,
+          "horizontal-rule": () => "<hr>",
+          table: ({ value }) => table(value),
+        },
+        marks: {
+          "strike-through": ({ children }) => `<del>${children}</del>`,
+          link: ({ children, value }) => {
+            const { href = "", title } = (value ?? {}) as Mark;
+            const url = address(href);
+            return url ? `<a href="${escape(url)}"${title ? ` title="${escape(title)}"` : ""}>${children}</a>` : broken(href, children);
+          },
+        },
+        listItem: ({ children, value }) =>
+          `<li>${value.listItem === "task" ? `<input type="checkbox" disabled${(value as Block).checked ? " checked" : ""}> ` : ""}${children}</li>`,
+        list: ({ children, value }) => (value.listItem === "number" ? `<ol>${children}</ol>` : `<ul>${children}</ul>`),
+      },
+    });
+  return {
+    text: (content: Block[]) => render(content),
+    /** One line, for attributes. */
+    line: (value: Block) => render([value], true),
+  };
+}
+
+export function renderText(body: string) {
+  const html = escape(body).replace(
+    /https?:\/\/[^\s<]+|[\w.+-]+@[\w-]+\.[\w.-]+\w/g,
+    (match) => `<a href="${match.startsWith("http") ? match : `mailto:${match}`}">${match}</a>`,
+  );
+  return `<pre class="text">${html}</pre>`;
+}
+
+const SHORTEST = 40;
+
+/** Without the runs of symbols that text files use for drawings. */
+const legible = (text: string) => text.replace(/(?<!\S)[^\p{L}\p{N}\s]+(?!\S)\s*/gu, "");
+
+const tidy = (text: string) => text.replace(/\s+/g, " ").trim();
+
+/**
+ * The parts of a note that search can find: one for its title and summary, then
+ * its paragraphs and list items. The page finds them again by their text.
+ * Fragments say too little on their own and would match almost anything.
+ */
+export function passagesOf({ title, text, attributes, content }: { title: string; text: string | null } & Document) {
+  const [summary] = attributes.filter(([name]) => name === "summary").map(([, value]) => textOf(value));
+  const texts =
+    text !== null ? [tidy(text)] : content.filter(({ _type, style }) => _type === "block" && !/^h\d$/.test(style ?? "")).map((block) => tidy(textOf(block)));
+  return [
+    ...(summary ? [{ text: "", content: `${title}. ${summary}` }] : []),
+    ...texts
+      .filter((text) => legible(text).length >= SHORTEST)
+      .map((text) => ({ text, content: `${title}. ${legible(text)}` })),
+  ];
+}

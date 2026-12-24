@@ -2,17 +2,27 @@ import { Problem } from "../db/problem.ts";
 
 export const IMAGE = /\.(png|jpe?g|webp|gif|avif|svg)$/i;
 export const VIDEO = /\.(mp4|m4v|webm|mov)$/i;
-export const NOTE = /\.(md|txt)$/i;
+/** Digits after a dot are part of a name, like in "v1.2". */
+const EXTENSION = /\.(?!\d+$)[a-z\d]+$/i;
+
+/** Notes of plain text, without attributes. */
+export const isPlain = (path: string) => /\.txt$/i.test(path);
+/** Any other note has no extension, which is how it differs from a file. */
+const isNote = (path: string) => isPlain(path) || !EXTENSION.test(path);
+
+/** Where images and videos are that belong to texts and not to the tree; see media.ts. */
+export const MEDIA = "media/";
+const isMedia = (path: string) => /^media\/[^/]+$/.test(path) && (IMAGE.test(path) || VIDEO.test(path));
 
 /** First parts of addresses that the app itself uses. */
-const RESERVED = new Set(["admin", "api", "assets", "invite", "login", "_serverfn", "feed.xml", "icon.svg", "robots.txt"]);
+const RESERVED = new Set(["admin", "api", "assets", "invite", "login", "media", "_serverfn", "feed.xml", "icon.svg", "robots.txt"]);
 
-export type Kind = "folder" | "note" | "file";
+export type Kind = "folder" | "note" | "file" | "media";
 
 export const kindOf = (path: string): Kind =>
-  path === "" || path.endsWith("/") ? "folder" : NOTE.test(path) ? "note" : "file";
+  path === "" || path.endsWith("/") ? "folder" : isNote(path) ? "note" : isMedia(path) ? "media" : "file";
 
-/** The folder that holds an entry: "a/b/c.md" → "a/b/", "a/" → "". */
+/** The folder that holds an entry: "a/b/c" → "a/b/", "a/" → "". */
 export const parentOf = (path: string) => path.replace(/[^/]+\/?$/, "");
 
 /** The last part of a path, with the slash of a folder. */
@@ -22,8 +32,9 @@ export const encodePath = (path: string) => path.split("/").map(encodeURICompone
 
 /** Notes, images and videos open inside the tree, at their name without its extension. */
 export function urlOf(path: string) {
-  const opens = [NOTE, IMAGE, VIDEO].some((type) => type.test(path));
-  return `/${encodePath(opens ? path.replace(/\.[^.]+$/, "/") : path)}`;
+  if (isMedia(path)) return `/${encodePath(path)}`;
+  if (isPlain(path) || IMAGE.test(path) || VIDEO.test(path)) return `/${encodePath(path.replace(/\.[^.]+$/, "/"))}`;
+  return `/${encodePath(path)}${kindOf(path) === "note" ? "/" : ""}`;
 }
 
 /** Addresses can be escaped in more than one way; this picks the one urlOf uses. */
@@ -42,6 +53,7 @@ export function checkPath(path: string) {
       throw new Problem(`"${name}" can't be a name. Use letters, numbers, spaces, dots, - and _.`);
     }
   }
+  if (isMedia(path)) return;
   const first = urlOf(path).split("/")[1].toLowerCase();
   if (RESERVED.has(first)) throw new Problem(`"${first}" is used by the site itself. Choose another name.`);
 }

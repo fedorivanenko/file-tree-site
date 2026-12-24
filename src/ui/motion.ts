@@ -1,9 +1,19 @@
-// Opens and closes an entry one row at a time: rows fade in from the top and
-// fade out from the bottom, while the space for them grows or shrinks in step.
-const ROW = 45;
-const FADE = 184;
-const LONGEST = 360;
-const EASING = "cubic-bezier(0.2, 0, 0.2, 1)";
+// Opens and closes an entry: the space for it grows or shrinks smoothly, and
+// rows fade in as they come into view. Closing is the same, backwards.
+const SHORTEST = 200;
+const LONGEST = 340;
+const FADE = 160;
+const CURVE = [0.2, 0, 0.2, 1] as const;
+const EASING = `cubic-bezier(${CURVE})`;
+
+/** When, from 0 to 1, the curve has covered this part of the way. */
+function whenAt(part: number) {
+  const [x1, y1, x2, y2] = CURVE;
+  const along = (a: number, b: number, t: number) => 3 * a * t * (1 - t) ** 2 + 3 * b * t ** 2 * (1 - t) + t ** 3;
+  let t = 0;
+  while (t < 1 && along(y1, y2, t) < part) t += 0.02;
+  return Math.min(1, along(x1, x2, t));
+}
 
 const running = new Set<() => void>();
 
@@ -18,34 +28,24 @@ export function settle() {
 export function play(entry: HTMLDetailsElement, opening: boolean, onFinish: () => void) {
   settle();
   const body = entry.querySelector<HTMLElement>(":scope > div");
-  const rows = [...(body?.querySelectorAll(".row, .content, .metadata, .original, .tools") ?? [])].filter((row) =>
+  const rows = [...(body?.querySelectorAll(".row, .content, .metadata, .original, .editor") ?? [])].filter((row) =>
     row.checkVisibility(),
   );
   if (!body || !rows.length) return onFinish();
-  const top = body.getBoundingClientRect().top;
-  const heights = rows.map((row) => row.getBoundingClientRect().bottom - top);
-  heights[heights.length - 1] = body.offsetHeight;
-  heights.unshift(0);
-
-  const duration = Math.min(LONGEST, Math.max(FADE, rows.length * ROW));
-  const step = duration / rows.length;
-  const direction = opening ? "normal" : "reverse";
-  const space = body.animate(
-    heights.map((height) => ({ height: `${height}px`, overflow: "clip" })),
-    { duration, direction, delay: opening ? 0 : FADE - ROW, fill: "both" },
-  );
-  const fades = rows.map((row, index) =>
-    row.animate(
-      { opacity: [0, 1] },
-      {
-        duration: FADE,
-        direction,
-        delay: opening ? index * step : (rows.length - 1 - index) * step,
-        easing: EASING,
-        fill: "both",
-      },
-    ),
-  );
+  const { top, height } = body.getBoundingClientRect();
+  const duration = Math.min(LONGEST, SHORTEST + height / 5);
+  const starts = rows.map((row) => duration * whenAt((row.getBoundingClientRect().top - top) / height));
+  const total = Math.max(duration, ...starts.map((start) => start + FADE));
+  const move = (element: Element, frames: PropertyIndexedKeyframes, start: number, length: number) =>
+    element.animate(frames, {
+      duration: length,
+      delay: opening ? start : total - start - length,
+      direction: opening ? "normal" : "reverse",
+      easing: EASING,
+      fill: "both",
+    });
+  const space = move(body, { height: ["0px", `${height}px`], overflow: ["clip", "clip"] }, 0, duration);
+  const fades = rows.map((row, index) => move(row, { opacity: [0, 1] }, starts[index], FADE));
 
   const animations = [space, ...fades];
   const finish = () => {

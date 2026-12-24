@@ -1,11 +1,11 @@
 // The addresses that are not pages: login, search, the feed and original files.
 import { handleAuth, whoIs } from "../auth/sessions.ts";
-import { canonical } from "../content/paths.ts";
+import { canonical, isPlain } from "../content/paths.ts";
 import { addPiece } from "../content/uploads.ts";
 import { Problem } from "../db/problem.ts";
 import { PART, type Platform, type Range } from "../platform/types.ts";
 import { search } from "../search/index.ts";
-import { loadSite, renderFeed, snapshot } from "../content/tree.ts";
+import { findMoved, findOriginal, findRowless, loadSite, renderFeed, snapshot } from "../content/tree.ts";
 
 const LONGEST_QUERY = 200;
 
@@ -32,11 +32,9 @@ async function handleSearch(platform: Platform, request: Request, url: URL) {
 async function handleFile(platform: Platform, request: Request, url: URL) {
   const raw = canonical(url.pathname);
   const person = await whoIs(platform, request);
-  const { nodes } = await loadSite(platform.db, person !== null);
-  const node = nodes.find((node) => node.raw === raw);
-  const item = node && (await snapshot(platform.db)).entries.find(({ id }) => id === node.id);
-  if (!item) return null;
-  const tag = `"${item.id}-${item.version}"`;
+  const item = await findOriginal(platform.db, person !== null, raw);
+  if (!item || (item.kind === "note" && !isPlain(item.path))) return null;
+  const tag = `"${item.id}-${item.version}${person ? `-${item.edits}` : ""}"`;
   const headers = new Headers({
     "cache-control": "private, no-cache",
     etag: tag,
@@ -47,7 +45,7 @@ async function handleFile(platform: Platform, request: Request, url: URL) {
   if (request.headers.get("if-none-match")?.includes(tag)) return new Response(null, { status: 304, headers });
   if (item.kind === "note") {
     headers.set("content-type", "text/plain; charset=utf-8");
-    return new Response(item.source, { headers });
+    return new Response(person ? (item.draft ?? item.source) : item.source, { headers });
   }
   const mime = item.mime ?? "";
   const shown = SHOWN.test(mime);
@@ -121,7 +119,17 @@ async function answer(platform: Platform, request: Request, url: URL): Promise<R
     });
   }
   const isFile = /\.[^/.]+$/.test(url.pathname);
-  return isFile ? handleFile(platform, request, url) : null;
+  if (isFile) return handleFile(platform, request, url);
+  const at = canonical(url.pathname);
+  if (await findMoved(platform.db, true, at)) {
+    // Whether something hidden has moved is nobody else's business.
+    const next = await findMoved(platform.db, (await whoIs(platform, request)) !== null, at);
+    if (next) return new Response(null, { status: 301, headers: { location: next + url.search } });
+  }
+  const original = await findRowless(platform.db, at);
+  // Editors have a row for every file.
+  if (!original || (await whoIs(platform, request))) return null;
+  return new Response(null, { status: 302, headers: { location: original } });
 }
 
 const MOST_PAGES = 100;

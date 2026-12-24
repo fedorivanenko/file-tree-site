@@ -15,6 +15,20 @@
       "when": 1798022877878,
       "tag": "0001_files",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798026043845,
+      "tag": "0002_drafts",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798051071104,
+      "tag": "0003_moved",
+      "breakpoints": true
     }
   ]
 }
