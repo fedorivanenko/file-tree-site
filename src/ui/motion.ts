@@ -1,19 +1,16 @@
-// Opens and closes an entry: the space for it grows or shrinks smoothly, and
-// rows fade in as they come into view. Closing is the same, backwards.
-const SHORTEST = 200;
-const LONGEST = 340;
-const FADE = 160;
-const CURVE = [0.2, 0, 0.2, 1] as const;
-const EASING = `cubic-bezier(${CURVE})`;
+// Opens and closes an entry with one soft edge that wipes over what is inside.
+// What comes below moves along with it. More to show takes longer, within limits.
 
-/** When, from 0 to 1, the curve has covered this part of the way. */
-function whenAt(part: number) {
-  const [x1, y1, x2, y2] = CURVE;
-  const along = (a: number, b: number, t: number) => 3 * a * t * (1 - t) ** 2 + 3 * b * t ** 2 * (1 - t) + t ** 3;
-  let t = 0;
-  while (t < 1 && along(y1, y2, t) < part) t += 0.02;
-  return Math.min(1, along(x1, x2, t));
-}
+/** Milliseconds. */
+const SHORTEST = 150;
+const LONGEST = 350;
+/** Closing takes this part of the time: people are done with what is inside. */
+const CLOSING = 0.8;
+/** The most height of the soft edge, in pixels. */
+const EDGE = 80;
+/** Starts quickly and lands softly. Closing plays backwards, so its curve is turned around to do the same. */
+const OPEN_EASING = "cubic-bezier(0.2, 0, 0, 1)";
+const CLOSE_EASING = "cubic-bezier(1, 0, 0.8, 1)";
 
 const running = new Set<() => void>();
 
@@ -28,31 +25,40 @@ export function settle() {
 export function play(entry: HTMLDetailsElement, opening: boolean, onFinish: () => void) {
   settle();
   const body = entry.querySelector<HTMLElement>(":scope > div");
-  const rows = [...(body?.querySelectorAll(".row, .content, .metadata, .original") ?? [])].filter((row) =>
-    row.checkVisibility(),
-  );
-  if (!body || !rows.length) return onFinish();
+  if (!body) return onFinish();
   const { top, height } = body.getBoundingClientRect();
-  const duration = Math.min(LONGEST, SHORTEST + height / 5);
-  const starts = rows.map((row) => duration * whenAt((row.getBoundingClientRect().top - top) / height));
-  const total = Math.max(duration, ...starts.map((start) => start + FADE));
-  const move = (element: Element, frames: PropertyIndexedKeyframes, start: number, length: number) =>
-    element.animate(frames, {
-      duration: length,
-      delay: opening ? start : total - start - length,
+  // Nobody sees what is below the window, so the edge doesn't travel there.
+  const seen = Math.min(height, Math.max(0, innerHeight - top) + EDGE);
+  if (!seen) return onFinish();
+  const edge = Math.min(EDGE, seen);
+  // The edge goes on until it has left, or the last lines would light up at once.
+  const way = seen + edge;
+  const duration = Math.min(LONGEST, SHORTEST + seen / 4);
+  const animation = body.animate(
+    { height: ["0px", `${seen}px`], maskPosition: [`0 ${-way}px`, "0 0"] },
+    {
+      duration: opening ? duration : duration * CLOSING,
       direction: opening ? "normal" : "reverse",
-      easing: EASING,
+      easing: opening ? OPEN_EASING : CLOSE_EASING,
       fill: "both",
-    });
-  const space = move(body, { height: ["0px", `${height}px`], overflow: ["clip", "clip"] }, 0, duration);
-  const fades = rows.map((row, index) => move(row, { opacity: [0, 1] }, starts[index], FADE));
+    },
+  );
+  const still = body.animate(
+    {
+      overflow: ["clip", "clip"],
+      maskImage: Array(2).fill(`linear-gradient(#000 calc(100% - ${edge}px), transparent)`),
+      maskSize: Array(2).fill(`100% ${way}px`),
+      maskRepeat: Array(2).fill("no-repeat"),
+    },
+    { duration: 1, fill: "both" },
+  );
 
-  const animations = [space, ...fades];
   const finish = () => {
     if (!running.delete(finish)) return;
     onFinish();
-    for (const animation of animations) animation.cancel();
+    animation.cancel();
+    still.cancel();
   };
   running.add(finish);
-  Promise.all(animations.map((animation) => animation.finished)).then(finish, () => {});
+  animation.finished.then(finish, () => {});
 }

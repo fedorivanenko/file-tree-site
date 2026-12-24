@@ -8,6 +8,9 @@ import * as content from "../src/content/changes.ts";
 import { loadDraft, withPatch } from "../src/content/compare.ts";
 import { applyPatch } from "../src/content/patch.ts";
 import { readAddress } from "../src/ui/address.ts";
+import { withoutRest } from "../src/ui/rest.ts";
+import { pageHead } from "../src/ui/head.ts";
+import { previewLines } from "../src/server/preview.ts";
 import { search, updateIndex } from "../src/search/index.ts";
 import { listMedia, removeMedium } from "../src/content/media.ts";
 import { addFile } from "../src/content/uploads.ts";
@@ -513,4 +516,57 @@ test("texts that were .txt files become notes", async () => {
   assert.deepEqual((await content.read(platform, "old")).text.content.map(({ code }) => code), ["new"]);
   const response = await handle(platform, new Request("https://site.example/a/sine.txt"), async () => new Response("page"));
   assert.deepEqual([response.status, response.headers.get("location")], [301, "/a/sine/"]);
+});
+
+/** A folder with a dated note, another note and a draft. */
+async function createSample() {
+  const { platform } = await createPlatform();
+  const add = async (path: string, value: Document, isPublished = true) => {
+    const { id } = await create(platform, editor, path);
+    await content.saveDraft(platform, editor, { id, edits: 0, text: value });
+    if (isPublished) await content.publish(platform, editor, id, 1);
+  };
+  await add("work/", text(["About work"], { summary: "All work" }));
+  await add("work/one", text([block("First & <best>", { style: "h1" }), "Words of one"], { summary: "The </script> first", date: "2026-01-02" }));
+  await add("work/two", text(["Words of two"], { by: "Someone" }));
+  await add("work/secret", text(["Words of secret"]), false);
+  return platform;
+}
+
+test("a page only has the texts that are open at its address", async () => {
+  const platform = await createSample();
+  const site = { ...(await loadSite(platform.db, "public")), origin: "https://site.example", isEditing: false as const, viewer: null };
+  const at = (pathname: string, searchStr = "") => withoutRest(site, { pathname, searchStr });
+  const shown = (page: ReturnType<typeof at>) => page.nodes.filter(({ html, metadata }) => html || metadata.length).map(({ path }) => path);
+  assert.deepEqual(shown(at("/")), []);
+  assert.deepEqual(shown(at("/work/one/")), ["work/", "work/one"]);
+  assert.deepEqual(shown(at("/", "?open=work/two")), ["work/two"]);
+  assert.deepEqual(at("/work/two/").nodes.map(({ name, summary, detail }) => [name, summary, detail]), site.nodes.map(({ name, summary, detail }) => [name, summary, detail]));
+  assert.equal(at("/").root.html, site.root.html);
+  const person = { ...site, viewer: { name: "a", role: "editor" as const, largest: 1 } };
+  assert.equal(withoutRest(person, { pathname: "/", searchStr: "" }), person);
+});
+
+test("other sites learn what a page is about, and nothing about drafts", async () => {
+  const platform = await createSample();
+  const get = async (path: string) => handle(platform, new Request(`https://site.example${path}`), async () => new Response("page"));
+  const sitemap = await (await get("/sitemap.xml")).text();
+  assert.deepEqual([...sitemap.matchAll(/<loc>(.*?)<\/loc><lastmod>\d{4}-\d\d-\d\d</g)].map(([, url]) => url), ["/", "/work/", "/work/one/", "/work/two/"].map((url) => `https://site.example${url}`));
+  assert.match(await (await get("/robots.txt")).text(), /^Sitemap: https:\/\/site\.example\/sitemap\.xml$/m);
+
+  const site = { ...(await loadSite(platform.db, "public")), origin: "https://site.example", isEditing: false as const, viewer: null };
+  const { meta, links } = pageHead(site, "/work/one/");
+  const property = (name: string) => meta.flatMap((each) => ("property" in each && each.property === name ? [each.content] : []));
+  assert.deepEqual([property("og:title"), property("og:type"), property("og:url")], [["First & <best>"], ["article"], ["https://site.example/work/one/"]]);
+  assert.ok(!links.some(({ rel }) => rel === "canonical"));
+  assert.equal(pageHead({ ...site, domain: "real.example" }, "/work/").links.at(-1)?.href, "https://real.example/work/");
+
+  const [image] = property("og:image");
+  assert.equal(image, "https://site.example/api/preview/work/one.png");
+  const response = await get(new URL(image as string).pathname);
+  const png = Buffer.from(await response.arrayBuffer());
+  assert.deepEqual([response.headers.get("content-type"), png.toString("latin1", 1, 4), png.readUInt32BE(16), png.readUInt32BE(20)], ["image/png", "PNG", 1200, 630]);
+  assert.equal((await get("/api/preview.png")).status, 200);
+  for (const path of ["/api/preview/work/secret.png", "/api/preview/nothing.png", "/api/preview/feed.xml.png"]) assert.equal((await get(path)).status, 404, path);
+  assert.deepEqual(previewLines(site, "/work/one/")?.map(({ text }) => text), ["Untitled", undefined, "work/", "one", undefined, "First & <best>", "The </script> first"].map((line, at) => (at === 0 ? site.name : line)));
 });

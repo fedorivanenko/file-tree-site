@@ -5,8 +5,9 @@ import { addPiece } from "../content/uploads.ts";
 import { Problem } from "../db/problem.ts";
 import { serveMcp } from "../mcp/server.ts";
 import { PART, type Platform, type Range } from "../platform/types.ts";
+import { drawPreview, previewLines } from "./preview.ts";
 import { search } from "../search/index.ts";
-import { findMoved, findOriginal, findRowless, loadSite, renderFeed, snapshot } from "../content/tree.ts";
+import { findMoved, findOriginal, findRowless, loadSite, renderFeed, renderSitemap, snapshot } from "../content/tree.ts";
 
 const LONGEST_QUERY = 200;
 
@@ -83,6 +84,13 @@ export function readRange(headers: Headers, size: number, tag: string): Range | 
   return first > last || first >= size ? "impossible" : { first, last };
 }
 
+/** Only what visitors can see, also for people who are logged in. */
+async function handlePreview(platform: Platform, url: string) {
+  const lines = previewLines(await loadSite(platform.db, "public"), url);
+  if (!lines) return plain(404, "Not found");
+  return new Response(await drawPreview(lines), { headers: { "content-type": "image/png", "cache-control": "public, max-age=3600" } });
+}
+
 /** Takes one piece of a large file and answers with its tag. */
 async function handlePiece(platform: Platform, request: Request, url: URL) {
   const person = await whoIs(platform, request);
@@ -121,6 +129,14 @@ async function answer(platform: Platform, request: Request, url: URL): Promise<R
       headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=300" },
     });
   }
+  if (url.pathname === "/sitemap.xml") {
+    return new Response(await renderSitemap(platform.db, url.origin), {
+      headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=300" },
+    });
+  }
+  if (url.pathname === "/robots.txt") return plain(200, `User-agent: *\nAllow: /\n\nSitemap: ${url.origin}/sitemap.xml\n`);
+  const preview = /^\/api\/preview(\/.+)?\.png$/.exec(url.pathname);
+  if (preview) return handlePreview(platform, canonical(`${preview[1] ?? ""}/`));
   if (isFileAddress(url.pathname)) return handleFile(platform, request, url);
   const at = canonical(url.pathname);
   if (await findMoved(platform.db, "drafts", at)) {

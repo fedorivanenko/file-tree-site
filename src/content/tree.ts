@@ -319,9 +319,25 @@ function withoutEmbedded<N extends Node>(nodes: N[], embedded: Set<string>) {
 
 const isDated = (node: Node) => node.state?.published !== false && /^\d{4}-\d{2}-\d{2}$/.test(node.detail);
 
+const escapeXml = (text: string) => text.replace(/[&<>]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[char] as string);
+
+/** Every page with a text of its own. */
+export async function renderSitemap(db: Db, origin: string) {
+  const { root, nodes } = await loadSite(db, "public");
+  const changed = new Map((await snapshot(db)).entries.map(({ id, updatedAt }) => [id, updatedAt]));
+  const pages = [root, ...nodes].filter(({ kind }) => kind === "folder" || kind === "note").map(({ id, url }) => {
+    const date = new Date(changed.get(id) ?? 0).toISOString().slice(0, 10);
+    return `<url><loc>${escapeXml(origin + url)}</loc><lastmod>${date}</lastmod></url>`;
+  });
+  return `<?xml version="1.0" encoding="utf-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${pages.join("\n")}
+</urlset>
+`;
+}
+
 export function renderFeed({ name, root, nodes }: Site, origin: string) {
-  const text = (value: string) =>
-    value.replace(/[&<>]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[char] as string);
+  const text = escapeXml;
   const items = nodes
     .filter(isDated)
     .sort((a, b) => b.detail.localeCompare(a.detail))

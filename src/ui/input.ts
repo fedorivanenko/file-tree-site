@@ -5,6 +5,15 @@ import type { MouseEvent } from "react";
 export const isPlainClick = (event: MouseEvent) =>
   event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && getSelection()?.isCollapsed !== false;
 
+/** Copies the full address of an entry. False if the browser doesn't allow it. */
+export const copyLink = (url: string) =>
+  Promise.resolve()
+    .then(() => navigator.clipboard.writeText(new URL(url, window.location.origin).href))
+    .then(
+      () => true,
+      () => false,
+    );
+
 /** What the last press on the page was made with. */
 export const pointer = { type: "" };
 

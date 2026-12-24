@@ -13,9 +13,11 @@ import { NewRow } from "./new-row.tsx";
 import { usePlace } from "./place.ts";
 import { Problem } from "./problem.tsx";
 import { loadWriter, Row, Text, View } from "./row.tsx";
+import { useRest } from "./rest.ts";
 import { useSearch } from "./search.ts";
 import { useSite } from "./site.ts";
 import { Status } from "./status.tsx";
+import { ThemeSwitch } from "./theme.tsx";
 import { Toolbar } from "./toolbar.tsx";
 
 export function Tree({ loaded }: { loaded: SiteData }) {
@@ -26,6 +28,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
   const place = usePlace(site, store);
   const { urls, query, open, go } = place;
   const { root, viewer } = site;
+  const loadRest = useRest(site, store, query.trim() !== "");
   const search = useSearch(site, query, place.result, listing);
   const children = useMemo(() => Map.groupBy(site.nodes, ({ parent }) => parent), [site]);
 
@@ -82,6 +85,14 @@ export function Tree({ loaded }: { loaded: SiteData }) {
     go({ open: isClosing ? [...open].filter((each) => each !== url) : [...open, url] });
   };
 
+  const latest = useRef(toggle);
+  latest.current = toggle;
+  /** Does what needs the text of an entry. If that can't be loaded, the browser opens the page instead. */
+  const withText = (url: string, next: () => void) => {
+    if (!site.isPartial) return next();
+    loadRest().then((isLoaded) => (isLoaded ? next() : window.location.assign(url)));
+  };
+
   const onClick = (event: MouseEvent) => {
     if (event.defaultPrevented || event.button !== 0) return;
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -97,7 +108,9 @@ export function Tree({ loaded }: { loaded: SiteData }) {
       if (target.closest("[data-tool]")) return;
       // Keys have no clicks to count. Selecting something in a row doesn't open it.
       if (event.detail > 0 && !isPlainClick(event)) return;
-      toggle((row.closest("li") as HTMLElement).dataset.url as string);
+      const url = (row.closest("li") as HTMLElement).dataset.url as string;
+      if (open.has(url)) toggle(url);
+      else withText(url, () => latest.current(url));
       return;
     }
     const link = target.closest<HTMLAnchorElement>("a[href]");
@@ -105,13 +118,16 @@ export function Tree({ loaded }: { loaded: SiteData }) {
     const url = canonical(link.pathname);
     if (url !== "/" && !urls.includes(url)) return;
     event.preventDefault();
-    jump();
     if (url === "/") {
+      jump();
       go({ open: [] });
       window.scrollTo(0, 0);
     } else {
-      place.show(url);
-      showRow(url);
+      withText(url, () => {
+        jump();
+        place.show(url);
+        showRow(url);
+      });
     }
   };
 
@@ -152,9 +168,9 @@ export function Tree({ loaded }: { loaded: SiteData }) {
         if (event.key !== "/" || target.isContentEditable || target.closest("input, textarea, select")) return;
         event.preventDefault();
         input.current?.select();
-      } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      } else if (search.count > 1 && !event.shiftKey && (event.key === "ArrowRight" || event.key === "ArrowLeft")) {
         event.preventDefault();
-        step(event.key === "ArrowDown" ? 1 : -1);
+        step(event.key === "ArrowRight" ? 1 : -1);
       } else if (event.key === "Enter") {
         event.preventDefault();
         const url = CSS.escape(search.current ?? "");
@@ -178,7 +194,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
     ? null
     : search.count
       ? `${search.index + 1}/${search.count}`
-      : search.isComplete
+      : search.isComplete && !site.isPartial
         ? "no results"
         : "searching";
 
@@ -187,6 +203,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
       {/* The rows and links inside work with the keyboard by themselves. */}
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: see above */}
       <main onClick={onClick} onPointerDownCapture={(event) => void (pointer.type = event.pointerType)}>
+        <ThemeSwitch />
         <div className="root">
           {desk && root.state && <Status node={root} desk={desk} />}
           {desk && root.state && <Menu node={root} desk={desk} />}
@@ -217,7 +234,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
           </label>
           {search.count > 1 && (
             <button type="button" aria-label="Previous result" onClick={() => step(-1)}>
-              ‹
+              ←
             </button>
           )}
           <output>
@@ -226,7 +243,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
           </output>
           {search.count > 1 && (
             <button type="button" aria-label="Next result" onClick={() => step(1)}>
-              ›
+              →
             </button>
           )}
           <button

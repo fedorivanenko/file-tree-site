@@ -3,9 +3,10 @@ import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, 
 import { toBlock } from "../content/document.ts";
 import type { EditorNode, Node } from "../content/tree.ts";
 import type { Desk } from "./desk.ts";
-import { Field, NewAttribute, Value } from "./field.tsx";
+import { Field, NewAttribute, RemoveAttribute, Value } from "./field.tsx";
 import { History } from "./history.tsx";
-import { icons } from "./icons.ts";
+import { Icon, type IconName } from "./icon.tsx";
+import { copyLink } from "./input.ts";
 import { Menu } from "./menu.tsx";
 import { isMotionReduced, play } from "./motion.ts";
 import { NewRow } from "./new-row.tsx";
@@ -55,17 +56,29 @@ export function Text({ node, desk, isOpen, className }: { node: Node; desk: Desk
   );
 }
 
-const Icon = ({ name }: { name: keyof typeof icons }) => (
-  <svg className="icon" width="20" height="20" viewBox="0 -960 960 960" aria-hidden="true">
-    <path d={icons[name]} />
-  </svg>
-);
-
-function iconOf({ kind, name }: Node): keyof typeof icons {
+function iconOf({ kind, name }: Node): IconName {
   if (kind === "image") return "image";
   if (kind === "note") return "document";
   if (kind === "video") return "movie";
   return /\.(json|csv|xml|ya?ml)$/i.test(name) ? "data" : "code";
+}
+
+/** In the place where editors have the menu, which can do the same. */
+function CopyLink({ node }: { node: Node }) {
+  const [isCopied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!isCopied) return;
+    const timer = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(timer);
+  }, [isCopied]);
+  const label = isCopied ? "Link copied" : `Copy link to ${node.name}`;
+  return (
+    <span className="actions copy" data-tool="">
+      <button type="button" aria-label={label} title={label} onClick={async () => setCopied(await copyLink(node.url))}>
+        <Icon name={isCopied ? "done" : "link"} />
+      </button>
+    </span>
+  );
 }
 
 const NameField = ({ node, desk, isStarted }: { node: Node; desk: Desk; isStarted: boolean }) => (
@@ -81,11 +94,17 @@ export function Row({ node }: { node: Node }) {
     <>
       <span className="summary">{node.summary}</span>
       <span className="detail">{!desk || isPublic || !node.state ? node.detail : <Status node={node} desk={desk} />}</span>
-      {desk && node.state && <Menu node={node} desk={desk} />}
+      {desk && node.state ? <Menu node={node} desk={desk} /> : <CopyLink node={node} />}
       {isCurrent && result.line !== null && <span className="match">{result.line}</span>}
     </>
   );
   const name = <span className="name">{node.name}</span>;
+  // The row does the same for a plain click. The link is for new tabs, crawlers and pages without scripts.
+  const link = (
+    <a className="name" href={node.url} tabIndex={-1} draggable={false}>
+      {node.name}
+    </a>
+  );
   return (
     <li data-url={node.url} data-current={isCurrent || undefined} style={{ "--depth": node.depth } as React.CSSProperties}>
       {node.kind === "file" ? (
@@ -119,7 +138,7 @@ export function Row({ node }: { node: Node }) {
               ) : (
                 <Icon name={iconOf(node)} />
               )}
-              {name}
+              {link}
             </span>
             {cells}
           </summary>
@@ -220,7 +239,10 @@ function Attributes({ node, desk, isOpen }: { node: EditorNode; desk: Desk; isOp
       )}
       {node.metadata.map(([label, html], at) => (
         <div key={label}>
-          <dt>{label}</dt>
+          <dt>
+            {label}
+            <RemoveAttribute name={label} onRemove={() => desk.commands.setAttribute(node, written[at][0], toBlock(""))} />
+          </dt>
           <dd>
             <Value desk={desk} isOpen={isOpen} name={written[at][0]} value={written[at][1]} onSave={(value) => desk.commands.setAttribute(node, written[at][0], value)}>
               <span dangerouslySetInnerHTML={{ __html: html }} />

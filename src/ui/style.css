@@ -13,7 +13,16 @@
   --row: 1.25rem;
   --indent: 4ch;
   --depth: 0;
+  --edge: 4ch; /* beside the page */
   --alert: light-dark(#a33a00, #ffa066); /* problems and drafts */
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 * {
@@ -24,7 +33,7 @@ body {
   box-sizing: content-box;
   max-width: 80ch;
   margin: 0;
-  padding: var(--row) 4ch calc(var(--row) * 3);
+  padding: var(--row) var(--edge) calc(var(--row) * 3);
   font: 0.875rem / var(--row) ui-monospace, monospace;
   background: var(--page);
   color: var(--text);
@@ -55,6 +64,36 @@ button:hover {
 button:disabled {
   color: var(--dim);
   cursor: default;
+}
+
+/* In the corner of the window, beside the title. */
+.theme {
+  position: absolute;
+  /* Above the title, which comes later on the page, and below every menu. */
+  z-index: 1;
+  top: var(--row);
+  right: var(--edge);
+  display: flex;
+  gap: 1ch;
+}
+
+/* Where a long title, or what editors have beside it, would reach the switch. */
+@media (max-width: 900px) {
+  .intro h1 {
+    padding-right: 7ch;
+  }
+
+  .root > .status {
+    right: 7ch;
+  }
+}
+
+[data-theme-name="light"] {
+  color: light-dark(var(--strong), var(--muted));
+}
+
+[data-theme-name="dark"] {
+  color: light-dark(var(--muted), var(--strong));
 }
 
 /* Tree */
@@ -88,6 +127,11 @@ summary.row {
   padding-left: calc(var(--depth) * var(--indent));
   overflow-wrap: anywhere;
   color: var(--strong);
+}
+
+a.name {
+  color: inherit;
+  text-decoration: none;
 }
 
 .icon {
@@ -491,7 +535,12 @@ details > div > .writer:first-child > div > .content {
 .root > .status {
   position: absolute;
   z-index: 1;
-  right: 0;
+}
+
+@media (min-width: 901px) {
+  .root > .status {
+    right: 0;
+  }
 }
 
 .menu {
@@ -529,12 +578,19 @@ details > div > .writer:first-child > div > .content {
 }
 
 @media (hover: hover) {
-  :is(.row, .root) > .actions:not([data-open], :focus-within) {
+  :is(.row, .root) > .actions:not([data-open], :has(:focus-visible)) {
     opacity: 0;
   }
 
   :is(.row, .root):hover > .actions {
     opacity: 1;
+  }
+}
+
+/* Without a pointer to hover with, only for what is open, or every row would have one. */
+@media (hover: none) {
+  details:not([open]) > .row > .copy {
+    display: none;
   }
 }
 
@@ -593,6 +649,30 @@ form.new-attribute input {
 
 .metadata > div:last-child > dt:last-child {
   grid-column: 1 / -1;
+}
+
+/* In the space that the tree leaves before the names. */
+.metadata dt {
+  position: relative;
+}
+
+.remove {
+  position: absolute;
+  top: 0;
+  right: 100%;
+  padding: 0 1ch;
+  color: var(--muted);
+}
+
+.remove:hover {
+  background: none;
+  color: var(--strong);
+}
+
+@media (hover: hover) {
+  .metadata > div:not(:hover) .remove:not(:focus-visible) {
+    opacity: 0;
+  }
 }
 
 .waiting {
@@ -872,8 +952,8 @@ body:has(.toolbar) {
 }
 
 @media (max-width: 640px) {
-  body {
-    padding-inline: 2ch;
+  :root {
+    --edge: 2ch;
   }
 
   .prose img,
@@ -909,12 +989,12 @@ body:has(.toolbar) {
   }
 
   .root > .actions {
-    right: 0;
+    right: 6ch;
     left: auto;
   }
 
   .root > .status:has(+ .actions) {
-    right: 5ch;
+    right: 11ch;
   }
 
   .actions[data-open]::before {
@@ -942,24 +1022,109 @@ body:has(.toolbar) {
   }
 }
 
-/* Fingers need taller rows than a mouse pointer does. */
+/* Fingers need taller rows and larger buttons than a mouse pointer does. Only what
+   can be pressed grows: the buttons reach into the space around them. */
 @media (pointer: coarse) {
+  :root {
+    --tap: 2.75rem;
+    --reach: calc((var(--row) - var(--tap)) / 2);
+  }
+
   .search button {
-    width: 5ch;
-    height: calc(var(--row) * 2);
-    margin: calc(var(--row) / -2) 0;
+    flex: none;
+    width: var(--tap);
+    height: var(--tap);
+    margin: var(--reach) 0;
+  }
+
+  .search {
+    gap: 0;
+  }
+
+  .search label {
+    min-width: 0;
+  }
+
+  .search .clear {
+    margin-right: -0.6rem;
+  }
+
+  :is(.theme, .copy) .icon {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .theme {
+    right: calc(var(--edge) - 0.6rem);
+    gap: 0;
+  }
+
+  .theme button {
+    display: grid;
+    place-items: center;
+    width: var(--tap);
+    height: var(--tap);
+    margin: var(--reach) 0;
+  }
+
+  .row > .actions {
+    display: flex;
+    justify-content: flex-end;
   }
 
   .row {
     padding: calc(var(--row) / 2) 0;
   }
 
+  .metadata:has(.remove) > div > * {
+    padding-block: calc(var(--row) / 2);
+  }
+
+  .remove {
+    display: grid;
+    place-items: center;
+    width: var(--tap);
+    height: calc(var(--row) * 2);
+    padding: 0;
+  }
+
   .actions > button {
-    margin: calc(var(--row) / -2) -1ch;
-    padding: calc(var(--row) / 2) 1ch;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--tap);
+    height: var(--tap);
+    margin: var(--reach) -0.6rem;
   }
 
   .actions > .menu > * {
     padding-block: calc(var(--row) / 2);
+  }
+}
+
+@media (pointer: coarse) and (max-width: 900px) {
+  .intro h1 {
+    padding-right: 11ch;
+  }
+
+  .root > .actions {
+    right: 11ch;
+    left: auto;
+  }
+
+  .root > .status {
+    right: 11ch;
+  }
+
+  .root > .status:has(+ .actions) {
+    right: 16ch;
+  }
+}
+
+/* The narrowest phones have no room beside the title, but an empty line below it. */
+@media (pointer: coarse) and (max-width: 370px) {
+  .root > .status:has(+ .actions) {
+    top: var(--row);
+    right: 0;
   }
 }

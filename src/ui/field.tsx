@@ -6,6 +6,7 @@ import { baseOf } from "../content/paths.ts";
 import type { Result } from "../server/api.ts";
 import { useAction } from "./action.ts";
 import type { Desk } from "./desk.ts";
+import { Icon } from "./icon.tsx";
 import { Problem } from "./problem.tsx";
 
 /** The page has the new value by the time this answers. */
@@ -154,6 +155,19 @@ export function Value({ isOpen, children, ...line }: ValueProps) {
         children
       )}
     </div>
+  );
+}
+
+/** Beside the name of an attribute. The history still has it afterwards. */
+export function RemoveAttribute({ name, onRemove }: { name: string; onRemove: () => Promise<Result<unknown>> }) {
+  const { busy, problem, run } = useAction();
+  return (
+    <>
+      <button type="button" className="remove" disabled={busy} aria-label={`Delete ${name}`} title={`Delete ${name}`} onClick={() => run(onRemove)}>
+        <Icon name="remove" />
+      </button>
+      {problem && <Problem text={problem} />}
+    </>
   );
 }
 

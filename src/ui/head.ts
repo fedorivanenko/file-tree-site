@@ -1,20 +1,51 @@
 import type { SiteData } from "../server/api.ts";
-import { canonical } from "../content/paths.ts";
+import { canonical, previewOf } from "../content/paths.ts";
 
-/** Title, description and links for the entry at an address. */
+/** Title, description and links for the entry at an address, and what other sites show with a link to it. */
 export function pageHead(site: SiteData | undefined, pathname: string) {
   if (!site) return { meta: [{ title: "Not found" }], links: [] };
   const url = canonical(pathname);
   const node = site.nodes.find((node) => node.url === url);
-  const summary = (node ?? site.root).summary;
+  const { summary } = node ?? site.root;
+  const title = node ? node.title : site.name;
+  const origin = site.domain ? `https://${site.domain}` : site.origin;
+  const date = node?.kind === "note" && /^\d{4}-\d{2}-\d{2}$/.test(node.detail) ? node.detail : null;
+  const website = { "@type": "WebSite", name: site.name, url: `${origin}/` };
+  const about = { ...(summary ? { description: summary } : {}) };
+  const folders = node ? site.nodes.filter((each) => each !== node && each.kind === "folder" && url.startsWith(each.url)) : [];
   return {
     meta: [
-      { title: node ? `${node.title} — ${site.name}` : site.name },
-      ...(summary ? [{ name: "description", content: summary }] : []),
+      { title: node ? `${title} — ${site.name}` : site.name },
+      ...(summary ? [{ name: "description", content: summary }, { property: "og:description", content: summary }] : []),
+      { property: "og:title", content: title },
+      { property: "og:site_name", content: site.name },
+      { property: "og:type", content: date ? "article" : "website" },
+      { property: "og:url", content: origin + url },
+      { property: "og:image", content: origin + previewOf(url) },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: summary ? `${title}: ${summary}` : title },
+      { name: "twitter:card", content: "summary_large_image" },
+      ...(date ? [{ property: "article:published_time", content: date }] : []),
+      ...(node ? [] : [{ "script:ld+json": { "@context": "https://schema.org", ...website, ...about } }]),
+      ...(node && date
+        ? [{ "script:ld+json": { "@context": "https://schema.org", "@type": "BlogPosting", headline: title, ...about, datePublished: date, url: origin + url, image: origin + previewOf(url), isPartOf: website } }]
+        : []),
+      ...(folders.length
+        ? [
+            {
+              "script:ld+json": {
+                "@context": "https://schema.org",
+                "@type": "BreadcrumbList",
+                itemListElement: [...folders, node as (typeof folders)[number]].map((each, at) => ({ "@type": "ListItem", position: at + 1, name: each.title, item: origin + each.url })),
+              },
+            },
+          ]
+        : []),
     ],
     links: [
       { rel: "alternate", type: "application/rss+xml", title: site.name, href: "/feed.xml" },
-      ...(site.domain ? [{ rel: "canonical", href: `https://${site.domain}${url}` }] : []),
+      ...(site.domain ? [{ rel: "canonical", href: origin + url }] : []),
     ],
   };
 }

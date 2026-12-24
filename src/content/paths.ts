@@ -19,7 +19,7 @@ export const MEDIA = "media/";
 const isMedia = (path: string) => /^media\/[^/]+$/.test(path) && (IMAGE.test(path) || VIDEO.test(path));
 
 /** First parts of addresses that the app itself uses. */
-const RESERVED = new Set(["admin", "api", "assets", "connect", "invite", "login", "mcp", "media", "_serverfn", "feed.xml", "icon.svg", "robots.txt"]);
+const RESERVED = new Set(["admin", "api", "assets", "connect", "invite", "login", "mcp", "media", "_serverfn", "apple-touch-icon.png", "favicon.ico", "feed.xml", "icon.svg", "robots.txt", "sitemap.xml"]);
 
 export type Kind = "folder" | "note" | "file" | "media";
 
@@ -40,6 +40,9 @@ export function urlOf(path: string) {
   if (IMAGE.test(path) || VIDEO.test(path)) return `/${encodePath(path.replace(/\.[^.]+$/, "/"))}`;
   return `/${encodePath(path)}${kindOf(path) === "note" ? "/" : ""}`;
 }
+
+/** The picture that other sites show with a link to a page. */
+export const previewOf = (url: string) => `/api/preview${url.replace(/\/$/, "")}.png`;
 
 /** Addresses can be escaped in more than one way; this picks the one urlOf uses. */
 export function canonical(pathname: string) {

@@ -5,7 +5,7 @@ import type { Result } from "../server/api.ts";
 import { useAction } from "./action.ts";
 import type { Desk } from "./desk.ts";
 import { useDismiss } from "./dismiss.ts";
-import { summonKeyboard } from "./input.ts";
+import { copyLink, summonKeyboard } from "./input.ts";
 import { Problem } from "./problem.tsx";
 
 /** The toolbar covers the end of the window. */
@@ -75,6 +75,10 @@ export function Menu({ node, desk }: { node: EditorNode; desk: Desk }) {
               {node.state.published
                 ? can.hide && tool("hide", () => act(() => desk.commands.hide(node)))
                 : can.publish && tool("publish", () => act(() => desk.commands.publish(node)))}
+              {tool("copy link", async () => {
+                if (await copyLink(node.url)) close();
+                else setProblem("The browser did not allow copying.");
+              })}
               {can.history && tool("history", leave(() => desk.commands.openHistory(node)))}
               {/* Only editors can take things out of the trash again, so the others are asked first. */}
               {can.move && tool(isAsking ? "really delete?" : "delete", desk.canUndo || isAsking ? remove : () => setAsking(true))}

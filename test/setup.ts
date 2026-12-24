@@ -30,7 +30,7 @@ const temporary = () => mkdtempSync(path.join(tmpdir(), "file-tree-site-"));
 async function startD1() {
   const directory = temporary();
   const configPath = path.join(directory, "wrangler.json");
-  const d1_databases = Array.from({ length: 20 }, (_, at) => ({ binding: `DB${at}`, database_name: `${at}`, database_id: `${at}` }));
+  const d1_databases = Array.from({ length: 40 }, (_, at) => ({ binding: `DB${at}`, database_name: `${at}`, database_id: `${at}` }));
   writeFileSync(configPath, JSON.stringify({ name: "test", compatibility_date: "2026-12-17", d1_databases }));
   const { env, dispose } = await getPlatformProxy<Record<string, D1Database>>({ configPath, persist: false });
   after(dispose);

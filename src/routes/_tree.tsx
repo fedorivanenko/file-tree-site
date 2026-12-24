@@ -1,9 +1,10 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { getSite } from "../server/api.ts";
 import { canonical } from "../content/paths.ts";
+import { withoutRest } from "../ui/rest.ts";
 import { Tree } from "../ui/tree.tsx";
 
-// Every address shows the whole tree, so it is loaded once. How it changes after
+// Every address shows the whole tree, so it is loaded once, with the texts that are open. How it changes after
 // that is in ui/site.ts.
 export const Route = createFileRoute("/_tree")({
   loader: async ({ location }) => {
@@ -12,7 +13,7 @@ export const Route = createFileRoute("/_tree")({
     // A preview has no drafts, but the page of one can still switch to editing.
     const isPreview = site.viewer !== null && !site.isEditing;
     if (!isPreview && url !== "/" && !site.nodes.some((node) => node.url === url)) throw notFound();
-    return site;
+    return withoutRest(site, location);
   },
   staleTime: Number.POSITIVE_INFINITY,
   gcTime: Number.POSITIVE_INFINITY,

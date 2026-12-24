@@ -52,13 +52,15 @@ const fields =
 
 export const getSite = createServerFn({ method: "GET" }).handler(async () => {
   const person = await whoIs(platform, getRequest());
-  if (!person) return { ...(await loadSite(platform.db, "public")), isEditing: false as const, viewer: null };
+  const { origin } = new URL(getRequest().url);
+  if (!person) return { ...(await loadSite(platform.db, "public")), origin, isEditing: false as const, viewer: null };
   const viewer = { name: person.name, role: person.role, largest: platform.files.largest };
-  if (!readMode(getRequest().headers.get("cookie"))) return { ...(await loadSite(platform.db, "preview")), isEditing: false as const, viewer };
-  return { ...(await loadDraft(platform.db)), isEditing: true as const, viewer };
+  if (!readMode(getRequest().headers.get("cookie"))) return { ...(await loadSite(platform.db, "preview")), origin, isEditing: false as const, viewer };
+  return { ...(await loadDraft(platform.db)), origin, isEditing: true as const, viewer };
 });
 
-export type SiteData = Awaited<ReturnType<typeof getSite>>;
+/** With `isPartial`, only the texts that were open when the page was asked for; see ui/rest.ts. */
+export type SiteData = Awaited<ReturnType<typeof getSite>> & { isPartial?: boolean };
 
 const post = createServerFn({ method: "POST" });
 
