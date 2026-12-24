@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import * as content from "../src/content/changes.ts";
 import { handle } from "../src/server/handler.ts";
 import { hashPassword, stretch } from "../src/auth/password.ts";
 import { addFile } from "../src/content/uploads.ts";
 import * as people from "../src/auth/people.ts";
 import { whoIs } from "../src/auth/sessions.ts";
-import { createPlatform, person } from "./setup.ts";
+import { create, createPlatform, person } from "./setup.ts";
 
 const SALT = "salt";
 const A = "https://site.example";
@@ -117,6 +116,6 @@ test("pages are rendered once, until something changes or someone logs in", asyn
   };
   assert.deepEqual([await ask("/"), await ask("/"), await ask("/?q=x")], ["1", "1", "2"]);
   assert.deepEqual([await ask("/", { cookie: "a=b" }), await ask("/no/"), await ask("/no/")], ["3", "4", "5"]);
-  await content.create(platform, person("editor"), "new");
+  await create(platform, person("editor"), "new");
   assert.equal(await ask("/"), "6");
 });

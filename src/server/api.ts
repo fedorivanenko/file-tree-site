@@ -5,14 +5,15 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { whoIs } from "../auth/sessions.ts";
 import * as content from "../content/changes.ts";
-import { type Block, isBlock } from "../content/document.ts";
+import { type Block, isBlock, type Text } from "../content/document.ts";
 import * as media from "../content/media.ts";
 import * as uploads from "../content/uploads.ts";
 import * as people from "../auth/people.ts";
 import { Problem } from "../db/problem.ts";
-import type { Person, Role } from "../auth/roles.ts";
+import { canManage, type Person, type Role } from "../auth/roles.ts";
 import { updateIndex } from "../search/index.ts";
-import { loadSite, previewSite, snapshot } from "../content/tree.ts";
+import { loadSite, snapshot } from "../content/tree.ts";
+import { readMode } from "./mode.ts";
 
 /** Problems are answers, not crashes: the page shows them next to the button. */
 export type Result<T> = { ok: true; value: T } | { ok: false; problem: string };
@@ -44,14 +45,12 @@ const fields =
     return data;
   };
 
-/** The page keeps its mode in a cookie, so that it opens in the same one; see ui/tree.tsx. */
-const EDITING = /(?:^|; )mode=edit(?:;|$)/;
-
 export const getSite = createServerFn({ method: "GET" }).handler(async () => {
   const person = await whoIs(platform, getRequest());
-  const isEditing = person !== null && EDITING.test(getRequest().headers.get("cookie") ?? "");
-  const site = person && !isEditing ? await previewSite(platform.db) : await loadSite(platform.db, isEditing);
-  return { ...site, isEditing, viewer: person && { name: person.name, role: person.role, largest: platform.files.largest } };
+  if (!person) return { ...(await loadSite(platform.db, "public")), isEditing: false as const, viewer: null };
+  const viewer = { name: person.name, role: person.role, largest: platform.files.largest };
+  if (!readMode(getRequest().headers.get("cookie"))) return { ...(await loadSite(platform.db, "preview")), isEditing: false as const, viewer };
+  return { ...(await loadSite(platform.db, "drafts")), isEditing: true as const, viewer };
 });
 
 export type SiteData = Awaited<ReturnType<typeof getSite>>;
@@ -59,10 +58,14 @@ export type SiteData = Awaited<ReturnType<typeof getSite>>;
 const post = createServerFn({ method: "POST" });
 
 export const createEntry = post
-  .validator(fields({ path: "string" }))
+  .validator((data: { folder: string; name: string; kind: "folder" | "note" }) => {
+    fields({ folder: "string", name: "string" })(data);
+    if (data.kind !== "folder" && data.kind !== "note") throw new Error("kind must be folder or note");
+    return data;
+  })
   .handler(({ data }) =>
     asPerson(async (person) => {
-      const { id, url } = await content.create(platform, person, data.path);
+      const { id, url } = await content.create(platform, person, data);
       return { id, url };
     }),
   );
@@ -72,7 +75,11 @@ export const readEntry = post
   .handler(({ data }) => asPerson(() => content.read(platform, data.id)));
 
 export const saveDraft = post
-  .validator(fields({ id: "string", edits: "number", source: "string", keep: "boolean" }))
+  .validator((data: { id: string; edits: number; text: Text; keep: boolean }) => {
+    // What is in the text is checked where it is stored.
+    fields({ id: "string", edits: "number", keep: "boolean" })(data);
+    return data;
+  })
   .handler(({ data }) => asPerson((person) => content.saveDraft(platform, person, data)));
 
 export const setAttribute = post
@@ -103,9 +110,14 @@ export const hideEntry = post
   .validator(fields({ id: "string" }))
   .handler(({ data }) => asPerson((person) => content.hide(platform, person, data.id)));
 
+export const renameEntry = post
+  .validator(fields({ id: "string", name: "string" }))
+  .handler(({ data }) => asPerson((person) => content.rename(platform, person, data.id, data.name)));
+
+/** `folder` is the id of a folder. */
 export const moveEntry = post
-  .validator(fields({ id: "string", path: "string" }))
-  .handler(({ data }) => asPerson((person) => content.move(platform, person, data.id, data.path)));
+  .validator(fields({ id: "string", folder: "string" }))
+  .handler(({ data }) => asPerson((person) => content.move(platform, person, data.id, data.folder)));
 
 export const removeEntry = post
   .validator(fields({ id: "string" }))
@@ -159,7 +171,7 @@ export const emptyTrash = post.handler(() => asPerson((person) => content.emptyT
 export const getAdmin = createServerFn({ method: "GET" }).handler(async () => {
   const person = await whoIs(platform, getRequest());
   if (!person) return null;
-  const isOwner = person.role === "owner";
+  const isOwner = canManage(person.role);
   return {
     person,
     trash: await content.trash(platform),
@@ -186,7 +198,7 @@ export const removePerson = post
 
 export const setDomain = post
   .validator(fields({ domain: "string" }))
-  .handler(({ data }) => asPerson((person) => people.setDomain(platform, person, data.domain)));
+  .handler(({ data }) => asPerson((person) => content.setDomain(platform, person, data.domain)));
 
 /** What the login page needs, or null for people who are already logged in. The salt is not a secret; see people.ts. */
 export const getLogin = createServerFn({ method: "GET" }).handler(async () =>

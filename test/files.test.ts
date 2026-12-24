@@ -77,7 +77,7 @@ for (const [name, create] of Object.entries(storages)) {
     const second = await addPiece(platform, editor, id, 2, buffer(pieces[1]));
     const first = await addPiece(platform, editor, id, 1, buffer(pieces[0]));
     assert.equal(await finishUpload(platform, editor, id, [first, second]), "/demo/");
-    const [node] = (await loadSite(platform.db, false)).nodes;
+    const [node] = (await loadSite(platform.db, "public")).nodes;
     assert.equal(node.kind, "video");
     assert.match(node.html, /<video src="\/demo.mp4"[^>]* width="1280" height="720" controls playsinline preload="none">/);
 
@@ -110,7 +110,7 @@ test("the database keeps small files and refuses large ones", async () => {
   const editor = person("editor");
   const data = buffer(Buffer.from(Array.from({ length: 70_000 }, (_, at) => at % 256)));
   await addFile(platform, editor, { folder: "", name: "a.bin", type: "" }, data);
-  const [{ id }] = (await loadSite(platform.db, true)).nodes;
+  const [{ id }] = (await loadSite(platform.db, "drafts")).nodes;
   assert.deepEqual(await text(await platform.files.get(id)), Buffer.from(data));
   assert.deepEqual(await text(await platform.files.get(id, { first: 255, last: 257 })), Buffer.from([255, 0, 1]));
   await assert.rejects(addFile(platform, editor, { folder: "", name: "b.mp4", type: "" }, buffer(large)), /up to 1 MB/);

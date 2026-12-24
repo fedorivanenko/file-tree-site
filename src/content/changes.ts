@@ -1,16 +1,14 @@
 // Every change to the tree. Each one checks what the person's role allows.
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
-import { checkPath, isPlain, type Kind, kindOf, nameOf, parentOf, urlOf } from "./paths.ts";
-import type { Db, Platform } from "../platform/types.ts";
-import { Problem } from "../db/problem.ts";
+import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { canChange, canManage, canPublish, type Person } from "../auth/roles.ts";
-import { entry, moved as movedTable, passage, revision } from "../db/schema.ts";
-import { type Attribute, type Block, checkDocument, isBlank, readDocument, toBlock, writeDocument } from "./document.ts";
-import { type Find, openLinks, pinLinks } from "./links.ts";
-import { type Entry, finder, renderVersion, sizeOf, snapshot } from "./tree.ts";
-import { bump } from "../db/settings.ts";
-
-const LARGEST_NOTE = 1_000_000;
+import { Problem } from "../db/problem.ts";
+import { entry, moved as movedTable, passage, revision, setting } from "../db/schema.ts";
+import type { Db, Platform } from "../platform/types.ts";
+import { type Attribute, type Block, checkText, isBlank, readDocument, type Text, toBlock, writeDocument } from "./document.ts";
+import { type Find, open, store } from "./links.ts";
+import { baseOf, checkPath, isPlain, type Kind, kindOf, nameOf, parentOf, urlOf } from "./paths.ts";
+import { isLive, mustFit, newEntry, newRevision, sizeOf, write } from "./store.ts";
+import { type Entry, finder, renderVersion, snapshot } from "./tree.ts";
 
 /** Entries at or below a path. */
 const within = (path: string) =>
@@ -18,20 +16,8 @@ const within = (path: string) =>
 
 const isText = (kind: Kind) => kind === "folder" || kind === "note";
 
-const isTaken = (error: unknown): boolean =>
-  error instanceof Error && (/UNIQUE|constraint/i.test(error.message) || isTaken(error.cause));
-
-/** Runs statements together, and explains the one failure that people can cause. */
-export async function write(db: Db, queries: Parameters<Db["batch"]>[0], taken: string) {
-  try {
-    await db.batch([...queries, bump(db)] as unknown as typeof queries);
-  } catch (error) {
-    throw isTaken(error) ? new Problem(taken) : error;
-  }
-}
-
 async function find(db: Db, id: string) {
-  const [item] = await db.select().from(entry).where(and(eq(entry.id, id), isNull(entry.deletedAt)));
+  const [item] = await db.select().from(entry).where(and(eq(entry.id, id), isLive));
   if (!item) throw new Problem("This no longer exists. Reload the page.");
   return item;
 }
@@ -44,24 +30,10 @@ export function mustChange(person: Person, item: Entry) {
 async function mustChangeAll(db: Db, person: Person, item: Entry) {
   mustChange(person, item);
   if (item.path === "") throw new Problem("The top of the site can't be moved, hidden or deleted.");
-  const all = await db.select().from(entry).where(and(within(item.path), isNull(entry.deletedAt)));
+  const all = await db.select().from(entry).where(and(within(item.path), isLive));
   for (const each of all) mustChange(person, each);
   return all;
 }
-
-export function mustFit(source: string) {
-  if (sizeOf(source) > LARGEST_NOTE) throw new Problem("This text is too long. Split it into two notes.");
-  return source;
-}
-
-/** The form in which the database keeps a text. */
-function store(find: Find<Entry>, path: string, source: string) {
-  return mustFit(isPlain(path) ? source : writeDocument(pinLinks(find, path, readDocument(source))));
-}
-
-/** The form in which people edit and export a text. */
-export const open = (find: Find<Entry>, path: string, source: string) =>
-  isPlain(path) ? source : writeDocument(openLinks(find, path, readDocument(source)));
 
 export async function mustHaveParent(db: Db, path: string) {
   const { entries } = await snapshot(db);
@@ -69,53 +41,40 @@ export async function mustHaveParent(db: Db, path: string) {
   if (!entries.some((item) => item.path === parent)) throw new Problem(`There is no folder ${parent}`);
 }
 
-export const newEntry = (person: Person, path: string, source: string) => ({
-  id: crypto.randomUUID(),
-  path,
-  url: urlOf(path),
-  kind: kindOf(path),
-  source,
-  published: false,
-  size: sizeOf(source),
-  updatedAt: Date.now(),
-  updatedBy: person.name,
-});
+async function findFolder(db: Db, id: string) {
+  const [folder] = await db.select({ path: entry.path }).from(entry).where(and(eq(entry.id, id), eq(entry.kind, "folder"), isLive));
+  if (!folder) throw new Problem("That folder no longer exists. Reload the page.");
+  return folder.path;
+}
 
-const newRevision = (person: Person, entryId: string, version: number, source: string) => ({
-  entryId,
-  version,
-  source,
-  savedAt: Date.now(),
-  savedBy: person.name,
-});
+function pathOf(folder: string, name: string, kind: Kind) {
+  if (!name) throw new Problem("Write a name.");
+  if (name.includes("/")) throw new Problem("A name can't have a / in it.");
+  return folder + name + (kind === "folder" ? "/" : "");
+}
 
-/** New notes and folders start as drafts. A path that ends in / is a folder. */
-export async function create({ db }: Platform, person: Person, path: string) {
-  if (!isText(kindOf(path))) throw new Problem(`Notes have no extension. Leave out ${/\.[^.]*$/.exec(path)?.[0]}`);
+/** New notes and folders start as drafts. */
+export async function create({ db }: Platform, person: Person, { folder, name, kind }: { folder: string; name: string; kind: "folder" | "note" }) {
+  const path = pathOf(await findFolder(db, folder), name, kind);
+  if (!isText(kindOf(path))) throw new Problem(`Notes have no extension. Leave out ${name.slice(baseOf(name).length)}`);
   checkPath(path);
-  await mustHaveParent(db, path);
-  const title = nameOf(path).replace(/\/$/, "");
-  const row = newEntry(person, path, isPlain(path) ? "" : writeDocument({ attributes: [], content: [toBlock(title, "h1")] }));
-  await write(
-    db,
-    [db.insert(entry).values(row), db.insert(revision).values(newRevision(person, row.id, 1, row.source))],
-    `${row.url} is already taken.`,
-  );
+  const row = newEntry(person.name, path, isPlain(path) ? "" : writeDocument({ attributes: [], content: [toBlock(name, "h1")] }));
+  await write(db, [db.insert(entry).values(row), db.insert(revision).values(newRevision(person.name, row.id, 1, row.source))], `${row.url} is already taken.`);
   return row;
 }
 
 /** The text to edit, and the one that visitors get. */
 export async function read({ db }: Platform, id: string) {
   const { path, source, draft, edits } = await find(db, id);
-  return { source: open(await finder(db), path, draft ?? source), edits };
+  return { text: open(await finder(db), path, draft ?? source), edits };
 }
 
-export type Saved = { saved: true; edits: number } | { saved: false; source: string; html: string; edits: number; draftBy: string };
+export type Saved = { saved: true; edits: number } | { saved: false; text: Text; html: string; edits: number; draftBy: string };
 
 /** A draft that is replaced after this long is kept in the history. */
 const KEEP_AFTER = 10 * 60 * 1000;
 
-const isAt = (id: string, edits: number) => and(eq(entry.id, id), eq(entry.edits, edits), isNull(entry.deletedAt));
+const isAt = (id: string, edits: number) => and(eq(entry.id, id), eq(entry.edits, edits), isLive);
 
 /** Copies the draft to the history, unless someone has changed it since `edits`. */
 const keepDraft = (db: Db, id: string, edits: number, { by, isDraft }: { by: string; isDraft: boolean }) =>
@@ -133,17 +92,22 @@ const keepDraft = (db: Db, id: string, edits: number, { by, isDraft }: { by: str
 export async function saveDraft(
   { db }: Platform,
   person: Person,
-  { id, edits, source, keep = false }: { id: string; edits: number; source: string; keep?: boolean },
+  { id, edits, text, keep = false }: { id: string; edits: number; text: Text; keep?: boolean },
 ): Promise<Saved> {
   const item = await find(db, id);
+  return save(db, person, item, { edits, keep, next: mustFit(store(await finder(db), item.path, text)) });
+}
+
+/** `next` is a text as the database keeps it. */
+async function save(db: Db, person: Person, item: Entry, { edits, next, keep }: { edits: number; next: string; keep: boolean }): Promise<Saved> {
+  const { id, path } = item;
   mustChange(person, item);
   if (!isText(item.kind)) throw new Problem("Only text can be edited here.");
   const links = await finder(db);
-  const next = store(links, item.path, source);
   const now = Date.now();
   const isKept =
     item.draft !== null && (keep || item.draftBy !== person.name || now - (item.draftAt ?? 0) > KEEP_AFTER);
-  const isSame = next === store(links, item.path, item.source);
+  const isSame = next === renew(links, item.path, item.source);
   const update = db
     .update(entry)
     .set({
@@ -155,13 +119,11 @@ export async function saveDraft(
     })
     .where(isAt(id, edits))
     .returning({ id: entry.id });
-  const [written] = (isKept
-    ? ((await db.batch([keepDraft(db, id, edits, { by: item.draftBy ?? "", isDraft: true }), update, bump(db)])) as unknown[]).slice(1)
-    : await db.batch([update, bump(db)])) as { id: string }[][];
+  const written = (await write(db, [...(isKept ? [keepDraft(db, id, edits, { by: item.draftBy ?? "", isDraft: true })] : []), update])).at(-1) ?? [];
   if (written.length) return { saved: true, edits: edits + 1 };
   const theirs = await find(db, id);
   const other = theirs.draft ?? theirs.source;
-  return { saved: false, source: open(links, theirs.path, other), html: await renderVersion(db, theirs.path, other), edits: theirs.edits, draftBy: theirs.draftBy ?? theirs.updatedBy };
+  return { saved: false, text: open(links, path, other), html: await renderVersion(db, path, other), edits: theirs.edits, draftBy: theirs.draftBy ?? theirs.updatedBy };
 }
 
 /**
@@ -173,38 +135,38 @@ export async function setAttribute(platform: Platform, person: Person, { id, nam
   const { _key, children = [], markDefs = [] } = value;
   const changed: Attribute = [key, { _type: "block", _key, style: "normal", children, markDefs }];
   const isRemoved = isBlank(value);
-  if (!isRemoved) checkDocument({ attributes: [changed], content: [] });
+  if (!isRemoved) checkText({ attributes: [changed], content: [] });
   for (let tries = 0; tries < 5; tries++) {
-    const { path, edits, source } = { ...(await find(platform.db, id)), ...(await read(platform, id)) };
-    if (isPlain(path)) throw new Problem("Text files have no attributes.");
-    const { attributes, content } = readDocument(source);
+    const { edits, text } = await read(platform, id);
+    if (typeof text === "string") throw new Problem("Text files have no attributes.");
+    const { attributes, content } = text;
     const isKnown = attributes.some(([each]) => each === key);
     const next = isKnown ? attributes.map((each) => (each[0] === key ? changed : each)) : [...attributes, changed];
     const document = { attributes: isRemoved ? next.filter((each) => each !== changed) : next, content };
-    if ((await saveDraft(platform, person, { id, edits, source: writeDocument(document) })).saved) return;
+    if ((await saveDraft(platform, person, { id, edits, text: document })).saved) return;
   }
   throw new Problem("Someone is changing this right now. Try again.");
 }
 
+const LATE = "Someone changed this a moment ago. Look at it again first.";
+
 /** Makes an earlier version the draft. The current one goes to the history. */
-export async function reuse(platform: Platform, person: Person, { id, version, edits }: { id: string; version: number; edits: number }) {
-  const { saved } = await saveDraft(platform, person, { id, edits, source: await findVersion(platform.db, id, version), keep: true });
-  if (!saved) throw new Problem("Someone changed this a moment ago. Look at it again first.");
+export async function reuse({ db }: Platform, person: Person, { id, version, edits }: { id: string; version: number; edits: number }) {
+  const next = await findVersion(db, id, version);
+  if (!(await save(db, person, await find(db, id), { edits, next, keep: true })).saved) throw new Problem(LATE);
 }
 
 /** Shows an entry to visitors, with the draft as its new text. */
 export async function publish({ db }: Platform, person: Person, id: string, edits: number) {
   if (!canPublish(person.role)) throw new Problem("Writers can't publish. Ask an editor.");
   const { path, draft } = await find(db, id);
-  const CHANGED = "Someone changed this a moment ago. Look at it again, then publish.";
   if (draft === null) {
-    const show = db.update(entry).set({ published: true }).where(isAt(id, edits)).returning({ id: entry.id });
-    const [shown] = (await db.batch([show, bump(db)])) as { id: string }[][];
-    if (!shown.length) throw new Problem(CHANGED);
+    const [shown] = await write(db, [db.update(entry).set({ published: true }).where(isAt(id, edits)).returning({ id: entry.id })]);
+    if (!shown.length) throw new Problem(LATE);
     return;
   }
-  if (!isPlain(path)) checkDocument(readDocument(draft));
-  const [, written] = (await db.batch([
+  if (!isPlain(path)) checkText(readDocument(draft));
+  const [, written] = await write(db, [
     keepDraft(db, id, edits, { by: person.name, isDraft: false }),
     db
       .update(entry)
@@ -221,39 +183,48 @@ export async function publish({ db }: Platform, person: Person, id: string, edit
       })
       .where(isAt(id, edits))
       .returning({ id: entry.id }),
-    bump(db),
-  ])) as { id: string }[][];
-  if (!written.length) throw new Problem(CHANGED);
+  ]);
+  if (!written.length) throw new Problem(LATE);
 }
 
 export async function hide({ db }: Platform, person: Person, id: string) {
   if (!canPublish(person.role)) throw new Problem("Writers can't hide anything. Ask an editor.");
   const item = await find(db, id);
   if (item.path === "") throw new Problem("The top of the site can't be hidden.");
-  await db.batch([db.update(entry).set({ published: false }).where(eq(entry.id, id)), bump(db)]);
+  await write(db, [db.update(entry).set({ published: false }).where(eq(entry.id, id))]);
 }
 
 /** Goes back to the published text. The draft stays in the history. */
-export async function discard(platform: Platform, person: Person, id: string, edits: number) {
-  const { source } = await find(platform.db, id);
-  const { saved } = await saveDraft(platform, person, { id, edits, source, keep: true });
-  if (!saved) throw new Problem("Someone changed this a moment ago. Look at it again first.");
+export async function discard({ db }: Platform, person: Person, id: string, edits: number) {
+  const item = await find(db, id);
+  if (!(await save(db, person, item, { edits, next: item.source, keep: true })).saved) throw new Problem(LATE);
+}
+
+/** The extension of a file can be left out. */
+export async function rename(platform: Platform, person: Person, id: string, name: string) {
+  const item = await find(platform.db, id);
+  const old = nameOf(item.path);
+  const extension = item.kind === "folder" ? "" : old.slice(baseOf(old).length);
+  return place(platform, person, item, parentOf(item.path), name && baseOf(name) === name ? name + extension : name);
+}
+
+export async function move(platform: Platform, person: Person, id: string, folderId: string) {
+  const item = await find(platform.db, id);
+  return place(platform, person, item, await findFolder(platform.db, folderId), nameOf(item.path).replace(/\/$/, ""));
 }
 
 /** Moves or renames an entry, at once and for everyone. Its old addresses lead to the new ones. */
-export async function move({ db }: Platform, person: Person, id: string, to: string) {
-  const item = await find(db, id);
-  const path = to.replace(/^\/+/, "");
-  if (item.kind === "folder" && !path.endsWith("/")) throw new Problem("End the name of a folder with /");
+async function place({ db }: Platform, person: Person, item: Entry, folder: string, name: string) {
+  const path = pathOf(folder, name, item.kind);
   const isSameKind = kindOf(path) === item.kind && isPlain(path) === isPlain(item.path);
   if (!isSameKind || (item.kind === "file" && !sameExtension(item.path, path))) {
     throw new Problem(item.kind === "note" && !isPlain(item.path) ? "Notes have no extension." : "Keep the extension of the file.");
   }
-  if (path === item.path) return item.url;
+  const placed = { name: nameOf(path), url: urlOf(path) };
+  if (path === item.path) return placed;
   checkPath(path);
   if (item.kind === "folder" && path.startsWith(item.path)) throw new Problem("A folder can't move into itself.");
   const all = await mustChangeAll(db, person, item);
-  await mustHaveParent(db, path);
   const moved = all.map((each) => {
     const next = path + each.path.slice(item.path.length);
     return { id: each.id, from: each.path, path: next, url: urlOf(next) };
@@ -276,9 +247,18 @@ export async function move({ db }: Platform, person: Person, id: string, to: str
         .onConflictDoUpdate({ target: movedTable.path, set: { entryId: sql`excluded.entryId` } }),
       ...all.flatMap((each) => pinned(db, links, each)),
     ],
-    `${urlOf(path)} is already taken.`,
+    `${placed.url} is already taken.`,
   );
-  return urlOf(path);
+  return placed;
+}
+
+/** A stored text with the targets its links have now. One that can't be read stays as it is. */
+function renew(find: Find<Entry>, path: string, stored: string) {
+  try {
+    return store(find, path, open(find, path, stored));
+  } catch {
+    return stored;
+  }
 }
 
 /**
@@ -287,14 +267,7 @@ export async function move({ db }: Platform, person: Person, id: string, to: str
  */
 function pinned(db: Db, find: Find<Entry>, { id, path, kind, source, draft, edits, version }: Entry) {
   if (!isText(kind) || isPlain(path)) return [];
-  const pin = (text: string) => {
-    try {
-      return writeDocument(pinLinks(find, path, readDocument(text)));
-    } catch {
-      return text;
-    }
-  };
-  const next = { source: pin(source), draft: draft === null ? null : pin(draft) };
+  const next = { source: renew(find, path, source), draft: draft === null ? null : renew(find, path, draft) };
   if (next.source === source && next.draft === draft) return [];
   // Not if someone has saved it in the meantime.
   return [db.update(entry).set(next).where(and(isAt(id, edits), eq(entry.version, version)))];
@@ -307,10 +280,7 @@ const sameExtension = (a: string, b: string) =>
 export async function remove({ db }: Platform, person: Person, id: string) {
   const item = await find(db, id);
   await mustChangeAll(db, person, item);
-  await db.batch([
-    db.update(entry).set({ deletedAt: Date.now() }).where(and(within(item.path), isNull(entry.deletedAt))),
-    bump(db),
-  ]);
+  await write(db, [db.update(entry).set({ deletedAt: Date.now() }).where(and(within(item.path), isLive))]);
 }
 
 /** What was deleted, without the contents of deleted folders. */
@@ -357,7 +327,7 @@ export async function emptyTrash({ db, files }: Platform, person: Person) {
     .from(entry)
     .where(and(isNotNull(entry.deletedAt), inArray(entry.kind, ["file", "media"])));
   if (stored.length) await files.delete(stored.map(({ id }) => id));
-  await db.batch([
+  await write(db, [
     db.delete(revision).where(inArray(revision.entryId, gone)),
     db.delete(passage).where(inArray(passage.entryId, gone)),
     db.delete(movedTable).where(inArray(movedTable.entryId, gone)),
@@ -385,4 +355,16 @@ async function findVersion(db: Db, id: string, version: number) {
 export async function readVersion({ db }: Platform, id: string, version: number) {
   const { path } = await find(db, id);
   return renderVersion(db, path, await findVersion(db, id, version));
+}
+
+/** The domain that search engines should list when the site has several. */
+export async function setDomain({ db }: Platform, person: Person, input: string) {
+  if (!canManage(person.role)) throw new Problem("Only owners can do this.");
+  const domain = input.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/$/, "");
+  if (domain && !/^([a-z\d-]+\.)+[a-z\d-]+$/.test(domain)) throw new Problem("Write the domain like example.com");
+  await write(db, [
+    domain
+      ? db.insert(setting).values({ key: "domain", value: domain }).onConflictDoUpdate({ target: setting.key, set: { value: domain } })
+      : db.delete(setting).where(eq(setting.key, "domain")),
+  ]);
 }

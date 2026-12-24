@@ -1,3 +1,4 @@
+import { canManage } from "../auth/roles.ts";
 import type { SiteData } from "../server/api.ts";
 import { logOut } from "./login.ts";
 
@@ -20,7 +21,7 @@ export function Toolbar({ viewer, isPreview, busy, problem, onSwitch }: Props) {
     </button>
   );
   return (
-    <aside className="toolbar" aria-label="Site tools">
+    <aside className="toolbar" data-tool="" aria-label="Site tools">
       {problem && (
         <p className="problem" role="alert">
           {problem}
@@ -35,8 +36,8 @@ export function Toolbar({ viewer, isPreview, busy, problem, onSwitch }: Props) {
         <span className="person">
           {viewer.name} ({viewer.role})
         </span>
-        <a href="/admin" title={viewer.role === "owner" ? "People and trash" : "Trash"}>
-          [{viewer.role === "owner" ? "admin" : "trash"}]
+        <a href="/admin" title={canManage(viewer.role) ? "People and trash" : "Trash"}>
+          [{canManage(viewer.role) ? "admin" : "trash"}]
         </a>
         <button type="button" onClick={logOut}>
           [log out]

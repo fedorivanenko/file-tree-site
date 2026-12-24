@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { canChange } from "../auth/roles.ts";
-import type { Node } from "../content/tree.ts";
-import { getHistory, readVersion, reuseVersion } from "../server/api.ts";
+import type { EditorNode } from "../content/tree.ts";
+import { getHistory, readVersion } from "../server/api.ts";
 import { useAction } from "./action.ts";
-import type { Viewer } from "./desk.ts";
+import type { Desk } from "./desk.ts";
 import { Problem } from "./problem.tsx";
 
 type Version = { version: number; savedAt: number; savedBy: string; isDraft: boolean };
 
 /** Earlier versions of a text, in its place. */
-export function History({ node, viewer, onClose }: { node: Node; viewer: Viewer; onClose: () => void }) {
-  const { id, edits } = node;
+export function History({ node, desk }: { node: EditorNode; desk: Desk }) {
+  const { id } = node;
+  const onClose = desk.closeHistory;
   const { busy, problem, run } = useAction();
   const [versions, setVersions] = useState<Version[] | null>(null);
   const [open, setOpen] = useState<{ version: number; html: string } | null>(null);
@@ -19,7 +19,7 @@ export function History({ node, viewer, onClose }: { node: Node; viewer: Viewer;
   // biome-ignore lint/correctness/useExhaustiveDependencies: read once, when it opens
   useEffect(() => {
     panel.current?.focus({ preventScroll: true });
-    run(() => getHistory({ data: { id } }), false).then((read) => read && setVersions(read.value));
+    run(() => getHistory({ data: { id } })).then((read) => read && setVersions(read.value));
   }, [id]);
 
   // On the document, because a button loses the focus while it is busy.
@@ -31,11 +31,11 @@ export function History({ node, viewer, onClose }: { node: Node; viewer: Viewer;
 
   const show = async (version: number) => {
     if (open?.version === version) return setOpen(null);
-    const read = await run(() => readVersion({ data: { id, version } }), false);
+    const read = await run(() => readVersion({ data: { id, version } }));
     if (read) setOpen({ version, html: read.value });
   };
   const reuse = async (version: number) => {
-    if (await run(() => reuseVersion({ data: { id, version, edits } }))) onClose();
+    if (await run(() => desk.reuse(node, version))) onClose();
   };
 
   return (
@@ -55,7 +55,7 @@ export function History({ node, viewer, onClose }: { node: Node; viewer: Viewer;
           {open?.version === version && (
             <>
               <div className="past prose" dangerouslySetInnerHTML={{ __html: open.html }} />
-              {canChange(viewer.role, node) && (
+              {desk.can(node).write && (
                 <button type="button" disabled={busy} onClick={() => reuse(version)} title="Your current draft goes to the history.">
                   [use this as the draft]
                 </button>

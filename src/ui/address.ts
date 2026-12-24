@@ -21,6 +21,9 @@ export function stringifySearch(values: Values) {
 
 export type Address = { open: string[]; query: string; result: number };
 
+/** Whether an address is that of an entry or of something in it. */
+export const isWithin = (url: string, entry: string) => url === entry || (entry.endsWith("/") && url.startsWith(entry));
+
 /** The entry at a URL and the folders around it. */
 export const pathTo = (urls: string[], url: string) => urls.filter((each) => url.startsWith(each));
 

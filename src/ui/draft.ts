@@ -2,7 +2,9 @@
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import type { Saved } from "../content/changes.ts";
+import type { Text } from "../content/document.ts";
 import { readEntry, saveDraft } from "../server/api.ts";
+import { reload } from "./shown.ts";
 
 /** At most this long after a key, the text is on the server. */
 const SAVE_AFTER = 800;
@@ -14,17 +16,20 @@ type Conflict = Extract<Saved, { saved: false }>;
 
 export function useDraft(id: string) {
   const router = useRouter();
-  const [text, setText] = useState<string | null>(null);
+  const [text, setText] = useState<Text | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
   /** What the timers and requests need, which outlive a render. */
   const [work] = useState(() => ({
-    text: "",
-    saved: "",
+    text: "" as Text,
+    /** The last text that the server has. */
+    saved: "" as Text,
     edits: 0,
     keep: false,
     isBlocked: false,
+    /** Whether the page doesn't show yet what was saved. */
     isStale: false,
+    refreshing: null as Promise<void> | null,
     sending: null as Promise<boolean> | null,
     saveTimer: 0,
     refreshTimer: 0,
@@ -33,12 +38,13 @@ export function useDraft(id: string) {
   const refresh = () => {
     clearTimeout(work.refreshTimer);
     work.isStale = false;
-    return router.invalidate();
+    work.refreshing = reload(router).finally(() => (work.refreshing = null));
+    return work.refreshing;
   };
 
   const send = async (): Promise<boolean> => {
-    const { text: source, edits, keep } = work;
-    const result = await saveDraft({ data: { id, edits, source, keep } }).catch(() => null);
+    const { text, edits, keep } = work;
+    const result = await saveDraft({ data: { id, edits, text, keep } }).catch(() => null);
     if (!result?.ok) {
       setProblem(result ? result.problem : "Not saved: the site can't be reached. Trying again.");
       work.saveTimer = window.setTimeout(save, RETRY_AFTER);
@@ -50,7 +56,7 @@ export function useDraft(id: string) {
       setConflict(result.value);
       return false;
     }
-    Object.assign(work, { saved: source, edits: result.value.edits, keep: false, isStale: true });
+    Object.assign(work, { saved: text, edits: result.value.edits, keep: false, isStale: true });
     clearTimeout(work.refreshTimer);
     work.refreshTimer = window.setTimeout(refresh, REFRESH_AFTER);
     return true;
@@ -69,7 +75,7 @@ export function useDraft(id: string) {
     return isDone && (work.text === work.saved || save());
   };
 
-  const write = (next: string) => {
+  const write = (next: Text) => {
     work.text = next;
     setText(next);
     // Not started again with every key, or it would wait for a pause.
@@ -78,16 +84,16 @@ export function useDraft(id: string) {
 
   const resolve = (choice: "mine" | "theirs") => {
     if (!conflict) return;
-    Object.assign(work, { edits: conflict.edits, saved: conflict.source, isBlocked: false, keep: true });
+    Object.assign(work, { edits: conflict.edits, saved: conflict.text, isBlocked: false, keep: true });
     setConflict(null);
-    write(choice === "mine" ? work.text : conflict.source);
+    write(choice === "mine" ? work.text : conflict.text);
     save();
   };
 
   /** Saves, and waits until the page shows the text. False if it could not be saved. */
   const finish = async () => {
     if (!(await save())) return false;
-    if (work.isStale) await refresh();
+    while (work.isStale || work.refreshing) await (work.refreshing ?? refresh());
     return true;
   };
 
@@ -98,8 +104,8 @@ export function useDraft(id: string) {
       (read) => {
         if (isGone) return;
         if (read.ok) {
-          Object.assign(work, { text: read.value.source, saved: read.value.source, edits: read.value.edits });
-          setText(read.value.source);
+          Object.assign(work, { text: read.value.text, saved: read.value.text, edits: read.value.edits });
+          setText(read.value.text);
         } else setProblem(read.problem);
       },
       () => setProblem("The site can't be reached. Close this and try again."),
@@ -130,8 +136,5 @@ export function useDraft(id: string) {
     save,
     finish,
     resolve,
-    /** Nothing to wait for before closing. */
-    isDone: () => work.text === work.saved && !work.sending && !work.isStale,
-    last: () => ({ edits: work.edits }),
   };
 }

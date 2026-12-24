@@ -28,7 +28,7 @@ export function settle() {
 export function play(entry: HTMLDetailsElement, opening: boolean, onFinish: () => void) {
   settle();
   const body = entry.querySelector<HTMLElement>(":scope > div");
-  const rows = [...(body?.querySelectorAll(".row, .content, .metadata, .original, .editor") ?? [])].filter((row) =>
+  const rows = [...(body?.querySelectorAll(".row, .content, .metadata, .original") ?? [])].filter((row) =>
     row.checkVisibility(),
   );
   if (!body || !rows.length) return onFinish();

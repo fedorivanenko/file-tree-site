@@ -3,8 +3,8 @@ import { hashPassword, normalizeEmail, sha256 } from "./password.ts";
 import type { Db, Platform } from "../platform/types.ts";
 import { Problem } from "../db/problem.ts";
 import { canManage, type Person, type Role, ROLES } from "./roles.ts";
-import { account, invite, session, setting, user } from "../db/schema.ts";
-import { bump, readOrCreate } from "../db/settings.ts";
+import { account, invite, session, user } from "../db/schema.ts";
+import { readOrCreate } from "../db/settings.ts";
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 
@@ -133,18 +133,5 @@ export async function removePerson({ db }: Platform, person: Person, userId: str
     db.delete(session).where(eq(session.userId, userId)),
     db.delete(account).where(eq(account.userId, userId)),
     db.delete(user).where(eq(user.id, userId)),
-  ]);
-}
-
-/** The domain that search engines should list when the site has several. */
-export async function setDomain({ db }: Platform, person: Person, input: string) {
-  mustManage(person);
-  const domain = input.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/$/, "");
-  if (domain && !/^([a-z\d-]+\.)+[a-z\d-]+$/.test(domain)) throw new Problem("Write the domain like example.com");
-  await db.batch([
-    domain
-      ? db.insert(setting).values({ key: "domain", value: domain }).onConflictDoUpdate({ target: setting.key, set: { value: domain } })
-      : db.delete(setting).where(eq(setting.key, "domain")),
-    bump(db),
   ]);
 }

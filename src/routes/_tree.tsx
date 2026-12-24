@@ -1,8 +1,8 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import { getSite } from "../server/api.ts";
 import { canonical } from "../content/paths.ts";
-import { shown } from "../ui/shown.ts";
+import { setShown, shown } from "../ui/shown.ts";
 import { Tree } from "../ui/tree.tsx";
 
 // Every address shows the whole tree, so it is loaded once and only read again
@@ -27,11 +27,7 @@ export const Route = createFileRoute("/_tree")({
 
 function Page() {
   const site = Route.useLoaderData();
-  useEffect(() => {
-    shown.site = site;
-    return () => {
-      shown.site = null;
-    };
-  }, [site]);
+  useLayoutEffect(() => setShown(site), [site]);
+  useLayoutEffect(() => () => setShown(null), []);
   return <Tree site={site} />;
 }

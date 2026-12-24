@@ -21,13 +21,14 @@ import { BehaviorPlugin, EditorRefPlugin, EventListenerPlugin, NodePlugin } from
 import { getActiveAnnotations, getFocusTextBlock } from "@portabletext/editor/selectors";
 import { MarkdownShortcutsPlugin } from "@portabletext/plugin-markdown-shortcuts";
 import { createContext, type ReactNode, type RefObject, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { type Block, type Document, isBlank, type Mark, type Span } from "../content/document.ts";
-import { encodePath, isPlain as isPlainPath, parentOf, VIDEO } from "../content/paths.ts";
+import { type Block, type Document, isBlank, type Mark, type Span, splitTitle } from "../content/document.ts";
+import { VIDEO } from "../content/paths.ts";
 import { definition, lineDefinition } from "../content/schema.ts";
 import type { Node } from "../content/tree.ts";
-import { type Viewer, placeCursor } from "./desk.ts";
+import type { Desk } from "./desk.ts";
 import { useDraft } from "./draft.ts";
 import { Gallery } from "./gallery.tsx";
+import { placeCursor } from "./input.ts";
 import { Problem } from "./problem.tsx";
 import { describe, useUploads } from "./uploads.ts";
 
@@ -246,44 +247,26 @@ function LinkField() {
 
 type Props = {
   node: Node;
-  viewer: Viewer;
+  desk: Desk;
   start: Start;
   className: string;
   /** The rendered text, until this one is ready. */
   children: ReactNode;
-  /** For the page, to save before something else happens. */
-  finish: RefObject<(() => boolean | Promise<boolean>) | null>;
-  onClose: () => void;
 };
 
-export default function Writer({ node, viewer, start, className, children, finish, onClose }: Props) {
+export default function Writer({ node, desk, start, className, children }: Props) {
   const draft = useDraft(node.id);
   const { conflict } = draft;
-  const isPlain = isPlainPath(node.path);
-  const [first, setFirst] = useState<string | null>(null);
-  if (first === null && draft.text !== null) setFirst(draft.text);
+  const { text } = draft;
+  const { finish } = desk;
+  const onClose = () => desk.closeText(node);
   /** Hands over what was written since the last time. */
   const collect = useRef<(() => void) | null>(null);
-  const box = useRef<HTMLDivElement>(null);
 
-  const seen = useRef(node.edits);
-  const leaving = useRef<(() => void)[]>([]);
-  useLayoutEffect(() => {
-    seen.current = node.edits;
-    if (node.edits >= draft.last().edits) for (const leave of leaving.current.splice(0)) leave();
-  });
   /** Saves, and waits until the page has the text. False if it could not be saved. */
   const settle = async () => {
     collect.current?.();
-    if (draft.isDone()) return true;
-    if (!(await draft.finish())) return false;
-    if (seen.current < draft.last().edits) {
-      await new Promise<void>((resolve) => {
-        leaving.current.push(resolve);
-        setTimeout(resolve, 1000);
-      });
-    }
-    return true;
+    return draft.finish();
   };
   const close = async () => {
     if (await settle()) onClose();
@@ -298,7 +281,7 @@ export default function Writer({ node, viewer, start, className, children, finis
   useEffect(() => {
     let isElsewhere = false;
     const onPointerDown = (event: PointerEvent) => {
-      isElsewhere = event.button === 0 && !(event.target as Element).closest("[data-writing], .toolbar, .status");
+      isElsewhere = event.button === 0 && !(event.target as Element).closest("[data-writing], [data-tool]");
     };
     const onClick = () => {
       // Not while selecting something to copy.
@@ -344,13 +327,13 @@ export default function Writer({ node, viewer, start, className, children, finis
     );
   }
   return (
-    <div ref={box} data-writing="" className="writer">
-      {first === null ? (
+    <div data-writing="" className="writer">
+      {text === null ? (
         children
-      ) : isPlain ? (
-        <Plain text={first} start={start} className={className} onWrite={draft.write} />
+      ) : typeof text === "string" ? (
+        <Plain text={text} start={start} className={className} onWrite={draft.write} />
       ) : (
-        <Rich source={draft.text ?? first} {...{ node, viewer, start, className, collect }} onWrite={draft.write} save={draft.save}>
+        <Rich text={text} largest={desk.viewer.largest} {...{ node, start, className, collect }} onWrite={draft.write} save={draft.save}>
           {children}
         </Rich>
       )}
@@ -390,34 +373,37 @@ function Plain({ text, start, className, onWrite }: { text: string; start: Start
 }
 
 type RichProps = {
-  source: string;
+  /** Only what it starts with counts. */
+  text: Document;
   node: Node;
-  viewer: Viewer;
+  /** The largest file that can be uploaded. */
+  largest: number;
   start: Start;
   className: string;
   collect: RefObject<(() => void) | null>;
-  onWrite: (source: string) => void;
+  onWrite: (text: Document) => void;
   save: () => Promise<unknown>;
   /** Shown until the editor is ready, so that the page doesn't jump. */
   children: ReactNode;
 };
 
-function Rich({ source, node, viewer, start, className, collect, onWrite, save, children }: RichProps) {
+function Rich({ text, node, largest, start, className, collect, onWrite, save, children }: RichProps) {
   const [isReady, setReady] = useState(false);
   const [{ attributes, title, content }] = useState(() => {
-    const { attributes, content } = JSON.parse(source) as Document;
-    // A folder shows its title in its row. Only the front page has it in the text.
-    const isTitled = node.kind === "folder" && node.path !== "" && content[0]?.style === "h1";
-    return { attributes, title: isTitled ? content.slice(0, 1) : [], content: isTitled ? content.slice(1) : content };
+    const { attributes, content } = text;
+    // Only the front page has its title in the text. Folders show it in their row.
+    if (node.kind !== "folder" || node.url === "/") return { attributes, title: [], content };
+    const { title, rest } = splitTitle(content);
+    return { attributes, title, content: rest };
   });
   const editor = useRef<Editor>(null);
   const [gallery, setGallery] = useState<{ path?: Path; isTyped?: boolean } | null>(null);
   /** Lets a slash through that would open the gallery. */
   const isSlash = useRef(false);
-  const folder = node.kind === "folder" ? node.path : parentOf(node.path);
+  const folder = node.kind === "folder" ? node.url : node.parent;
   const tools = useMemo<Tools>(
     () => ({
-      resolve: (src) => (/^https:/i.test(src) || !URL.canParse(src, "http://site") ? src : new URL(src, `http://site/${encodePath(folder)}`).pathname),
+      resolve: (src) => (/^https:/i.test(src) || !URL.canParse(src, "http://site") ? src : new URL(src, `http://site${folder}`).pathname),
       swap: (path) => setGallery({ path }),
     }),
     [folder],
@@ -461,7 +447,7 @@ function Rich({ source, node, viewer, start, className, collect, onWrite, save, 
     const value = (editor.current.getSnapshot().context.value ?? []) as unknown as Block[];
     // Empty lines are only there to be written in.
     const written = value.filter((block) => !isBlank(block));
-    onWrite(JSON.stringify({ attributes, content: [...title, ...written] }));
+    onWrite({ attributes, content: [...title, ...written] });
   };
   const writeNow = useRef(write);
   writeNow.current = write;
@@ -485,7 +471,7 @@ function Rich({ source, node, viewer, start, className, collect, onWrite, save, 
     }
     current.send({ type: "focus" });
   };
-  const uploads = useUploads(viewer.largest, insert);
+  const uploads = useUploads(largest, insert);
   /** Takes files out of a paste or drop. Copied text may come with a picture of itself. */
   const take = (event: React.ClipboardEvent | React.DragEvent, data: DataTransfer) => {
     if (!data.files.length || data.types.includes("text/plain")) return;

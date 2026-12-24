@@ -1,11 +1,10 @@
 // A line on the page that turns into a field when someone clicks it.
-import { useRouter } from "@tanstack/react-router";
 import { type KeyboardEvent, lazy, type MouseEvent, type ReactNode, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type Block, toBlock } from "../content/document.ts";
 import { baseOf } from "../content/paths.ts";
-import { type Result, setAttribute } from "../server/api.ts";
+import type { Result } from "../server/api.ts";
 import { useAction } from "./action.ts";
-import { isPlainClick, placeCursor, saving, summonKeyboard } from "./desk.ts";
+import { isPlainClick, placeCursor, saving, summonKeyboard } from "./input.ts";
 import { Problem } from "./problem.tsx";
 import type { Start } from "./writer.tsx";
 
@@ -26,29 +25,10 @@ const opens = (open: (writing: Writing) => void) => ({
   },
 });
 
-/** Closes a line once the page has what was saved, or the old text would show for a moment. */
-function useCloseWith(value: unknown, close: () => void) {
-  const isWaiting = useRef(false);
-  const latest = useRef(close);
-  latest.current = close;
-  const finish = () => {
-    if (!isWaiting.current) return;
-    isWaiting.current = false;
-    latest.current();
-  };
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the value changes
-  useLayoutEffect(finish, [value]);
-  const timer = useRef(0);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  return () => {
-    isWaiting.current = true;
-    timer.current = window.setTimeout(finish, 1000);
-  };
-}
-
 type Props = {
   name: string;
   value: string;
+  /** The page has the new value by the time this answers. */
   onSave: (value: string) => Promise<Result<unknown>>;
   /** Starts writing without a click, with the name selected but not its extension. */
   isStarted?: boolean;
@@ -57,7 +37,6 @@ type Props = {
 
 /** One line of plain text. */
 export function Field({ name, value, onSave, isStarted = false, onClose }: Props) {
-  const router = useRouter();
   const { problem, setProblem, run } = useAction();
   const [writing, setWriting] = useState<Writing>(null);
   const [busy, setBusy] = useState(false);
@@ -89,7 +68,6 @@ export function Field({ name, value, onSave, isStarted = false, onClose }: Props
     setWriting(null);
     onClose?.();
   };
-  const closeWithValue = useCloseWith(value, close);
   const stop = async () => {
     // Leaving the field with a key also takes the focus away.
     if (isOver.current) return;
@@ -97,16 +75,12 @@ export function Field({ name, value, onSave, isStarted = false, onClose }: Props
     if (next === value) return close();
     isOver.current = true;
     setBusy(true);
-    const request = run(() => onSave(next), false);
+    const request = run(() => onSave(next));
     saving.now = request;
-    if (await request) {
-      closeWithValue();
-      await router.invalidate();
-    } else {
-      isOver.current = false;
-      setBusy(false);
-      field.current?.focus();
-    }
+    if (await request) return close();
+    isOver.current = false;
+    setBusy(false);
+    field.current?.focus();
   };
 
   if (!writing) {
@@ -152,8 +126,7 @@ export function Field({ name, value, onSave, isStarted = false, onClose }: Props
 const LineWriter = lazy(() => import("./writer.tsx").then((module) => ({ default: module.LineWriter })));
 
 /** The value of an attribute, which can have links. */
-export function Value({ id, name, value, children }: { id: string; name: string; value: Block; children: ReactNode }) {
-  const router = useRouter();
+export function Value({ name, value, onSave, children }: { name: string; value: Block; onSave: (value: Block) => Promise<Result<unknown>>; children: ReactNode }) {
   const { problem, setProblem, run } = useAction();
   const [writing, setWriting] = useState<Writing>(null);
   const close = () => {
@@ -161,13 +134,11 @@ export function Value({ id, name, value, children }: { id: string; name: string;
     setProblem(null);
     setWriting(null);
   };
-  const closeWithValue = useCloseWith(value, close);
   const save = async (next: Block) => {
-    const request = run(() => setAttribute({ data: { id, name, value: next } }), false);
+    const request = run(() => onSave(next));
     saving.now = request;
     if (!(await request)) return false;
-    closeWithValue();
-    await router.invalidate();
+    close();
     return true;
   };
   if (!writing) {
@@ -196,7 +167,7 @@ export function Value({ id, name, value, children }: { id: string; name: string;
 }
 
 /** The last line of the attributes, for adding one. */
-export function NewAttribute({ id }: { id: string }) {
+export function NewAttribute({ onSave }: { onSave: (name: string, value: Block) => Promise<Result<unknown>> }) {
   const { busy, problem, setProblem, run } = useAction();
   const [text, setText] = useState<string | null>(null);
   const stop = () => {
@@ -209,7 +180,7 @@ export function NewAttribute({ id }: { id: string }) {
     if (busy) return;
     if (!text?.trim()) return stop();
     if (!isWhole) return setProblem("Write it as name: value");
-    const request = run(() => setAttribute({ data: { id, name, value: toBlock(value) } }));
+    const request = run(() => onSave(name, toBlock(value)));
     saving.now = request;
     if (await request) stop();
   };

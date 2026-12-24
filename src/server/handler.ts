@@ -32,7 +32,7 @@ async function handleSearch(platform: Platform, request: Request, url: URL) {
 async function handleFile(platform: Platform, request: Request, url: URL) {
   const raw = canonical(url.pathname);
   const person = await whoIs(platform, request);
-  const item = await findOriginal(platform.db, person !== null, raw);
+  const item = await findOriginal(platform.db, person ? "drafts" : "public", raw);
   if (!item || (item.kind === "note" && !isPlain(item.path))) return null;
   const tag = `"${item.id}-${item.version}${person ? `-${item.edits}` : ""}"`;
   const headers = new Headers({
@@ -114,15 +114,15 @@ async function answer(platform: Platform, request: Request, url: URL): Promise<R
   if (request.method !== "GET" && request.method !== "HEAD") return null;
   if (url.pathname === "/api/search") return handleSearch(platform, request, url);
   if (url.pathname === "/feed.xml") {
-    return new Response(renderFeed(await loadSite(platform.db, false), url.origin), {
+    return new Response(renderFeed(await loadSite(platform.db, "public"), url.origin), {
       headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=300" },
     });
   }
   if (isFileAddress(url.pathname)) return handleFile(platform, request, url);
   const at = canonical(url.pathname);
-  if (await findMoved(platform.db, true, at)) {
+  if (await findMoved(platform.db, "drafts", at)) {
     // Whether something hidden has moved is nobody else's business.
-    const next = await findMoved(platform.db, (await whoIs(platform, request)) !== null, at);
+    const next = await findMoved(platform.db, (await whoIs(platform, request)) ? "drafts" : "public", at);
     if (next) return new Response(null, { status: 301, headers: { location: next + url.search } });
   }
   const original = await findRowless(platform.db, at);

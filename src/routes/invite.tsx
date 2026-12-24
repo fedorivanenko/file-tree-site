@@ -24,7 +24,7 @@ function Invite() {
   useEffect(() => {
     const token = window.location.hash.slice(1);
     setToken(token);
-    run(() => readInvite({ data: { token } }), false).then((read) => read && setFound(read.value));
+    run(() => readInvite({ data: { token } })).then((read) => read && setFound(read.value));
   }, []);
 
   if (!found) return <Message title="Invitation">{problem ?? "Checking the link"}</Message>;
@@ -36,10 +36,7 @@ function Invite() {
     if (password.length < SHORTEST_PASSWORD) {
       return setProblem(`Use at least ${SHORTEST_PASSWORD} characters. Three or four random words work well.`);
     }
-    const accepted = await run(
-      async () => acceptInvite({ data: { token, name, email, password: await stretch(found.salt, email, password) } }),
-      false,
-    );
+    const accepted = await run(async () => acceptInvite({ data: { token, name, email, password: await stretch(found.salt, email, password) } }));
     if (!accepted) return;
     const wrong = await logIn(found.salt, email, password);
     window.location.assign(wrong ? "/login" : "/");

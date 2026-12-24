@@ -339,10 +339,10 @@ code {
   position: relative;
 }
 
-/* Behind the text, until it can take its place. */
+/* Behind the text, until it can take its place. The editor sets its own position on the element. */
 .preparing > .content + .content,
 .preparing > .intro + .intro {
-  position: absolute;
+  position: absolute !important;
   top: 0;
   width: 100%;
   opacity: 0;
@@ -443,7 +443,7 @@ details > div > .writer:first-child > div > .content {
 
 /* An editor that is not ready yet, behind the value it is about to replace. */
 .behind {
-  position: absolute;
+  position: absolute !important;
   top: 0;
   width: 100%;
   opacity: 0;

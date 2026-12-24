@@ -16,7 +16,7 @@ type Props = {
 };
 
 export function Gallery({ save, onPick, onFiles }: Props) {
-  const { busy, problem, run } = useAction();
+  const { busy, problem, run, change } = useAction();
   const [media, setMedia] = useState<Medium[] | null>(null);
   const [query, setQuery] = useState("");
   const [asking, setAsking] = useState<string | null>(null);
@@ -25,7 +25,7 @@ export function Gallery({ save, onPick, onFiles }: Props) {
 
   const load = async () => {
     await save();
-    const read = await run(() => getMedia(), false);
+    const read = await run(() => getMedia());
     if (read) setMedia(read.value);
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: read once, when it opens
@@ -36,7 +36,7 @@ export function Gallery({ save, onPick, onFiles }: Props) {
 
   const remove = async (id: string) => {
     setAsking(null);
-    if (await run(() => removeMedium({ data: { id } }))) setMedia((all) => all && all.filter((medium) => medium.id !== id));
+    if (await change(() => removeMedium({ data: { id } }))) setMedia((all) => all && all.filter((medium) => medium.id !== id));
     // The button is gone, and the keyboard needs a place to be.
     search.current?.focus();
   };

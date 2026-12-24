@@ -1,12 +1,12 @@
 // Images and videos that belong to texts. They are stored like files, but have
 // no place in the tree: the gallery in the editor is where people find them.
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { canChange, type Person } from "../auth/roles.ts";
 import { Problem } from "../db/problem.ts";
 import { entry } from "../db/schema.ts";
-import { bump } from "../db/settings.ts";
 import type { Db, Platform } from "../platform/types.ts";
 import { MEDIA, nameOf } from "./paths.ts";
+import { isLive, write } from "./store.ts";
 import { findOriginal, usesOf } from "./tree.ts";
 
 export type Medium = {
@@ -47,7 +47,7 @@ export async function listMedia({ db }: Platform): Promise<Medium[]> {
   const rows = await db
     .select()
     .from(entry)
-    .where(and(eq(entry.kind, "media"), isNull(entry.deletedAt)))
+    .where(and(eq(entry.kind, "media"), isLive))
     .orderBy(desc(entry.updatedAt), entry.path);
   return rows.map(({ id, path, size, width, height }) => ({
     id,
@@ -62,9 +62,9 @@ export async function listMedia({ db }: Platform): Promise<Medium[]> {
 
 /** Moves it to the trash. Texts that show it get a mark where it was. */
 export async function removeMedium({ db }: Platform, person: Person, id: string) {
-  const [item] = await db.select().from(entry).where(and(eq(entry.id, id), eq(entry.kind, "media"), isNull(entry.deletedAt)));
+  const [item] = await db.select().from(entry).where(and(eq(entry.id, id), eq(entry.kind, "media"), isLive));
   if (!item) throw new Problem("This no longer exists. Open the gallery again.");
-  const published = (await findOriginal(db, false, item.url)) !== undefined;
+  const published = (await findOriginal(db, "public", item.url)) !== undefined;
   if (!canChange(person.role, { published })) throw new Problem("Visitors can see this. Ask an editor to delete it.");
-  await db.batch([db.update(entry).set({ deletedAt: Date.now() }).where(eq(entry.id, id)), bump(db)]);
+  await write(db, [db.update(entry).set({ deletedAt: Date.now() }).where(eq(entry.id, id))]);
 }

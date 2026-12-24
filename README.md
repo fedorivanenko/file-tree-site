@@ -95,7 +95,7 @@ videos that belong to texts: they have no place in the tree.
 
 | Folder | What it does | Uses |
 |---|---|---|
-| `src/ui`, `src/routes` | the pages; all colors and sizes are at the top of `style.css` | `server` |
+| `src/ui`, `src/routes` | the pages; all colors and sizes are at the top of `style.css` | `server`, and types and rules from `content` and `auth` |
 | `src/server` | what pages and browsers can ask for | everything below |
 | `src/search` | search by meaning | `content` |
 | `src/content` | notes, files, history and who may change them | `auth`, `db` |

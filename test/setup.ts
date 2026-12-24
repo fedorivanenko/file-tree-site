@@ -8,10 +8,12 @@ import { drizzle as drizzleD1 } from "drizzle-orm/d1";
 import { migrate as migrateD1 } from "drizzle-orm/d1/migrator";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
+import { eq } from "drizzle-orm";
 import { getPlatformProxy } from "wrangler";
 import { createDatabaseFiles } from "../src/platform/files/database.ts";
 import type { Db, Platform } from "../src/platform/types.ts";
 import type { Person, Role } from "../src/auth/roles.ts";
+import * as content from "../src/content/changes.ts";
 import * as schema from "../src/db/schema.ts";
 
 /** Counts words from a small list, which is enough to be "similar". */
@@ -66,3 +68,10 @@ export async function createPlatform() {
 }
 
 export const person = (role: Role): Person => ({ id: role, name: role, email: `${role}@example.com`, role });
+
+/** Creates a note, or a folder if the path ends in a slash, in a folder that is there. */
+export async function create(platform: Platform, by: Person, path: string) {
+  const [, folder = "", name = "", slash] = /^(.*\/)?([^/]+)(\/?)$/s.exec(path) ?? [];
+  const [found] = await platform.db.select().from(schema.entry).where(eq(schema.entry.path, folder));
+  return content.create(platform, by, { folder: found?.id ?? "", name, kind: slash ? "folder" : "note" });
+}

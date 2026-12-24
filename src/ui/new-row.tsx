@@ -1,13 +1,11 @@
-import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { createEntry } from "../server/api.ts";
+import type { Node } from "../content/tree.ts";
 import { useAction } from "./action.ts";
 import type { Desk } from "./desk.ts";
 import { Problem } from "./problem.tsx";
 
 /** The last row of a folder, which turns into a field for the name of something new. */
-export function NewRow({ folder, depth, desk }: { folder: string; depth: number; desk: Desk }) {
-  const router = useRouter();
+export function NewRow({ folder, desk }: { folder: Node; desk: Desk }) {
   const { busy, problem, setProblem, run } = useAction();
   const [name, setName] = useState<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -23,16 +21,12 @@ export function NewRow({ folder, depth, desk }: { folder: string; depth: number;
   const create = async () => {
     const text = name?.trim();
     if (!text || busy) return;
-    const path = folder + text;
-    const created = await run(() => createEntry({ data: { path } }), false);
-    if (!created) return;
-    stop();
-    desk.onCreated({ ...created.value, isFolder: path.endsWith("/") });
-    await router.invalidate();
+    const isFolder = text.endsWith("/");
+    if (await run(() => desk.create(folder, isFolder ? text.slice(0, -1) : text, isFolder ? "folder" : "note"))) stop();
   };
 
   return (
-    <li className="new" style={{ "--depth": depth } as React.CSSProperties}>
+    <li className="new" style={{ "--depth": folder.depth + 1 } as React.CSSProperties}>
       {isNaming ? (
         <form
           className="row"
@@ -53,7 +47,7 @@ export function NewRow({ folder, depth, desk }: { folder: string; depth: number;
                 stop();
               }}
               onBlur={() => !name && stop()}
-              aria-label={`Name of the new file or folder in /${folder}`}
+              aria-label={`Name of the new file or folder in ${folder.url}`}
               autoComplete="off"
               autoCapitalize="off"
               spellCheck={false}
@@ -63,7 +57,7 @@ export function NewRow({ folder, depth, desk }: { folder: string; depth: number;
           <span className="summary">{problem ? <Problem text={problem} /> : "Enter to create, end with / for a folder"}</span>
         </form>
       ) : (
-        <button type="button" className="row" onClick={() => setName("")} aria-label={`New file or folder in /${folder}`}>
+        <button type="button" className="row" onClick={() => setName("")} aria-label={`New file or folder in ${folder.url}`}>
           <span className="entry">[+ file]</span>
         </button>
       )}

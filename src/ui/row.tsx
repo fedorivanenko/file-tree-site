@@ -1,0 +1,238 @@
+// One entry of the tree: its row, and what is inside once it is open.
+import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef } from "react";
+import { toBlock } from "../content/document.ts";
+import type { EditorNode, Node } from "../content/tree.ts";
+import type { Desk } from "./desk.ts";
+import { Field, NewAttribute, Value } from "./field.tsx";
+import { History } from "./history.tsx";
+import { icons } from "./icons.ts";
+import { Menu } from "./menu.tsx";
+import { isMotionReduced, play } from "./motion.ts";
+import { NewRow } from "./new-row.tsx";
+import { Status } from "./status.tsx";
+
+/** Large, and only for people who write. */
+export const loadWriter = () => import("./writer.tsx");
+const Writer = lazy(loadWriter);
+
+export type View = {
+  /** Only while editing. */
+  desk: Desk | null;
+  /** By the address of the folder around them. */
+  children: Map<string, Node[]>;
+  open: Set<string>;
+  /** Folders that are only open because the current result is inside. */
+  revealed: Set<string>;
+  /** The search result that is shown now, with the line that matched. */
+  result: { url?: string; line: string | null };
+  /** The entry that was just clicked. Only that one moves; others jump. */
+  motion: { clicked: string | null; closing: string | null; finishClosing: () => void };
+};
+export const View = createContext<View | null>(null);
+
+/** The rendered text of an entry, which is also where it is written. */
+export function Text({ node, desk, className }: { node: Node; desk: Desk | null; className: string }) {
+  const own = node.state ? node : null;
+  const isWritable = desk !== null && own !== null && desk.can(own).write;
+  if (desk && own && desk.past === node.id) return <History node={own} desk={desk} />;
+  if (!node.html && !isWritable) return null;
+  const rendered = (
+    <div
+      className={className}
+      {...(isWritable && { "data-editable": "", tabIndex: 0 })}
+      data-placeholder={node.html ? undefined : "text"}
+      dangerouslySetInnerHTML={{ __html: node.html }}
+    />
+  );
+  if (!desk || !own || desk.text?.id !== node.id) return rendered;
+  return (
+    <Suspense fallback={rendered}>
+      <Writer key={node.id} node={own} desk={desk} start={desk.text.start} className={className}>
+        {rendered}
+      </Writer>
+    </Suspense>
+  );
+}
+
+const Icon = ({ name }: { name: keyof typeof icons }) => (
+  <svg className="icon" width="20" height="20" viewBox="0 -960 960 960" aria-hidden="true">
+    <path d={icons[name]} />
+  </svg>
+);
+
+function iconOf({ kind, name }: Node): keyof typeof icons {
+  if (kind === "image") return "image";
+  if (kind === "note" || kind === "text") return "document";
+  if (kind === "video") return "movie";
+  return /\.(json|csv|xml|ya?ml)$/i.test(name) ? "data" : "code";
+}
+
+const NameField = ({ node, desk, isStarted }: { node: Node; desk: Desk; isStarted: boolean }) => (
+  <Field name="name" value={node.name.replace(/\/$/, "")} onSave={(name) => desk.rename(node, name)} isStarted={isStarted} onClose={desk.stopNaming} />
+);
+
+export function Row({ node }: { node: Node }) {
+  const view = useContext(View) as View;
+  const { desk, result } = view;
+  const isCurrent = result.url === node.url;
+  const isPublic = !node.state || (node.state.published && !node.state.edited);
+  const cells = (
+    <>
+      <span className="summary">{node.summary}</span>
+      <span className="detail">{!desk || isPublic || !node.state ? node.detail : <Status node={node} desk={desk} />}</span>
+      {desk && node.state && <Menu node={node} desk={desk} />}
+      {isCurrent && result.line !== null && <span className="match">{result.line}</span>}
+    </>
+  );
+  const name = <span className="name">{node.name}</span>;
+  return (
+    <li data-url={node.url} data-current={isCurrent || undefined} data-editing={desk?.text?.id === node.id || undefined} style={{ "--depth": node.depth } as React.CSSProperties}>
+      {node.kind === "file" ? (
+        <div className="row">
+          {desk?.naming === node.id ? (
+            <span className="entry">
+              <Icon name={iconOf(node)} />
+              <NameField node={node} desk={desk} isStarted />
+            </span>
+          ) : (
+            <a className="entry" href={node.url}>
+              <Icon name={iconOf(node)} />
+              {name}
+            </a>
+          )}
+          {cells}
+        </div>
+      ) : (
+        <Details node={node} view={view}>
+          <summary className="row">
+            <span className="entry">
+              {node.kind === "folder" ? (
+                <>
+                  <span className="closed">
+                    <Icon name="folder" />
+                  </span>
+                  <span className="opened">
+                    <Icon name="folderOpen" />
+                  </span>
+                </>
+              ) : (
+                <Icon name={iconOf(node)} />
+              )}
+              {name}
+            </span>
+            {cells}
+          </summary>
+        </Details>
+      )}
+    </li>
+  );
+}
+
+function Details({ node, view, children: summary }: { node: Node; view: View; children: React.ReactNode }) {
+  const { desk, open, revealed, motion } = view;
+  const { clicked, closing, finishClosing } = motion;
+  const details = useRef<HTMLDetailsElement>(null);
+  const isRevealed = revealed.has(node.url);
+  const isOpen = open.has(node.url) || isRevealed;
+  // An entry that is closing stays open in the page until its rows are gone.
+  const isClosing = closing === node.url && !isOpen;
+
+  const before = useRef(isOpen);
+  useLayoutEffect(() => {
+    if (before.current === isOpen) return;
+    before.current = isOpen;
+    if (!details.current || clicked !== node.url || isMotionReduced()) return;
+    play(details.current, isOpen, finishClosing);
+  }, [isOpen, clicked, node.url, finishClosing]);
+
+  // Videos load when their entry opens, and stop when it closes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: an edit can add a video
+  useEffect(() => {
+    for (const video of details.current?.querySelectorAll<HTMLVideoElement>(":scope > div > .content video") ?? []) {
+      if (isOpen && !isRevealed) video.preload = "metadata";
+      else video.pause();
+    }
+  }, [isOpen, isRevealed, node.html]);
+
+  const isFolder = node.kind === "folder";
+  const inside = view.children.get(node.url);
+  const content = <Text node={node} desk={desk} className={`content prose${isFolder ? " description" : ""}`} />;
+  const metadata = desk && node.state && desk.can(node).move ? <Attributes node={node} desk={desk} isOpen={isOpen} /> : <Metadata node={node} />;
+  return (
+    <details ref={details} open={isOpen || isClosing} data-closing={isClosing || undefined} data-revealed={isRevealed || undefined}>
+      {summary}
+      <div style={{ "--depth": node.depth + 1 } as React.CSSProperties}>
+        {isFolder && content}
+        {metadata}
+        {!isFolder && content}
+        {node.raw && (
+          <p className="original">
+            <a href={node.raw}>Original</a>
+          </p>
+        )}
+        {(inside || (isFolder && desk)) && (
+          <ul aria-label={`Contents of ${node.url}`}>
+            {inside?.map((child) => (
+              <Row key={child.id} node={child} />
+            ))}
+            {isFolder && desk && <NewRow folder={node} desk={desk} />}
+          </ul>
+        )}
+      </div>
+    </details>
+  );
+}
+
+const Metadata = ({ node }: { node: Node }) =>
+  node.metadata.length > 0 && (
+    <dl className="metadata">
+      {node.metadata.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd dangerouslySetInnerHTML={{ __html: value }} />
+        </div>
+      ))}
+    </dl>
+  );
+
+/** The same for people who can change them, with the name and the summary. */
+function Attributes({ node, desk, isOpen }: { node: EditorNode; desk: Desk; isOpen: boolean }) {
+  // Only notes and folders have more than a name.
+  const isDocument = node.kind === "folder" || node.kind === "note";
+  const written = node.state.attributes.filter(([key]) => key && key !== "summary");
+  return (
+    <dl className="metadata">
+      <div className="own">
+        <dt>Name</dt>
+        <dd>
+          <NameField node={node} desk={desk} isStarted={isOpen && desk.naming === node.id} />
+        </dd>
+      </div>
+      {isDocument && (
+        <div className="own">
+          <dt>Summary</dt>
+          <dd>
+            <Field name="summary" value={node.summary} onSave={(value) => desk.setAttribute(node, "summary", toBlock(value))} />
+          </dd>
+        </div>
+      )}
+      {node.metadata.map(([label, html], at) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>
+            <Value name={written[at][0]} value={written[at][1]} onSave={(value) => desk.setAttribute(node, written[at][0], value)}>
+              <span dangerouslySetInnerHTML={{ __html: html }} />
+            </Value>
+          </dd>
+        </div>
+      ))}
+      {isDocument && (
+        <div className="own">
+          <dt>
+            <NewAttribute onSave={(name, value) => desk.setAttribute(node, name, value)} />
+          </dt>
+        </div>
+      )}
+    </dl>
+  );
+}

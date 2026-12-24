@@ -2,6 +2,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { Embedder, Platform } from "../platform/types.ts";
 import { entry, passage } from "../db/schema.ts";
+import { isLive } from "../content/store.ts";
 import { type Entry, loadSite, passagesOfEntry } from "../content/tree.ts";
 
 const BATCH = 50;
@@ -48,7 +49,7 @@ export async function updateIndex(platform: Platform, most = 10) {
   const stale = await db
     .select()
     .from(entry)
-    .where(sql`${entry.deletedAt} is null and ${entry.kind} in ('folder', 'note') and ${entry.path} != '' and (${entry.indexed} != ${entry.version}
+    .where(sql`${isLive} and ${entry.kind} in ('folder', 'note') and ${entry.path} != '' and (${entry.indexed} != ${entry.version}
       or exists (select 1 from ${passage} where ${passage.entryId} = ${entry.id} and ${passage.model} != ${embedder.model}))`)
     .limit(most);
   for (const item of stale) await indexEntry(platform, embedder, item);
@@ -60,7 +61,7 @@ export async function search(platform: Platform, text: string) {
   const { db, embedder } = platform;
   if (!embedder) return [];
   const [{ nodes }, vector, passages] = await Promise.all([
-    loadSite(db, false),
+    loadSite(db, "public"),
     embedder.query(text).then(normalize),
     db.select().from(passage).where(eq(passage.model, embedder.model)),
   ]);

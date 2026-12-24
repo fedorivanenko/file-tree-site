@@ -1,5 +1,5 @@
 // Short ways to write Portable Text in tests.
-import { type Attribute, type Block, type Span, toBlock, writeDocument } from "../src/content/document.ts";
+import { type Attribute, type Block, type Document, type Span, toBlock } from "../src/content/document.ts";
 
 type Part = string | { text: string; marks?: string[]; href?: string } | Block;
 let count = 0;
@@ -19,9 +19,8 @@ export function block(parts: Part | Part[], fields: Partial<Block> = {}): Block 
   return { _type: "block", _key: key(), style: "normal", children, markDefs, ...fields };
 }
 
-/** What the database has for a text with these blocks. Strings are paragraphs. */
-export const text = (content: string | Block | (string | Block)[], attributes: Record<string, string | Block> = {}) =>
-  writeDocument({
-    attributes: Object.entries(attributes).map(([name, value]): Attribute => [name, typeof value === "string" ? toBlock(value) : value]),
-    content: [content].flat().map((each) => (typeof each === "string" ? block(each) : each)),
-  });
+/** A text with these blocks. Strings are paragraphs. */
+export const text = (content: string | Block | (string | Block)[], attributes: Record<string, string | Block> = {}): Document => ({
+  attributes: Object.entries(attributes).map(([name, value]): Attribute => [name, typeof value === "string" ? toBlock(value) : value]),
+  content: [content].flat().map((each) => (typeof each === "string" ? block(each) : each)),
+});

@@ -1,18 +1,19 @@
 // Reads the entries from the database and turns them into what a page shows.
-import { isNull } from "drizzle-orm";
-import { type Attribute, type Block, type Document, readDocument, textOf } from "./document.ts";
+import { type Attribute, type Block, type Document, readDocument, splitTitle, textOf } from "./document.ts";
 import { createFind, type Find, openLinks, rawOf } from "./links.ts";
 import { createRenderer, escape, passagesOf, renderMedia, renderText, type Resolve } from "./render.ts";
 import { encodePath, IMAGE, isPlain, nameOf, parentOf, urlOf, VIDEO } from "./paths.ts";
 import type { Db } from "../platform/types.ts";
 import { entry, moved } from "../db/schema.ts";
+import { isLive, sizeOf } from "./store.ts";
 import { readSettings } from "../db/settings.ts";
 
 export type Entry = typeof entry.$inferSelect;
 
-export type Node = {
+type Common = {
   id: string;
-  kind: "folder" | "note" | "image" | "video" | "file";
+  /** A "text" is a .txt file, without attributes. */
+  kind: "folder" | "note" | "text" | "image" | "video" | "file";
   path: string;
   url: string;
   /** The address of the original file. Folders and notes have none, but plain texts do. */
@@ -27,28 +28,36 @@ export type Node = {
   detail: string;
   /** Label and HTML. */
   metadata: [string, string][];
-  /** The same as they are written, only for people who are logged in. */
-  attributes: Attribute[];
   html: string;
+};
+
+/** What only people who edit get to know. */
+export type State = {
   published: boolean;
-  /** Whether there is a draft that visitors can't see. Never set in what visitors get. */
+  /** Whether there is a draft that visitors can't see. */
   edited: boolean;
   /** Counts the saves of the draft; see changes.ts. */
   edits: number;
+  /** The metadata and the summary as they are written. */
+  attributes: Attribute[];
 };
+/** The types can't be mixed up, so a draft can't end up in what visitors get. */
+export type PublicNode = Common & { state?: undefined };
+export type EditorNode = Common & { state: State };
+export type Node = PublicNode | EditorNode;
 
-export type Site = {
+export type Site<N extends Node = Node> = {
   name: string;
   /** The domain search engines should use, if one is set. */
   domain: string | null;
-  root: Node;
-  /** Everything below the root, each folder followed by its contents. */
-  nodes: Node[];
+  root: N;
+  /** Everything below the root, each folder followed by its contents. What nobody can edit is public. */
+  nodes: (N | PublicNode)[];
 };
 
 /** `targets` is everything that has an address, by that address, also what has no row. */
-type Built = {
-  site: Site;
+type Built<N extends Node = Node> = {
+  site: Site<N>;
   targets: Map<string, Entry>;
   find: Find<Entry>;
   /** Paths of the texts that show or link an entry, by its id. */
@@ -58,8 +67,9 @@ type Built = {
 };
 type Moved = typeof moved.$inferSelect;
 /** What visitors get, the same with all drafts, or what they would get if every edit was published. */
-type Version = "public" | "drafts" | "preview";
-type Snapshot = { revision: string; entries: Entry[]; moved: Moved[]; settings: Map<string, string>; sites: Map<Version, Built> };
+type Sites = { public: Built<PublicNode>; drafts: Built<EditorNode>; preview: Built<PublicNode> };
+export type Version = keyof Sites;
+type Snapshot = { revision: string; entries: Entry[]; moved: Moved[]; settings: Map<string, string>; sites: Partial<Sites> };
 const snapshots = new WeakMap<Db, Snapshot>();
 
 /** All entries and settings, read again only after something was written. */
@@ -68,8 +78,8 @@ export async function snapshot(db: Db): Promise<Snapshot> {
   const revision = settings.get("revision") ?? "0";
   const known = snapshots.get(db);
   if (known?.revision === revision) return known;
-  const entries = await db.select().from(entry).where(isNull(entry.deletedAt));
-  const fresh = { revision, entries, moved: await db.select().from(moved), settings, sites: new Map() };
+  const entries = await db.select().from(entry).where(isLive);
+  const fresh = { revision, entries, moved: await db.select().from(moved), settings, sites: {} };
   snapshots.set(db, fresh);
   return fresh;
 }
@@ -77,30 +87,31 @@ export async function snapshot(db: Db): Promise<Snapshot> {
 const withText = (item: Entry, text: string | null | undefined): Entry =>
   text == null ? item : { ...item, source: text, size: sizeOf(text) };
 
-async function build(db: Db, version: Version) {
-  const { sites, entries, moved, settings } = await snapshot(db);
-  let built = sites.get(version);
-  if (!built) {
-    const shown = version === "public" ? entries : entries.map((item) => withText(item, item.draft));
-    built = buildSite(shown, version === "drafts", settings.get("domain") ?? null, moved);
-    sites.set(version, built);
-  }
-  return built;
+const withDrafts = (entries: Entry[]) => entries.map((item) => withText(item, item.draft));
+
+const makers: { [V in Version]: (snapshot: Snapshot) => Sites[V] } = {
+  public: (snapshot) => buildSite<PublicNode>(snapshot, snapshot.entries, false, (node) => node),
+  preview: (snapshot) => buildSite<PublicNode>(snapshot, withDrafts(snapshot.entries), false, (node) => node),
+  drafts: (snapshot) => buildSite<EditorNode>(snapshot, withDrafts(snapshot.entries), true, (node, state) => ({ ...node, state: state() })),
+};
+
+async function build<V extends Version>(db: Db, version: V): Promise<Sites[V]> {
+  const now = await snapshot(db);
+  const known: Partial<Sites>[V] = now.sites[version];
+  if (known) return known;
+  const made = makers[version](now);
+  now.sites[version] = made;
+  return made;
 }
 
-const versionFor = (withDrafts: boolean): Version => (withDrafts ? "drafts" : "public");
-
-export const loadSite = async (db: Db, withDrafts: boolean) => (await build(db, versionFor(withDrafts))).site;
-
-/** What visitors would see if all drafts of published entries were published now. */
-export const previewSite = async (db: Db) => (await build(db, "preview")).site;
+export const loadSite = async <V extends Version>(db: Db, version: V): Promise<Sites[V]["site"]> => (await build(db, version)).site;
 
 /** Where something is now that was at this address before. */
-export const findMoved = async (db: Db, withDrafts: boolean, url: string) => (await build(db, versionFor(withDrafts))).moved.get(url);
+export const findMoved = async (db: Db, version: Version, url: string) => (await build(db, version)).moved.get(url);
 
 /** The entry whose original file is at this address. */
-export async function findOriginal(db: Db, withDrafts: boolean, raw: string) {
-  const id = (await build(db, versionFor(withDrafts))).targets.get(raw)?.id;
+export async function findOriginal(db: Db, version: Version, raw: string) {
+  const id = (await build(db, version)).targets.get(raw)?.id;
   return (await snapshot(db)).entries.find((item) => item.id === id);
 }
 
@@ -142,14 +153,9 @@ export function describe({ path, kind, source }: Pick<Entry, "path" | "kind" | "
   const isText = kind === "note" && isPlain(path);
   if (isText || kind === "file" || kind === "media") return { title: name, attributes: [] as Attribute[], content: [] as Block[], text: isText ? source : null };
   const { attributes, content } = readSafely(source);
-  const heading = kind === "folder" ? content.slice(0, 1).find(isTitle) : content.find(isTitle);
-  // A folder shows its title in its row.
-  return { title: (heading && textOf(heading)) || name || "Untitled", attributes, content: heading && kind === "folder" ? content.slice(1) : content, text: null };
+  const [heading] = kind === "folder" ? splitTitle(content).title : content.filter(({ style }) => style === "h1");
+  return { title: (heading && textOf(heading)) || name || "Untitled", attributes, content: kind === "folder" ? splitTitle(content).rest : content, text: null };
 }
-
-const isTitle = ({ style }: Block) => style === "h1";
-
-export const sizeOf = (source: string) => new TextEncoder().encode(source).length;
 
 export const passagesOfEntry = (row: Entry) => (row.kind === "file" ? [] : passagesOf(describe(row)));
 
@@ -181,7 +187,8 @@ export async function renderVersion(db: Db, path: string, source: string) {
   return (lines.length ? `<dl class="metadata">${lines.join("")}</dl>` : "") + render.text(content);
 }
 
-export function buildSite(entries: Entry[], withDrafts: boolean, domain: string | null, before: Moved[] = []): Built {
+/** `finish` decides what a node has beyond what visitors may know. */
+function buildSite<N extends Node>({ settings, moved: before }: Snapshot, entries: Entry[], withDrafts: boolean, finish: (node: Common, state: () => State) => N): Built<N> {
   const contents = new Map<string, Entry[]>();
   for (const item of entries) {
     if (item.path === "" || item.kind === "media" || !(withDrafts || item.published)) continue;
@@ -232,7 +239,7 @@ export function buildSite(entries: Entry[], withDrafts: boolean, domain: string 
       return toTarget(item);
     };
 
-  const toNode = (item: Entry, depth: number): Node => {
+  const toNode = (item: Entry, depth: number): N => {
     const { title, attributes, content, text } = described.get(item) ?? describe(item);
     const { summary = "", date } = Object.fromEntries(attributes.map(([key, value]) => [key, textOf(value)]));
     const media = item.kind !== "file" ? null : IMAGE.test(item.path) ? "image" : VIDEO.test(item.path) ? "video" : null;
@@ -241,10 +248,11 @@ export function buildSite(entries: Entry[], withDrafts: boolean, domain: string 
       ? renderMedia(toTarget(item), title)
       : text !== null
         ? renderText(text)
-        : render.text(content);
-    return {
+        : // Only the front page has no row for its title.
+          (item.path ? "" : `<h1>${escape(title)}</h1>`) + render.text(content);
+    const node: Common = {
       id: item.id,
-      kind: media ?? (item.kind as Exclude<Entry["kind"], "media">),
+      kind: media ?? (text !== null ? "text" : (item.kind as "folder" | "note" | "file")),
       path: item.path,
       url: item.url,
       raw: item.kind === "folder" || (item.kind === "note" && text === null) ? null : `/${encodePath(item.path)}`,
@@ -257,22 +265,18 @@ export function buildSite(entries: Entry[], withDrafts: boolean, domain: string 
       metadata: attributes
         .filter(([key]) => key && key !== "summary")
         .map(([key, value]) => [labelOf(key), render.line(value)]),
-      attributes: withDrafts ? openLinks(find, item.path, attributes) : [],
       html,
-      published: item.published,
-      edited: withDrafts && item.draft !== null,
-      edits: withDrafts ? item.edits : 0,
     };
+    return finish(node, () => ({ published: item.published, edited: item.draft !== null, edits: item.edits, attributes: openLinks(find, item.path, attributes) }));
   };
 
   const top = entries.find(({ path }) => path === "");
   if (!top) throw new Error("The database is empty. Run: pnpm site setup");
   const root = toNode(top, -1);
   const rows = visible.map(({ item, depth }) => toNode(item, depth));
-  const nodes = withDrafts ? rows : withoutEmbedded(rows, embedded);
+  const nodes: (N | PublicNode)[] = withDrafts ? rows : withoutEmbedded(rows, embedded);
   if (nodes.some(isDated)) {
     nodes.push({
-      ...root,
       id: "feed",
       kind: "file",
       path: "feed.xml",
@@ -285,33 +289,32 @@ export function buildSite(entries: Entry[], withDrafts: boolean, domain: string 
       summary: "RSS feed of dated notes",
       detail: "",
       metadata: [],
-      attributes: [],
       html: "",
     });
   }
   // Visitors can open a picture once a text with it is published, not before.
   if (!withDrafts) for (const { id, url } of media) if (!uses.has(id)) targets.delete(url);
-  return { find, uses, moved, site: { name: root.title, domain, root, nodes }, targets };
+  return { find, uses, moved, site: { name: root.title, domain: settings.get("domain") ?? null, root, nodes }, targets };
 }
 
 /**
  * A file that a note shows is a part of that note, so visitors get no row for it,
  * nor for a folder that has nothing else. Editors keep the rows to manage them.
  */
-function withoutEmbedded(nodes: Node[], embedded: Set<string>) {
+function withoutEmbedded<N extends Node>(nodes: N[], embedded: Set<string>) {
   const parents = new Set<string>();
   // Backwards, so that the contents of a folder come before the folder.
   return nodes
     .toReversed()
     .filter(({ id, kind, path, parent, html }) => {
-      const isShown = kind === "folder" ? html !== "" || parents.has(`/${encodePath(path)}`) : kind === "note" || !embedded.has(id);
+      const isShown = kind === "folder" ? html !== "" || parents.has(`/${encodePath(path)}`) : kind === "note" || kind === "text" || !embedded.has(id);
       if (isShown) parents.add(parent);
       return isShown;
     })
     .reverse();
 }
 
-const isDated = (node: Node) => node.published && /^\d{4}-\d{2}-\d{2}$/.test(node.detail);
+const isDated = (node: Node) => node.state?.published !== false && /^\d{4}-\d{2}-\d{2}$/.test(node.detail);
 
 export function renderFeed({ name, root, nodes }: Site, origin: string) {
   const text = (value: string) =>

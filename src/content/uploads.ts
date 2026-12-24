@@ -4,10 +4,11 @@ import { imageSize } from "image-size";
 import { canPublish, type Person } from "../auth/roles.ts";
 import { Problem } from "../db/problem.ts";
 import { entry, moved, upload } from "../db/schema.ts";
-import { type Db, PART, type Platform } from "../platform/types.ts";
-import { mustChange, mustHaveParent, newEntry, write } from "./changes.ts";
+import { PART, type Platform } from "../platform/types.ts";
+import { mustChange, mustHaveParent } from "./changes.ts";
 import { freePath } from "./media.ts";
 import { checkPath, IMAGE, kindOf, MEDIA, VIDEO } from "./paths.ts";
+import { newEntry, write } from "./store.ts";
 import { type Entry, snapshot } from "./tree.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -57,7 +58,7 @@ async function place(
   { path, existing }: Awaited<ReturnType<typeof check>>,
   file: Size & { id: string; size: number; mime: string },
 ) {
-  const fresh = newEntry(person, path, "");
+  const fresh = newEntry(person.name, path, "");
   const row = {
     ...fresh,
     // Visitors get media with the first published text that uses it; see tree.ts.
@@ -71,7 +72,7 @@ async function place(
       db.insert(entry).values(row),
       // Links to the old one lead to the new one, also those from before a move.
       ...(existing ? [db.update(moved).set({ entryId: row.id }).where(eq(moved.entryId, existing.id))] : []),
-    ] as unknown as Parameters<Db["batch"]>[0],
+    ],
     `${row.url} is already taken.`,
   );
   return row.url;

@@ -19,6 +19,8 @@ export type Block = {
 /** `summary` and `date` are used by listings; any other name is shown as written. */
 export type Attribute = [name: string, value: Block];
 export type Document = { attributes: Attribute[]; content: Block[] };
+/** What an entry says. A .txt file is only words; everything else is a document. */
+export type Text = string | Document;
 
 const newKey = () => crypto.randomUUID().slice(0, 8);
 
@@ -50,25 +52,40 @@ export function isBlock(value: unknown): value is Block {
   return _type !== "block" || (Array.isArray(children) && children.every((child) => child?._type !== "span" || isText(child.text)));
 }
 
-export function readDocument(source: string): Document {
-  let read: Partial<Document> | null = null;
-  try {
-    read = JSON.parse(source) as Partial<Document>;
-  } catch {}
-  const { attributes, content } = read ?? {};
-  if (
-    !Array.isArray(attributes) ||
-    !attributes.every((each) => Array.isArray(each) && each.length === 2 && isText(each[0]) && isBlock(each[1])) ||
-    !Array.isArray(content) ||
-    !content.every(isBlock)
-  ) {
-    throw new Problem("This text can't be read.");
-  }
-  return { attributes, content };
+export function isDocument(value: unknown): value is Document {
+  const { attributes, content } = (value ?? {}) as Partial<Document>;
+  return (
+    Array.isArray(attributes) &&
+    attributes.every((each) => Array.isArray(each) && each.length === 2 && isText(each[0]) && isBlock(each[1])) &&
+    Array.isArray(content) &&
+    content.every(isBlock)
+  );
 }
 
+/** Takes nothing but the two parts of a document from what may have more. */
+export function toDocument(value: unknown): Document {
+  if (!isDocument(value)) throw new Problem("This text can't be read.");
+  return { attributes: value.attributes, content: value.content };
+}
+
+export function readDocument(source: string): Document {
+  let read: unknown = null;
+  try {
+    read = JSON.parse(source);
+  } catch {}
+  return toDocument(read);
+}
+
+/** A folder shows its title in its row, so its text goes on after it. */
+export const splitTitle = (content: Block[]) => {
+  const at = content[0]?.style === "h1" ? 1 : 0;
+  return { title: content.slice(0, at), rest: content.slice(at) };
+};
+
 /** Checks what visitors are about to get. */
-export function checkDocument({ attributes }: Document) {
+export function checkText(text: Text) {
+  if (typeof text === "string") return;
+  const { attributes } = text;
   for (const [at, [name, value]] of attributes.entries()) {
     if (!name.trim()) throw new Problem("Every attribute needs a name.");
     if (name === "published") throw new Problem("Use publish or hide instead of an attribute called published.");
