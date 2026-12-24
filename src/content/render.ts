@@ -1,6 +1,7 @@
 // Turns documents into HTML. The editor shows the same elements; see ui/writer.tsx.
 import { toHTML } from "@portabletext/to-html";
 import { type Block, type Document, type Mark, textOf } from "./document.ts";
+import { readable } from "./links.ts";
 import { VIDEO } from "./paths.ts";
 
 export const escape = (text: string) =>
@@ -30,7 +31,7 @@ export function renderMedia({ raw, width, height }: Target, alt: string) {
  * nobody who can write a draft can run code in an editor's browser.
  */
 export function createRenderer(resolve: Resolve) {
-  const broken = (href: string, text: string) => `<span class="broken" title="${escape(href)} is missing or hidden">${text}</span>`;
+  const broken = (href: string, text: string) => `<span class="broken" title="${escape(readable(href))} is missing or hidden">${text}</span>`;
   const address = (href: string) => {
     if (EXTERNAL.test(href)) return href;
     const [, path, hash] = /^([^#]*)(.*)$/s.exec(href) as RegExpExecArray;
@@ -41,7 +42,7 @@ export function createRenderer(resolve: Resolve) {
     const [href, text] = [String(src ?? ""), String(alt ?? "")];
     if (/^https:/i.test(href)) return `<img src="${escape(href)}" alt="${escape(text)}" loading="lazy">`;
     const target = resolve(href, "embed");
-    if (!target) return broken(href, escape(text || href));
+    if (!target) return broken(href, escape(text || readable(href)));
     // A link around a video would get in the way of its controls.
     if (VIDEO.test(target.raw)) return renderMedia(target, text);
     return `<a href="${escape(target.raw)}">${renderMedia(target, text)}</a>`;

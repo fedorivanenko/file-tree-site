@@ -2,6 +2,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { type KeyboardEvent, lazy, type MouseEvent, type ReactNode, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type Block, toBlock } from "../content/document.ts";
+import { baseOf } from "../content/paths.ts";
 import { type Result, setAttribute } from "../server/api.ts";
 import { useAction } from "./action.ts";
 import { isPlainClick, placeCursor, saving, summonKeyboard } from "./desk.ts";
@@ -77,7 +78,7 @@ export function Field({ name, value, onSave, isStarted = false, onClose }: Props
     // The menu of a row can be far from the name inside.
     field.current.scrollIntoView({ block: "center" });
     const text = field.current.firstChild;
-    if (text) getSelection()?.setBaseAndExtent(text, 0, text, value.replace(/\.[a-z\d]+$/i, "").length);
+    if (text) getSelection()?.setBaseAndExtent(text, 0, text, baseOf(value).length);
   }, [writing]);
 
   const close = () => {

@@ -11,6 +11,7 @@ import { addFile } from "../src/content/uploads.ts";
 import { exportTo, importFrom } from "../cli/transfer.ts";
 import { findMoved, findOriginal, findRowless, loadSite, previewSite, renderFeed } from "../src/content/tree.ts";
 import { type Block, toBlock } from "../src/content/document.ts";
+import { baseOf, isFileAddress } from "../src/content/paths.ts";
 import { createPlatform, person } from "./setup.ts";
 import { block, image, link, text } from "./text.ts";
 
@@ -76,6 +77,20 @@ test("visitors get the published text until the draft is published", async () =>
   assert.equal(await content.readVersion(platform, id, 3), "<p>second</p>", "a discarded draft can be found again");
   await content.hide(platform, editor, id);
   assert.deepEqual(await show(false), []);
+});
+
+test("publishing says so when someone else was faster, also without a draft", async () => {
+  const { platform } = await createPlatform();
+  const { id } = await content.create(platform, editor, "note");
+  await assert.rejects(content.publish(platform, editor, id, 1), problem(/changed this/));
+  assert.deepEqual((await loadSite(platform.db, false)).nodes, []);
+  await content.publish(platform, editor, id, 0);
+  assert.equal((await loadSite(platform.db, false)).nodes.length, 1);
+});
+
+test("digits after a dot belong to the name", () => {
+  assert.deepEqual(["/v1.2", "/a/cat.png", "/a/", "/feed.xml"].map(isFileAddress), [false, true, false, true]);
+  assert.deepEqual(["v1.2", "cat.png", "v1.2.txt"].map(baseOf), ["v1.2", "cat", "v1.2"]);
 });
 
 test("a draft based on an old one writes nothing, and replaced drafts are kept", async (t) => {
@@ -217,8 +232,61 @@ test("old addresses and links lead to what was renamed", async () => {
   assert.equal(await findMoved(db, false, "/a/one/"), undefined, "drafts stay a secret");
   await content.create(platform, editor, "a/");
   await content.create(platform, editor, "a/one");
-  assert.equal(await html(), '<p><a href="/a/one/">one</a></p>', "something newer comes first");
+  assert.equal(await html(), '<p><a href="/b/two/">one</a></p>', "a link stays with what it was made for");
   assert.equal(await findMoved(db, true, "/a/one/"), undefined);
+});
+
+test("links and images in a text keep working when it moves", async () => {
+  const { platform, directory } = await createPlatform();
+  const { db } = platform;
+  const upload = (name: string) => addFile(platform, editor, { folder: "a/", name, type: "image/png" }, bytes(PNG));
+  const all = async () => (await loadSite(db, true)).nodes;
+  const idOf = async (path: string) => (await all()).find((node) => node.path === path)?.id as string;
+  await content.create(platform, editor, "a/");
+  await content.create(platform, editor, "b/");
+  await upload("pic.png");
+  const { id } = await content.create(platform, editor, "a/note");
+  await content.create(platform, editor, "a/other");
+  const source = text([image("pic.png"), block([link("one", "other#part"), link("two", "later"), link("web", "https://ok.example/?a=1#b")])], { see: block(link("three", "other")) });
+  await content.saveDraft(platform, editor, { id, edits: 0, source });
+  // Not there when the text was saved.
+  await content.create(platform, editor, "a/later");
+
+  const check = async (picture: string, other: string, why: string) => {
+    const node = (await all()).find((each) => each.id === id);
+    const found = [...(node?.html ?? "").matchAll(/(?:src|<a href)="([^"]+)"/g)].map(([, href]) => href);
+    assert.deepEqual(found, [picture, picture, `${other}/#part`, "/a/later/", "https://ok.example/?a=1#b"], why);
+    const { source } = await content.read(platform, id);
+    assert.deepEqual([...source.matchAll(/"(?:href|src)":"([^"]+)"/g)].map(([, href]) => href), [other, picture, `${other}#part`, "/a/later", "https://ok.example/?a=1#b"], why);
+    assert.doesNotMatch(source + JSON.stringify(node), /entry:/, "ids stay in the database");
+  };
+  await check("/a/pic.png", "/a/other", "as written");
+  await content.move(platform, editor, id, "b/note");
+  await check("/a/pic.png", "/a/other", "the text moved");
+  await content.move(platform, editor, await idOf("a/pic.png"), "a/new.png");
+  await content.move(platform, editor, await idOf("a/other"), "b/other");
+  await check("/a/new.png", "/b/other", "the targets moved");
+  // A file with the same name takes the place of the old one.
+  await upload("new.png");
+  await check("/a/new.png", "/b/other", "the file was replaced");
+  await content.emptyTrash(platform, owner);
+  await check("/a/new.png", "/b/other", "the old file is gone for good");
+
+  const { edits } = await content.read(platform, id);
+  await content.publish(platform, editor, id, edits);
+  const saved = await content.saveDraft(platform, editor, { id, edits, source: (await content.read(platform, id)).source });
+  assert.equal(saved.saved, true);
+  assert.equal((await all()).find((each) => each.id === id)?.edited, false, "nothing was changed");
+
+  await db.update(entry).set({ source: text("x") }).where(eq(entry.path, ""));
+  const target = path.join(directory, "links");
+  await exportTo(platform, target);
+  assert.doesNotMatch(readFileSync(path.join(target, "b/note.note.json"), "utf8"), /entry:/);
+  await content.hide(platform, editor, await idOf("b/other"));
+  await content.create(platform, editor, "a/other");
+  await content.publish(platform, editor, await idOf("a/other"), 0);
+  const visitors = (await loadSite(db, false)).nodes.find((each) => each.id === id)?.html ?? "";
+  assert.doesNotMatch(visitors, /entry:|href="\/a\/other/, "a hidden target doesn't become another one");
 });
 
 test("nothing in a note can run code", async () => {
@@ -383,6 +451,8 @@ test("an export can be imported again without changes", async () => {
   assert.equal(site.name, "My site");
   assert.deepEqual(site.nodes.map(({ path }) => path), ["log/", "log/2026-01-03-next", "log/2026-01-02-first", "log/dot.png", "plain.txt", "feed.xml"]);
   assert.match(renderFeed(site, "https://x.example"), /<link>https:\/\/x\.example\/log\/2026-01-02-first\/<\/link>/);
+  writeFileSync(path.join(source, "long.txt"), "x".repeat(1_000_001));
+  await assert.rejects(importFrom(platform, source, true), problem(/long\.txt: This text is too long/));
   const target = path.join(directory, "out");
   await exportTo(platform, target);
   for (const [name, data] of Object.entries(files)) {

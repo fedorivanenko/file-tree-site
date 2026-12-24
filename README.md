@@ -106,7 +106,7 @@ videos that belong to texts: they have no place in the tree.
 A test checks these borders. Only `src/platform` knows where the site runs, so another host
 means another file there.
 
-`pnpm test` runs the tests on libSQL and on D1. After changing `src/core/schema.ts`, run
+`pnpm test` runs the tests on libSQL and on D1. After changing `src/db/schema.ts`, run
 `pnpm exec drizzle-kit generate`.
 
 ## Good to know
@@ -117,4 +117,5 @@ means another file there.
   stores a salted hash of the result.
 - Videos are played as they were uploaded. MP4 with H.264 works in every browser.
 - HTML in notes is shown as text, so nobody can add scripts to the site.
-- Moving a note does not update links to it. Broken links are underlined with dots.
+- Links in notes keep working when the note or what it links to moves: the database keeps what they
+  point to, and exported files have addresses. Links to nothing are underlined with dots.

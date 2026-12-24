@@ -8,6 +8,8 @@ import type { Db, Files } from "../src/platform/types.ts";
 import { Problem } from "../src/db/problem.ts";
 import { entry, revision } from "../src/db/schema.ts";
 import { checkDocument, readDocument, writeDocument } from "../src/content/document.ts";
+import { mustFit, open } from "../src/content/changes.ts";
+import { finder } from "../src/content/tree.ts";
 import { bump } from "../src/db/settings.ts";
 
 /** Holds the description and metadata of the folder it is in. */
@@ -47,7 +49,7 @@ async function readFolder(directory: string, folder: string): Promise<Row[]> {
     const content = await readFile(path.join(directory, name), "utf8");
     try {
       const { source, published } = isPlain(name) ? { source: content, published: true } : fromFile(content);
-      return { source, published, size: Buffer.byteLength(source) };
+      return { source: mustFit(source), published, size: Buffer.byteLength(source) };
     } catch (error) {
       throw new Problem(`${folder}${name}: ${(error as Error).message}`);
     }
@@ -105,8 +107,10 @@ export async function exportTo({ db, files }: { db: Db; files: Files }, director
   await mkdir(directory, { recursive: true });
   if ((await readdir(directory)).length) throw new Problem(`${directory} is not empty.`);
   const rows = await db.select().from(entry).where(isNull(entry.deletedAt)).orderBy(entry.path);
+  const find = await finder(db);
   for (const { id, path: at, kind, source: live, draft, published } of rows) {
-    const source = published ? live : (draft ?? live);
+    const stored = published ? live : (draft ?? live);
+    const source = kind === "folder" || kind === "note" ? open(find, at, stored) : stored;
     const target = path.join(directory, at);
     if (kind === "folder") {
       await mkdir(target, { recursive: true });

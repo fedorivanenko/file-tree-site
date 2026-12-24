@@ -1,6 +1,7 @@
 // Reads the entries from the database and turns them into what a page shows.
 import { isNull } from "drizzle-orm";
 import { type Attribute, type Block, type Document, readDocument, textOf } from "./document.ts";
+import { createFind, type Find, openLinks, rawOf } from "./links.ts";
 import { createRenderer, escape, passagesOf, renderMedia, renderText, type Resolve } from "./render.ts";
 import { encodePath, IMAGE, isPlain, nameOf, parentOf, urlOf, VIDEO } from "./paths.ts";
 import type { Db } from "../platform/types.ts";
@@ -49,6 +50,7 @@ export type Site = {
 type Built = {
   site: Site;
   targets: Map<string, Entry>;
+  find: Find<Entry>;
   /** Paths of the texts that show or link an entry, by its id. */
   uses: Map<string, Set<string>>;
   /** Old addresses, and where the entries are now. */
@@ -164,26 +166,17 @@ function compare(a: Entry, b: Entry) {
 
 const labelOf = (name: string) => name[0].toUpperCase() + name.slice(1).replaceAll("-", " ");
 
-const toTarget = (item: Entry) => ({ ...item, raw: `/${encodePath(item.path)}` });
+const toTarget = (item: Entry) => ({ ...item, raw: rawOf(item) });
 
-/** Links are relative to the folder that a text is in, as they would be on disk. */
-function findTarget(targets: Map<string, Entry>, folder: string, href: string, onFound?: (item: Entry) => void) {
-  if (/^[a-z][a-z\d+.-]*:|^\/\//i.test(href) || !URL.canParse(href, "http://site")) return undefined;
-  const { pathname } = new URL(href, `http://site/${encodePath(folder)}`);
-  if (pathname === "/") return { url: "/", raw: "/" };
-  if (pathname === "/feed.xml") return { url: pathname, raw: pathname };
-  // Names of notes work with and without the slash that their addresses have.
-  const item = targets.get(pathname) ?? targets.get(`${pathname}/`) ?? targets.get(pathname.replace(/\/$/, ""));
-  if (item) onFound?.(item);
-  return item && toTarget(item);
-}
+/** Finds what links in texts point to, drafts included. */
+export const finder = async (db: Db): Promise<Find<Entry>> => (await build(db, "drafts")).find;
 
 /** Any version of a text with its attributes, for people who are logged in. */
 export async function renderVersion(db: Db, path: string, source: string) {
   if (isPlain(path)) return renderText(source);
-  const { targets } = await build(db, "drafts");
+  const find = await finder(db);
   const { attributes, content } = readDocument(source);
-  const render = createRenderer((href) => findTarget(targets, path.endsWith("/") ? path : parentOf(path), href));
+  const render = createRenderer((href) => find(path, href));
   const lines = attributes.filter(([name]) => name).map(([name, value]) => `<div><dt>${escape(labelOf(name))}</dt><dd>${render.line(value)}</dd></div>`);
   return (lines.length ? `<dl class="metadata">${lines.join("")}</dl>` : "") + render.text(content);
 }
@@ -212,7 +205,7 @@ export function buildSite(entries: Entry[], withDrafts: boolean, domain: string 
   collect("", 0);
 
   const media = entries.filter(({ kind }) => kind === "media");
-  const targets = new Map([...visible.map(({ item }) => item), ...media].map((item) => [`/${encodePath(item.path)}`, item]));
+  const targets = new Map([...visible.map(({ item }) => item), ...media].map((item) => [rawOf(item), item]));
   // Something newer can be at an old address, and comes first.
   const byId = new Map([...targets.values()].map((item) => [item.id, item]));
   const urls = new Set([...targets.values()].map(({ url }) => url));
@@ -226,19 +219,24 @@ export function buildSite(entries: Entry[], withDrafts: boolean, domain: string 
   }
   const embedded = new Set<string>();
   const uses: Built["uses"] = new Map();
+  const all = new Set(entries.map(({ id }) => id));
+  const find = createFind(targets, byId, (id) => all.has(id));
   const resolver =
-    (user: string, folder: string): Resolve =>
-    (href, use) =>
-      findTarget(targets, folder, href, (item) => {
-        uses.set(item.id, (uses.get(item.id) ?? new Set()).add(user));
-        if (use === "embed") embedded.add(item.id);
-      });
+    (user: string): Resolve =>
+    (href, use) => {
+      const found = find(user, href);
+      if (!found?.item) return found;
+      const { item } = found;
+      uses.set(item.id, (uses.get(item.id) ?? new Set()).add(user));
+      if (use === "embed") embedded.add(item.id);
+      return toTarget(item);
+    };
 
   const toNode = (item: Entry, depth: number): Node => {
     const { title, attributes, content, text } = described.get(item) ?? describe(item);
     const { summary = "", date } = Object.fromEntries(attributes.map(([key, value]) => [key, textOf(value)]));
     const media = item.kind !== "file" ? null : IMAGE.test(item.path) ? "image" : VIDEO.test(item.path) ? "video" : null;
-    const render = createRenderer(resolver(item.path, item.kind === "folder" ? item.path : parentOf(item.path)));
+    const render = createRenderer(resolver(item.path));
     const html = media
       ? renderMedia(toTarget(item), title)
       : text !== null
@@ -259,7 +257,7 @@ export function buildSite(entries: Entry[], withDrafts: boolean, domain: string 
       metadata: attributes
         .filter(([key]) => key && key !== "summary")
         .map(([key, value]) => [labelOf(key), render.line(value)]),
-      attributes: withDrafts ? attributes : [],
+      attributes: withDrafts ? openLinks(find, item.path, attributes) : [],
       html,
       published: item.published,
       edited: withDrafts && item.draft !== null,
@@ -270,8 +268,8 @@ export function buildSite(entries: Entry[], withDrafts: boolean, domain: string 
   const top = entries.find(({ path }) => path === "");
   if (!top) throw new Error("The database is empty. Run: pnpm site setup");
   const root = toNode(top, -1);
-  const all = visible.map(({ item, depth }) => toNode(item, depth));
-  const nodes = withDrafts ? all : withoutEmbedded(all, embedded);
+  const rows = visible.map(({ item, depth }) => toNode(item, depth));
+  const nodes = withDrafts ? rows : withoutEmbedded(rows, embedded);
   if (nodes.some(isDated)) {
     nodes.push({
       ...root,
@@ -293,7 +291,7 @@ export function buildSite(entries: Entry[], withDrafts: boolean, domain: string 
   }
   // Visitors can open a picture once a text with it is published, not before.
   if (!withDrafts) for (const { id, url } of media) if (!uses.has(id)) targets.delete(url);
-  return { uses, moved, site: { name: root.title, domain, root, nodes }, targets };
+  return { find, uses, moved, site: { name: root.title, domain, root, nodes }, targets };
 }
 
 /**

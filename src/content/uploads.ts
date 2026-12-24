@@ -3,7 +3,7 @@ import { and, eq, lt } from "drizzle-orm";
 import { imageSize } from "image-size";
 import { canPublish, type Person } from "../auth/roles.ts";
 import { Problem } from "../db/problem.ts";
-import { entry, upload } from "../db/schema.ts";
+import { entry, moved, upload } from "../db/schema.ts";
 import { type Db, PART, type Platform } from "../platform/types.ts";
 import { mustChange, mustHaveParent, newEntry, write } from "./changes.ts";
 import { freePath } from "./media.ts";
@@ -69,6 +69,8 @@ async function place(
     [
       ...(existing ? [db.update(entry).set({ deletedAt: Date.now() }).where(eq(entry.id, existing.id))] : []),
       db.insert(entry).values(row),
+      // Links to the old one lead to the new one, also those from before a move.
+      ...(existing ? [db.update(moved).set({ entryId: row.id }).where(eq(moved.entryId, existing.id))] : []),
     ] as unknown as Parameters<Db["batch"]>[0],
     `${row.url} is already taken.`,
   );

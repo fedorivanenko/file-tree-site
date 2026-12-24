@@ -10,6 +10,12 @@ export const isPlain = (path: string) => /\.txt$/i.test(path);
 /** Any other note has no extension, which is how it differs from a file. */
 const isNote = (path: string) => isPlain(path) || !EXTENSION.test(path);
 
+/** Whether an address is that of an original file. Everything else opens in the tree. */
+export const isFileAddress = (pathname: string) => EXTENSION.test(pathname);
+
+/** A name without its extension, if it has one. */
+export const baseOf = (name: string) => name.replace(EXTENSION, "");
+
 /** Where images and videos are that belong to texts and not to the tree; see media.ts. */
 export const MEDIA = "media/";
 const isMedia = (path: string) => /^media\/[^/]+$/.test(path) && (IMAGE.test(path) || VIDEO.test(path));

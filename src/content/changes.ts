@@ -6,12 +6,11 @@ import { Problem } from "../db/problem.ts";
 import { canChange, canManage, canPublish, type Person } from "../auth/roles.ts";
 import { entry, moved as movedTable, passage, revision } from "../db/schema.ts";
 import { type Attribute, type Block, checkDocument, isBlank, readDocument, toBlock, writeDocument } from "./document.ts";
-import { type Entry, renderVersion, sizeOf, snapshot } from "./tree.ts";
+import { type Find, openLinks, pinLinks } from "./links.ts";
+import { type Entry, finder, renderVersion, sizeOf, snapshot } from "./tree.ts";
 import { bump } from "../db/settings.ts";
 
 const LARGEST_NOTE = 1_000_000;
-
-const byteLength = (text: string) => new TextEncoder().encode(text).length;
 
 /** Entries at or below a path. */
 const within = (path: string) =>
@@ -50,12 +49,19 @@ async function mustChangeAll(db: Db, person: Person, item: Entry) {
   return all;
 }
 
-/** The form in which the database keeps a text. */
-function store(path: string, source: string) {
-  const stored = isPlain(path) ? source : writeDocument(readDocument(source));
-  if (byteLength(stored) > LARGEST_NOTE) throw new Problem("This text is too long. Split it into two notes.");
-  return stored;
+export function mustFit(source: string) {
+  if (sizeOf(source) > LARGEST_NOTE) throw new Problem("This text is too long. Split it into two notes.");
+  return source;
 }
+
+/** The form in which the database keeps a text. */
+function store(find: Find<Entry>, path: string, source: string) {
+  return mustFit(isPlain(path) ? source : writeDocument(pinLinks(find, path, readDocument(source))));
+}
+
+/** The form in which people edit and export a text. */
+export const open = (find: Find<Entry>, path: string, source: string) =>
+  isPlain(path) ? source : writeDocument(openLinks(find, path, readDocument(source)));
 
 export async function mustHaveParent(db: Db, path: string) {
   const { entries } = await snapshot(db);
@@ -101,7 +107,7 @@ export async function create({ db }: Platform, person: Person, path: string) {
 /** The text to edit, and the one that visitors get. */
 export async function read({ db }: Platform, id: string) {
   const { path, source, draft, edits } = await find(db, id);
-  return { source: store(path, draft ?? source), edits };
+  return { source: open(await finder(db), path, draft ?? source), edits };
 }
 
 export type Saved = { saved: true; edits: number } | { saved: false; source: string; html: string; edits: number; draftBy: string };
@@ -132,11 +138,12 @@ export async function saveDraft(
   const item = await find(db, id);
   mustChange(person, item);
   if (!isText(item.kind)) throw new Problem("Only text can be edited here.");
-  const next = store(item.path, source);
+  const links = await finder(db);
+  const next = store(links, item.path, source);
   const now = Date.now();
   const isKept =
     item.draft !== null && (keep || item.draftBy !== person.name || now - (item.draftAt ?? 0) > KEEP_AFTER);
-  const isSame = next === store(item.path, item.source);
+  const isSame = next === store(links, item.path, item.source);
   const update = db
     .update(entry)
     .set({
@@ -154,7 +161,7 @@ export async function saveDraft(
   if (written.length) return { saved: true, edits: edits + 1 };
   const theirs = await find(db, id);
   const other = theirs.draft ?? theirs.source;
-  return { saved: false, source: store(theirs.path, other), html: await renderVersion(db, theirs.path, other), edits: theirs.edits, draftBy: theirs.draftBy ?? theirs.updatedBy };
+  return { saved: false, source: open(links, theirs.path, other), html: await renderVersion(db, theirs.path, other), edits: theirs.edits, draftBy: theirs.draftBy ?? theirs.updatedBy };
 }
 
 /**
@@ -189,8 +196,11 @@ export async function reuse(platform: Platform, person: Person, { id, version, e
 export async function publish({ db }: Platform, person: Person, id: string, edits: number) {
   if (!canPublish(person.role)) throw new Problem("Writers can't publish. Ask an editor.");
   const { path, draft } = await find(db, id);
+  const CHANGED = "Someone changed this a moment ago. Look at it again, then publish.";
   if (draft === null) {
-    await db.batch([db.update(entry).set({ published: true }).where(isAt(id, edits)), bump(db)]);
+    const show = db.update(entry).set({ published: true }).where(isAt(id, edits)).returning({ id: entry.id });
+    const [shown] = (await db.batch([show, bump(db)])) as { id: string }[][];
+    if (!shown.length) throw new Problem(CHANGED);
     return;
   }
   if (!isPlain(path)) checkDocument(readDocument(draft));
@@ -213,7 +223,7 @@ export async function publish({ db }: Platform, person: Person, id: string, edit
       .returning({ id: entry.id }),
     bump(db),
   ])) as { id: string }[][];
-  if (!written.length) throw new Problem("Someone changed this a moment ago. Look at it again, then publish.");
+  if (!written.length) throw new Problem(CHANGED);
 }
 
 export async function hide({ db }: Platform, person: Person, id: string) {
@@ -248,6 +258,7 @@ export async function move({ db }: Platform, person: Person, id: string, to: str
     const next = path + each.path.slice(item.path.length);
     return { id: each.id, from: each.path, path: next, url: urlOf(next) };
   });
+  const links = await finder(db);
   // One statement, however many entries the folder has.
   const list = sql`json_each(${JSON.stringify(moved)})`;
   const column = (name: string) =>
@@ -263,10 +274,30 @@ export async function move({ db }: Platform, person: Person, id: string, to: str
         .insert(movedTable)
         .select(sql`select value ->> 'from', value ->> 'id' from ${list} where true`)
         .onConflictDoUpdate({ target: movedTable.path, set: { entryId: sql`excluded.entryId` } }),
+      ...all.flatMap((each) => pinned(db, links, each)),
     ],
     `${urlOf(path)} is already taken.`,
   );
   return urlOf(path);
+}
+
+/**
+ * Links that were imported, or written before their target was there, still depend
+ * on the folder that the text is in. Before it moves, they get their targets.
+ */
+function pinned(db: Db, find: Find<Entry>, { id, path, kind, source, draft, edits, version }: Entry) {
+  if (!isText(kind) || isPlain(path)) return [];
+  const pin = (text: string) => {
+    try {
+      return writeDocument(pinLinks(find, path, readDocument(text)));
+    } catch {
+      return text;
+    }
+  };
+  const next = { source: pin(source), draft: draft === null ? null : pin(draft) };
+  if (next.source === source && next.draft === draft) return [];
+  // Not if someone has saved it in the meantime.
+  return [db.update(entry).set(next).where(and(isAt(id, edits), eq(entry.version, version)))];
 }
 
 const sameExtension = (a: string, b: string) =>

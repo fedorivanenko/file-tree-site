@@ -1,6 +1,6 @@
 // The addresses that are not pages: login, search, the feed and original files.
 import { handleAuth, whoIs } from "../auth/sessions.ts";
-import { canonical, isPlain } from "../content/paths.ts";
+import { canonical, isFileAddress, isPlain } from "../content/paths.ts";
 import { addPiece } from "../content/uploads.ts";
 import { Problem } from "../db/problem.ts";
 import { PART, type Platform, type Range } from "../platform/types.ts";
@@ -118,8 +118,7 @@ async function answer(platform: Platform, request: Request, url: URL): Promise<R
       headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=300" },
     });
   }
-  const isFile = /\.[^/.]+$/.test(url.pathname);
-  if (isFile) return handleFile(platform, request, url);
+  if (isFileAddress(url.pathname)) return handleFile(platform, request, url);
   const at = canonical(url.pathname);
   if (await findMoved(platform.db, true, at)) {
     // Whether something hidden has moved is nobody else's business.
