@@ -5,6 +5,7 @@ import { Problem } from "../db/problem.ts";
 import { entry, moved as movedTable, passage, revision, setting } from "../db/schema.ts";
 import type { Db, Platform } from "../platform/types.ts";
 import { type Attribute, type Block, checkText, type Document, isBlank, readDocument, toBlock } from "./document.ts";
+import { isFeature, isState, keyOf } from "./features.ts";
 import { type Find, open, store } from "./links.ts";
 import { baseOf, checkPath, type Kind, kindOf, nameOf, parentOf, urlOf } from "./paths.ts";
 import { isLive, mustFit, newEntry, newRevision, sizeOf, write } from "./store.ts";
@@ -377,4 +378,11 @@ export async function setDomain({ db }: Platform, person: Person, input: string)
       ? db.insert(setting).values({ key: "domain", value: domain }).onConflictDoUpdate({ target: setting.key, set: { value: domain } })
       : db.delete(setting).where(eq(setting.key, "domain")),
   ]);
+}
+
+/** Turns a part of the site on or off; see features.ts. */
+export async function setFeature({ db }: Platform, person: Person, name: string, state: string) {
+  if (!canManage(person.role)) throw new Problem("Only owners can do this.");
+  if (!isFeature(name) || !isState(state)) throw new Problem("This feature no longer exists. Reload the page.");
+  await write(db, [db.insert(setting).values({ key: keyOf(name), value: state }).onConflictDoUpdate({ target: setting.key, set: { value: state } })]);
 }

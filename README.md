@@ -126,6 +126,13 @@ means another file there.
 `pnpm test` runs the tests on libSQL and on D1. After changing `src/db/schema.ts`, run
 `pnpm exec drizzle-kit generate`.
 
+## Features
+
+Owners turn parts of the site on and off on the admin page, without a deploy: off, on, or only for
+the team, which is everyone who is logged in. They are listed in `src/content/features.ts`. A new
+one needs a line there, and `features.name` where the page decides whether to show it. The code of
+a feature that is off still reaches browsers, so this is not a way to keep secrets.
+
 ## Good to know
 
 - The whole tree is on every page. That is quick for hundreds of notes, not for thousands.

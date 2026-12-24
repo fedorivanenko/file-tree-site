@@ -9,9 +9,11 @@ import {
   resetPassword,
   restoreEntry,
   setDomain,
+  setFeature,
   setRole,
 } from "../server/api.ts";
 import { canManage, canPublish, ROLES } from "../auth/roles.ts";
+import { FEATURES, STATES } from "../content/features.ts";
 import { useAction } from "../ui/action.ts";
 
 export const Route = createFileRoute("/admin")({
@@ -25,7 +27,7 @@ export const Route = createFileRoute("/admin")({
 });
 
 function Admin() {
-  const { person, people, trash, domain, apps } = Route.useLoaderData();
+  const { person, people, trash, domain, features, apps } = Route.useLoaderData();
   const { busy, problem, run, change } = useAction();
   const [link, setLink] = useState<{ text: string; url: string } | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
@@ -131,6 +133,34 @@ function Admin() {
             </button>
           </form>
           <p>The site works on every domain you connect. If there are several, this is the one search engines list.</p>
+        </section>
+      )}
+      {features && (
+        <section>
+          <h1>Features</h1>
+          <table>
+            <tbody>
+              {features.map(({ name, state }) => (
+                <tr key={name}>
+                  <td>{FEATURES[name].title}</td>
+                  <td>
+                    <select
+                      aria-label={FEATURES[name].title}
+                      value={state}
+                      disabled={busy}
+                      onChange={(event) => change(() => setFeature({ data: { name, state: event.target.value } }))}
+                    >
+                      {STATES.map((state) => (
+                        <option key={state}>{state}</option>
+                      ))}
+                    </select>
+                  </td>
+                  <td>{FEATURES[name].about}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p>On is for everyone. Team is only for people who are logged in, to try something before visitors see it.</p>
         </section>
       )}
       <section>

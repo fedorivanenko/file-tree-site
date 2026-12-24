@@ -292,51 +292,52 @@ details > div > :first-child:not(ul) {
 }
 
 /* Lines from an open folder to what is in it. They start under the middle of its icon. */
+[data-features~="lines"] {
+  details > div > ul > li,
+  details > div:has(> ul) > :not(ul) {
+    position: relative;
+  }
 
-details > div > ul > li,
-details > div:has(> ul) > :not(ul) {
-  position: relative;
-}
+  /* Down along everything that is inside, and beside the summary when that has its own line. */
+  details > div > ul > li::after,
+  details > div:has(> ul) > :not(ul)::after,
+  li:has(> details[open] > div > ul) > details > .row::after {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc((var(--depth) - 1) * var(--indent) + 1ch);
+    border-left: 1px solid var(--line);
+    pointer-events: none;
+    content: "";
+  }
 
-/* Down along everything that is inside, and beside the summary when that has its own line. */
-details > div > ul > li::after,
-details > div:has(> ul) > :not(ul)::after,
-li:has(> details[open] > div > ul) > details > .row::after {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: calc((var(--depth) - 1) * var(--indent) + 1ch);
-  border-left: 1px solid var(--line);
-  pointer-events: none;
-  content: "";
-}
+  /* Over the empty lines around a text. */
+  details > div:has(> ul) > :not(ul)::after {
+    top: calc(var(--row) * -1);
+    bottom: calc(var(--row) * -1);
+  }
 
-/* Over the empty lines around a text. */
-details > div:has(> ul) > :not(ul)::after {
-  top: calc(var(--row) * -1);
-  bottom: calc(var(--row) * -1);
-}
+  li:has(> details[open] > div > ul) > details > .row::after {
+    top: calc(var(--middle) + var(--row) / 2);
+    left: calc(var(--depth) * var(--indent) + 1ch);
+  }
 
-li:has(> details[open] > div > ul) > details > .row::after {
-  top: calc(var(--middle) + var(--row) / 2);
-  left: calc(var(--depth) * var(--indent) + 1ch);
-}
+  details > div > ul > li:last-child::after {
+    bottom: auto;
+    height: var(--middle);
+  }
 
-details > div > ul > li:last-child::after {
-  bottom: auto;
-  height: var(--middle);
-}
-
-/* Across to the icon of each entry. */
-details > div > ul > li > .row::before,
-details > div > ul > li > details > .row::before {
-  position: absolute;
-  top: var(--middle);
-  left: calc((var(--depth) - 1) * var(--indent) + 1ch);
-  width: calc(var(--indent) - 1.5ch);
-  border-top: 1px solid var(--line);
-  pointer-events: none;
-  content: "";
+  /* Across to the icon of each entry. */
+  details > div > ul > li > .row::before,
+  details > div > ul > li > details > .row::before {
+    position: absolute;
+    top: var(--middle);
+    left: calc((var(--depth) - 1) * var(--indent) + 1ch);
+    width: calc(var(--indent) - 1.5ch);
+    border-top: 1px solid var(--line);
+    pointer-events: none;
+    content: "";
+  }
 }
 
 /* Text */
@@ -952,7 +953,7 @@ select {
 }
 
 /* Images in texts are links already. */
-.content > img {
+[data-features~="full"] .content > img {
   cursor: pointer;
 }
 

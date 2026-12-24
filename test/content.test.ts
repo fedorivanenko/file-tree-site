@@ -9,6 +9,7 @@ import { loadDraft, withPatch } from "../src/content/compare.ts";
 import { applyPatch } from "../src/content/patch.ts";
 import { readAddress, writeAddress } from "../src/ui/address.ts";
 import { withoutRest } from "../src/ui/rest.ts";
+import { featuresFor } from "../src/content/features.ts";
 import { pageHead } from "../src/ui/head.ts";
 import { previewLines } from "../src/server/preview.ts";
 import { search, updateIndex } from "../src/search/index.ts";
@@ -535,7 +536,7 @@ async function createSample() {
 
 test("a page only has the texts that are open at its address", async () => {
   const platform = await createSample();
-  const site = { ...(await loadSite(platform.db, "public")), origin: "https://site.example", isEditing: false as const, viewer: null };
+  const site = { ...(await loadSite(platform.db, "public")), origin: "https://site.example", features: featuresFor(new Map(), false), isEditing: false as const, viewer: null };
   const at = (pathname: string, searchStr = "") => withoutRest(site, { pathname, searchStr });
   const shown = (page: ReturnType<typeof at>) => page.nodes.filter(({ html, metadata }) => html || metadata.length).map(({ path }) => path);
   assert.deepEqual(shown(at("/")), []);
@@ -571,7 +572,7 @@ test("other sites learn what a page is about, and nothing about drafts", async (
   assert.deepEqual([...sitemap.matchAll(/<loc>(.*?)<\/loc><lastmod>\d{4}-\d\d-\d\d</g)].map(([, url]) => url), ["/", "/work/", "/work/one/", "/work/two/"].map((url) => `https://site.example${url}`));
   assert.match(await (await get("/robots.txt")).text(), /^Sitemap: https:\/\/site\.example\/sitemap\.xml$/m);
 
-  const site = { ...(await loadSite(platform.db, "public")), origin: "https://site.example", isEditing: false as const, viewer: null };
+  const site = { ...(await loadSite(platform.db, "public")), origin: "https://site.example", features: featuresFor(new Map(), false), isEditing: false as const, viewer: null };
   const { meta, links } = pageHead(site, "/work/one/");
   const property = (name: string) => meta.flatMap((each) => ("property" in each && each.property === name ? [each.content] : []));
   assert.deepEqual([property("og:title"), property("og:type"), property("og:url")], [["First & <best>"], ["article"], ["https://site.example/work/one/"]]);

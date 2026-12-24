@@ -1,5 +1,6 @@
 import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { FEATURE_NAMES } from "../content/features.ts";
 import { canonical } from "../content/paths.ts";
 import type { SiteData } from "../server/api.ts";
 import { useAction } from "./action.ts";
@@ -18,7 +19,7 @@ import { useRest } from "./rest.ts";
 import { useSearch } from "./search.ts";
 import { useSite } from "./site.ts";
 import { Status } from "./status.tsx";
-import { ThemeSwitch } from "./theme.tsx";
+import { NoThemeSwitch, ThemeSwitch } from "./theme.tsx";
 import { Toolbar } from "./toolbar.tsx";
 
 export function Tree({ loaded }: { loaded: SiteData }) {
@@ -27,8 +28,11 @@ export function Tree({ loaded }: { loaded: SiteData }) {
   const input = useRef<HTMLInputElement>(null);
   const clicked = useRef<string | null>(null);
   const place = usePlace(site, store);
-  const { urls, query, open, go } = place;
-  const { root, viewer } = site;
+  const { urls, open, go } = place;
+  const { root, viewer, features } = site;
+  // What is turned off also does nothing in an old address.
+  const query = features.search ? place.query : "";
+  const full = features.full ? place.full : null;
   const loadRest = useRest(site, store, query.trim() !== "");
   const search = useSearch(site, query, place.result, listing);
   const children = useMemo(() => Map.groupBy(site.nodes, ({ parent }) => parent), [site]);
@@ -117,7 +121,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
     const link = target.closest<HTMLAnchorElement>("a[href]");
     const picture = target.closest<HTMLImageElement>(".content img");
     const { origin, pathname } = new URL(link?.href ?? picture?.src ?? "", window.location.href);
-    if (picture && origin === window.location.origin && isPicture(pathname)) {
+    if (features.full && picture && origin === window.location.origin && isPicture(pathname)) {
       event.preventDefault();
       place.fill(canonical(pathname));
       return;
@@ -170,12 +174,12 @@ export function Tree({ loaded }: { loaded: SiteData }) {
         mode.toggle();
         return;
       }
-      if (place.full || event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
+      if (full || event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
       const target = event.target as HTMLElement;
       if (target !== input.current) {
-        if (event.key !== "/" || target.isContentEditable || target.closest("input, textarea, select")) return;
+        if (event.key !== "/" || !input.current || target.isContentEditable || target.closest("input, textarea, select")) return;
         event.preventDefault();
-        input.current?.select();
+        input.current.select();
       } else if (search.count > 1 && !event.shiftKey && (event.key === "ArrowRight" || event.key === "ArrowLeft")) {
         event.preventDefault();
         step(event.key === "ArrowRight" ? 1 : -1);
@@ -191,6 +195,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
   });
 
   const view: View = {
+    features,
     desk,
     children,
     open,
@@ -215,62 +220,64 @@ export function Tree({ loaded }: { loaded: SiteData }) {
     <>
       {/* The rows and links inside work with the keyboard by themselves. */}
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: see above */}
-      <main onClick={onClick} onPointerDownCapture={(event) => void (pointer.type = event.pointerType)}>
-        <ThemeSwitch />
+      <main data-features={FEATURE_NAMES.filter((name) => features[name]).join(" ")} onClick={onClick} onPointerDownCapture={(event) => void (pointer.type = event.pointerType)}>
+        {features.theme ? <ThemeSwitch /> : <NoThemeSwitch />}
         <div className="root">
           {desk && root.state && <Status node={root} desk={desk} />}
           {desk && root.state && <Menu node={root} desk={desk} />}
           <Text node={root} desk={desk} isOpen className="prose intro" />
         </div>
-        <search className="search">
-          <label>
-            <span aria-hidden="true">/</span>
-            <input
-              ref={input}
-              type="text"
-              value={query}
-              onChange={(event) => type(event.target.value)}
-              // Here, so that what is below hears of the key after it was used.
-              onKeyDown={(event) => {
-                if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
-                event.preventDefault();
-                if (query) type("");
-                else event.currentTarget.blur();
+        {features.search && (
+          <search className="search">
+            <label>
+              <span aria-hidden="true">/</span>
+              <input
+                ref={input}
+                type="text"
+                value={query}
+                onChange={(event) => type(event.target.value)}
+                // Here, so that what is below hears of the key after it was used.
+                onKeyDown={(event) => {
+                  if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  if (query) type("");
+                  else event.currentTarget.blur();
+                }}
+                placeholder="search"
+                aria-label="Search"
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                enterKeyHint="go"
+              />
+            </label>
+            {search.count > 1 && (
+              <button type="button" aria-label="Previous result" onClick={() => step(-1)}>
+                ←
+              </button>
+            )}
+            <output>
+              {status}
+              {search.count > 0 && <span>{search.count === 1 ? " result" : " results"}</span>}
+            </output>
+            {search.count > 1 && (
+              <button type="button" aria-label="Next result" onClick={() => step(1)}>
+                →
+              </button>
+            )}
+            <button
+              className="clear"
+              type="button"
+              aria-label="Clear search"
+              onClick={() => {
+                type("");
+                input.current?.focus();
               }}
-              placeholder="search"
-              aria-label="Search"
-              autoComplete="off"
-              autoCapitalize="off"
-              spellCheck={false}
-              enterKeyHint="go"
-            />
-          </label>
-          {search.count > 1 && (
-            <button type="button" aria-label="Previous result" onClick={() => step(-1)}>
-              ←
+            >
+              [x]
             </button>
-          )}
-          <output>
-            {status}
-            {search.count > 0 && <span>{search.count === 1 ? " result" : " results"}</span>}
-          </output>
-          {search.count > 1 && (
-            <button type="button" aria-label="Next result" onClick={() => step(1)}>
-              →
-            </button>
-          )}
-          <button
-            className="clear"
-            type="button"
-            aria-label="Clear search"
-            onClick={() => {
-              type("");
-              input.current?.focus();
-            }}
-          >
-            [x]
-          </button>
-        </search>
+          </search>
+        )}
         <View value={view}>
           <ul ref={listing} className="listing" aria-label="Contents of /" data-searching={search.searching || undefined}>
             {children.get("/")?.map((node) => (
@@ -279,8 +286,8 @@ export function Tree({ loaded }: { loaded: SiteData }) {
             {desk && <NewRow folder={root} desk={desk} />}
           </ul>
         </View>
-        {place.full && (
-          <Full key={place.full} url={place.full} node={site.nodes.find(({ url, raw }) => place.full === url || place.full === raw)} onClose={place.leaveFull} />
+        {full && (
+          <Full key={full} url={full} node={site.nodes.find(({ url, raw }) => full === url || full === raw)} onClose={place.leaveFull} />
         )}
       </main>
       {desk?.panels.removed && <Undo key={desk.panels.removed.id} name={desk.panels.removed.name} desk={desk} />}

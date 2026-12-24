@@ -1,4 +1,5 @@
 // Light or dark. Until someone chooses, the page follows their system.
+import { useEffect } from "react";
 import { Icon } from "./icon.tsx";
 
 const KEY = "theme";
@@ -26,3 +27,16 @@ export const ThemeSwitch = () => (
     ))}
   </div>
 );
+
+/** In place of the switch: nobody could take back what they chose with it before. */
+export function NoThemeSwitch() {
+  useEffect(() => {
+    delete document.documentElement.dataset.theme;
+    try {
+      localStorage.removeItem(KEY);
+    } catch {
+      // Then nothing was kept either.
+    }
+  }, []);
+  return null;
+}

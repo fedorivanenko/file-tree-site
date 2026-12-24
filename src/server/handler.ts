@@ -1,5 +1,6 @@
 // The addresses that are not pages: login, apps, search, the feed and original files.
 import { asApp, handleAuth, whoIs } from "../auth/sessions.ts";
+import { featuresFor, stateOf } from "../content/features.ts";
 import { canonical, isFileAddress } from "../content/paths.ts";
 import { addPiece } from "../content/uploads.ts";
 import { Problem } from "../db/problem.ts";
@@ -17,6 +18,10 @@ const SHOWN = /^(image\/|video\/|audio\/|application\/pdf$|text\/(plain|csv)$|ap
 const plain = (status: number, message: string) => new Response(message, { status });
 
 async function handleSearch(platform: Platform, request: Request, url: URL) {
+  const { settings } = await snapshot(platform.db);
+  // Only asks who it is if that makes a difference.
+  const isLoggedIn = stateOf(settings, "search") === "team" && (await whoIs(platform, request)) !== null;
+  if (!featuresFor(settings, isLoggedIn).search) return plain(404, "Not found");
   const query = url.searchParams.get("q")?.trim() ?? "";
   if (query.length < 2 || query.length > LONGEST_QUERY) return plain(400, `q must have 2 to ${LONGEST_QUERY} characters`);
   if (!(await platform.allowSearch(request.headers.get(platform.addressHeader) ?? "unknown"))) {

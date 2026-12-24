@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { canChange, canPublish } from "../auth/roles.ts";
 import type { EditorNode, Node } from "../content/tree.ts";
+import type { Features } from "../content/features.ts";
 import type { SiteData } from "../server/api.ts";
 import { isWithin } from "./address.ts";
 import { type Commands, createCommands } from "./commands.ts";
@@ -22,6 +23,7 @@ export type Desk = {
   foldersFor: (node: Node) => { folder: Node; isHere: boolean }[];
   commands: Commands;
   panels: Panels;
+  features: Features;
   /** Whatever people write in adds here how to save it. Returns how to take that away again. */
   addSaver: (save: () => Promise<boolean>) => () => void;
 };
@@ -56,6 +58,7 @@ export function useDesk(site: SiteData, store: Store, place: Place, jump: () => 
       return { write: isOwn && isTextual(node), move: isOwn && !isTop, publish: isEditor, hide: isEditor && !isTop, history: isTextual(node) };
     },
     canUndo: isEditor,
+    features: site.features,
     foldersFor: (node) =>
       [root, ...nodes]
         .filter(({ kind, url }) => kind === "folder" && !(node.kind === "folder" && isWithin(url, node.url)))

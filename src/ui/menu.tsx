@@ -76,10 +76,11 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
                 ? can.hide && tool("hide", () => act(() => desk.commands.hide(node)))
                 : can.publish && tool("publish", () => act(() => desk.commands.publish(node)))}
               {onFill && tool("whole window", leave(onFill))}
-              {tool("copy link", async () => {
-                if (await copyLink(node.url)) close();
-                else setProblem("The browser did not allow copying.");
-              })}
+              {desk.features.copyLink &&
+                tool("copy link", async () => {
+                  if (await copyLink(node.url)) close();
+                  else setProblem("The browser did not allow copying.");
+                })}
               {can.history && tool("history", leave(() => desk.commands.openHistory(node)))}
               {/* Only editors can take things out of the trash again, so the others are asked first. */}
               {can.move && tool(isAsking ? "really delete?" : "delete", desk.canUndo || isAsking ? remove : () => setAsking(true))}

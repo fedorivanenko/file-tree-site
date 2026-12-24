@@ -6,6 +6,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { whoIs } from "../auth/sessions.ts";
 import * as content from "../content/changes.ts";
 import { type Block, isBlock } from "../content/document.ts";
+import { FEATURE_NAMES, featuresFor, stateOf } from "../content/features.ts";
 import * as media from "../content/media.ts";
 import * as uploads from "../content/uploads.ts";
 import * as people from "../auth/people.ts";
@@ -53,10 +54,11 @@ const fields =
 export const getSite = createServerFn({ method: "GET" }).handler(async () => {
   const person = await whoIs(platform, getRequest());
   const { origin } = new URL(getRequest().url);
-  if (!person) return { ...(await loadSite(platform.db, "public")), origin, isEditing: false as const, viewer: null };
+  const features = featuresFor((await snapshot(platform.db)).settings, person !== null);
+  if (!person) return { ...(await loadSite(platform.db, "public")), origin, features, isEditing: false as const, viewer: null };
   const viewer = { name: person.name, role: person.role, largest: platform.files.largest };
-  if (!readMode(getRequest().headers.get("cookie"))) return { ...(await loadSite(platform.db, "preview")), origin, isEditing: false as const, viewer };
-  return { ...(await loadDraft(platform.db)), origin, isEditing: true as const, viewer };
+  if (!readMode(getRequest().headers.get("cookie"))) return { ...(await loadSite(platform.db, "preview")), origin, features, isEditing: false as const, viewer };
+  return { ...(await loadDraft(platform.db)), origin, features, isEditing: true as const, viewer };
 });
 
 /** With `isPartial`, only the texts that were open when the page was asked for; see ui/rest.ts. */
@@ -175,12 +177,14 @@ export const getAdmin = createServerFn({ method: "GET" }).handler(async () => {
   const person = await whoIs(platform, getRequest());
   if (!person) return null;
   const isOwner = canManage(person.role);
+  const { settings } = await snapshot(platform.db);
   return {
     person,
     trash: await content.trash(platform),
     apps: await listApps(platform, person),
     people: isOwner ? await people.listPeople(platform, person) : null,
-    domain: (await snapshot(platform.db)).settings.get("domain") ?? "",
+    domain: settings.get("domain") ?? "",
+    features: isOwner ? FEATURE_NAMES.map((name) => ({ name, state: stateOf(settings, name) })) : null,
   };
 });
 
@@ -217,6 +221,10 @@ export const getRequestOfApp = createServerFn({ method: "GET" })
 export const setDomain = post
   .validator(fields({ domain: "string" }))
   .handler(({ data }) => asPerson((person) => content.setDomain(platform, person, data.domain)));
+
+export const setFeature = post
+  .validator(fields({ name: "string", state: "string" }))
+  .handler(({ data }) => asPerson((person) => content.setFeature(platform, person, data.name, data.state)));
 
 /** What the login page needs, or null for people who are already logged in. The salt is not a secret; see people.ts. */
 export const getLogin = createServerFn({ method: "GET" }).handler(async () =>

@@ -1,6 +1,7 @@
 // One entry of the tree: its row, and what is inside once it is open.
 import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toBlock } from "../content/document.ts";
+import type { Features } from "../content/features.ts";
 import type { EditorNode, Node } from "../content/tree.ts";
 import type { Desk } from "./desk.ts";
 import { Field, NewAttribute, RemoveAttribute, Value } from "./field.tsx";
@@ -18,6 +19,7 @@ export const loadWriter = () => import("./writer.tsx");
 const Writer = lazy(loadWriter);
 
 export type View = {
+  features: Features;
   /** Only while editing. */
   desk: Desk | null;
   /** By the address of the folder around them. */
@@ -67,13 +69,14 @@ function iconOf({ kind, name }: Node): IconName {
 }
 
 /** In the place where editors have the menu, which can do the same. */
-function Tools({ node, onFill }: { node: Node; onFill?: () => void }) {
+function Tools({ node, onFill, canCopy }: { node: Node; onFill?: () => void; canCopy: boolean }) {
   const [isCopied, setCopied] = useState(false);
   useEffect(() => {
     if (!isCopied) return;
     const timer = setTimeout(() => setCopied(false), 1500);
     return () => clearTimeout(timer);
   }, [isCopied]);
+  if (!onFill && !canCopy) return null;
   const label = isCopied ? "Link copied" : `Copy link to ${node.name}`;
   return (
     <span className="actions copy" data-tool="">
@@ -82,9 +85,11 @@ function Tools({ node, onFill }: { node: Node; onFill?: () => void }) {
           <Icon name="full" />
         </button>
       )}
-      <button type="button" aria-label={label} title={label} onClick={async () => setCopied(await copyLink(node.url))}>
-        <Icon name={isCopied ? "done" : "link"} />
-      </button>
+      {canCopy && (
+        <button type="button" aria-label={label} title={label} onClick={async () => setCopied(await copyLink(node.url))}>
+          <Icon name={isCopied ? "done" : "link"} />
+        </button>
+      )}
     </span>
   );
 }
@@ -97,14 +102,14 @@ export function Row({ node }: { node: Node }) {
   const view = useContext(View) as View;
   const { desk, result } = view;
   const isCurrent = result.url === node.url;
-  const full = fullOf(node);
+  const full = view.features.full ? fullOf(node) : null;
   const onFill = full ? () => view.fill(full) : undefined;
   const isPublic = !node.state || (node.state.published && !node.state.edited);
   const cells = (
     <>
       <span className="summary">{node.summary}</span>
       <span className="detail">{!desk || isPublic || !node.state ? node.detail : <Status node={node} desk={desk} />}</span>
-      {desk && node.state ? <Menu node={node} desk={desk} onFill={onFill} /> : <Tools node={node} onFill={onFill} />}
+      {desk && node.state ? <Menu node={node} desk={desk} onFill={onFill} /> : <Tools node={node} onFill={onFill} canCopy={view.features.copyLink} />}
       {isCurrent && result.line !== null && <span className="match">{result.line}</span>}
     </>
   );

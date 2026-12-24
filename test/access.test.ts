@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { handle } from "../src/server/handler.ts";
 import { hashPassword, stretch } from "../src/auth/password.ts";
+import { setFeature } from "../src/content/changes.ts";
+import { featuresFor } from "../src/content/features.ts";
+import { snapshot } from "../src/content/tree.ts";
 import { addFile } from "../src/content/uploads.ts";
 import * as people from "../src/auth/people.ts";
 import { whoIs } from "../src/auth/sessions.ts";
@@ -118,4 +121,22 @@ test("pages are rendered once, until something changes or someone logs in", asyn
   assert.deepEqual([await ask("/", { cookie: "a=b" }), await ask("/no/"), await ask("/no/")], ["3", "4", "5"]);
   await create(platform, person("editor"), "new");
   assert.equal(await ask("/"), "6");
+});
+
+test("owners decide which parts of the site are there, and for whom", async () => {
+  const { platform, ask, login, cookieOf } = await setup();
+  const has = async (isLoggedIn: boolean) => featuresFor((await snapshot(platform.db)).settings, isLoggedIn).search;
+  const cookie = cookieOf(await login(A));
+  const search = async (headers = {}) => (await ask(`${A}/api/search?q=words`, { headers })).status;
+  const states = [];
+  for (const state of ["on", "team", "off"]) {
+    await setFeature(platform, person("owner"), "search", state);
+    states.push([state, await has(false), await has(true), await search(), await search({ cookie })]);
+  }
+  assert.deepEqual(states, [["on", true, true, 200, 200], ["team", false, true, 404, 200], ["off", false, false, 404, 404]]);
+  await assert.rejects(setFeature(platform, person("editor"), "search", "on"), /Only owners/);
+  await assert.rejects(setFeature(platform, person("owner"), "nothing", "on"), /no longer exists/);
+  await assert.rejects(setFeature(platform, person("owner"), "search", "maybe"), /no longer exists/);
+  // What nobody has set, or what an older version wrote, is as it was described.
+  assert.equal(featuresFor(new Map([["feature:search", "maybe"]]), false).search, true);
 });
