@@ -102,7 +102,7 @@ the container: `docker compose exec site node cli/site.ts invite editor`.
 
 Texts are [Portable Text](https://www.portabletext.org), in the database and in files. An export
 is a plain folder that can be imported again: `idea.note.json` is the note `idea`, `.folder.json`
-describes the folder it is in, and `.txt` and other files are as they are. A note has `attributes`
+describes the folder it is in, and other files are as they are. A note has `attributes`
 and `content`. The attributes `summary` and `date` appear in the list, and anything else is shown
 inside the note. `"published": false` marks a draft. `media/` at the top holds the images and
 videos that belong to texts: they have no place in the tree.

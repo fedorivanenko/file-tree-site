@@ -300,9 +300,6 @@ code {
 
 .prose > pre {
   overflow-x: auto;
-}
-
-.prose > pre:not(.text) {
   padding: var(--row) 2ch;
   background: var(--panel);
   color: var(--strong);

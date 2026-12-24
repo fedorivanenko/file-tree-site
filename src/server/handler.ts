@@ -1,6 +1,6 @@
 // The addresses that are not pages: login, apps, search, the feed and original files.
 import { asApp, handleAuth, whoIs } from "../auth/sessions.ts";
-import { canonical, isFileAddress, isPlain } from "../content/paths.ts";
+import { canonical, isFileAddress } from "../content/paths.ts";
 import { addPiece } from "../content/uploads.ts";
 import { Problem } from "../db/problem.ts";
 import { serveMcp } from "../mcp/server.ts";
@@ -34,7 +34,9 @@ async function handleFile(platform: Platform, request: Request, url: URL) {
   const raw = canonical(url.pathname);
   const person = await whoIs(platform, request);
   const item = await findOriginal(platform.db, person ? "drafts" : "public", raw);
-  if (!item || (item.kind === "note" && !isPlain(item.path))) return null;
+  if (!item) return null;
+  // An address from when it was a file.
+  if (item.kind === "note") return new Response(null, { status: 301, headers: { location: item.url } });
   const tag = `"${item.id}-${item.version}${person ? `-${item.edits}` : ""}"`;
   const headers = new Headers({
     "cache-control": "private, no-cache",
@@ -44,13 +46,9 @@ async function handleFile(platform: Platform, request: Request, url: URL) {
     "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
   });
   if (request.headers.get("if-none-match")?.includes(tag)) return new Response(null, { status: 304, headers });
-  if (item.kind === "note") {
-    headers.set("content-type", "text/plain; charset=utf-8");
-    return new Response(person ? (item.draft ?? item.source) : item.source, { headers });
-  }
   const mime = item.mime ?? "";
   const shown = SHOWN.test(mime);
-  headers.set("content-type", shown ? mime : "application/octet-stream");
+  headers.set("content-type", shown ? (mime === "text/plain" ? `${mime}; charset=utf-8` : mime) : "application/octet-stream");
   if (!shown) headers.set("content-disposition", "attachment");
   // Chrome's PDF viewer does not work inside a sandbox, and PDFs can't reach the site.
   if (mime === "application/pdf") headers.delete("content-security-policy");

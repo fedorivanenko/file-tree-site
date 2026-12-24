@@ -4,9 +4,9 @@ import { canChange, canManage, canPublish, type Person } from "../auth/roles.ts"
 import { Problem } from "../db/problem.ts";
 import { entry, moved as movedTable, passage, revision, setting } from "../db/schema.ts";
 import type { Db, Platform } from "../platform/types.ts";
-import { type Attribute, type Block, type Body, checkText, isBlank, readDocument, type Text, toBlock, writeDocument } from "./document.ts";
+import { type Attribute, type Block, checkText, type Document, isBlank, readDocument, toBlock } from "./document.ts";
 import { type Find, open, store } from "./links.ts";
-import { baseOf, checkPath, isPlain, type Kind, kindOf, nameOf, parentOf, urlOf } from "./paths.ts";
+import { baseOf, checkPath, type Kind, kindOf, nameOf, parentOf, urlOf } from "./paths.ts";
 import { isLive, mustFit, newEntry, newRevision, sizeOf, write } from "./store.ts";
 import { type Entry, finder, renderVersion, snapshot } from "./tree.ts";
 
@@ -57,13 +57,13 @@ function pathOf(folder: string, name: string, kind: Kind) {
 export async function create(
   { db }: Platform,
   person: Person,
-  { folder, name, kind, text }: { folder: string; name: string; kind: "folder" | "note"; text?: Text },
+  { folder, name, kind, text }: { folder: string; name: string; kind: "folder" | "note"; text?: Document },
 ) {
   const path = pathOf(await findFolder(db, folder), name, kind);
   if (!isText(kindOf(path))) throw new Problem(`Notes have no extension. Leave out ${name.slice(baseOf(name).length)}`);
   checkPath(path);
   if (text !== undefined) checkText(text);
-  const first = text ?? (isPlain(path) ? "" : { attributes: [], content: [toBlock(name, "h1")] });
+  const first = text ?? { attributes: [], content: [toBlock(name, "h1")] };
   const row = newEntry(person.name, path, store(await finder(db), path, first));
   await write(db, [db.insert(entry).values(row), db.insert(revision).values(newRevision(person.name, row.id, 1, row.source))], `${row.url} is already taken.`);
   return row;
@@ -75,7 +75,7 @@ export async function read({ db }: Platform, id: string) {
   return { text: open(await finder(db), path, draft ?? source), edits };
 }
 
-export type Saved = { saved: true; edits: number } | { saved: false; text: Text; html: string; edits: number; draftBy: string };
+export type Saved = { saved: true; edits: number } | { saved: false; text: Document; html: string; edits: number; draftBy: string };
 
 /** A draft that is replaced after this long is kept in the history. */
 const KEEP_AFTER = 10 * 60 * 1000;
@@ -98,17 +98,15 @@ const keepDraft = (db: Db, id: string, edits: number, { by, isDraft }: { by: str
 export async function saveDraft(
   { db }: Platform,
   person: Person,
-  { id, edits, text, keep = false }: { id: string; edits: number; text: Text; keep?: boolean },
+  { id, edits, text, keep = false }: { id: string; edits: number; text: Document; keep?: boolean },
 ): Promise<Saved> {
   const item = await find(db, id);
   return save(db, person, item, { edits, keep, next: mustFit(store(await finder(db), item.path, text)) });
 }
 
 /** The same without the attributes, which stay as they are. */
-export async function saveBody(platform: Platform, person: Person, { body, ...about }: { id: string; edits: number; body: Body; keep: boolean }) {
-  if (typeof body === "string") return saveDraft(platform, person, { ...about, text: body });
+export async function saveBody(platform: Platform, person: Person, { body, ...about }: { id: string; edits: number; body: Block[]; keep: boolean }) {
   const { text } = await read(platform, about.id);
-  if (typeof text === "string") throw new Problem("This text can't be read.");
   return saveDraft(platform, person, { ...about, text: { attributes: text.attributes, content: body } });
 }
 
@@ -152,7 +150,6 @@ export async function setAttribute(platform: Platform, person: Person, { id, nam
   if (!isRemoved) checkText({ attributes: [changed], content: [] });
   for (let tries = 0; tries < 5; tries++) {
     const { edits, text } = await read(platform, id);
-    if (typeof text === "string") throw new Problem("Text files have no attributes.");
     const { attributes, content } = text;
     const isKnown = attributes.some(([each]) => each === key);
     const next = isKnown ? attributes.map((each) => (each[0] === key ? changed : each)) : [...attributes, changed];
@@ -173,13 +170,13 @@ export async function reuse({ db }: Platform, person: Person, { id, version, edi
 /** Shows an entry to visitors, with the draft as its new text. */
 export async function publish({ db }: Platform, person: Person, id: string, edits: number) {
   if (!canPublish(person.role)) throw new Problem("Writers can't publish. Ask an editor.");
-  const { path, draft } = await find(db, id);
+  const { draft } = await find(db, id);
   if (draft === null) {
     const [shown] = await write(db, [db.update(entry).set({ published: true }).where(isAt(id, edits)).returning({ id: entry.id })]);
     if (!shown.length) throw new Problem(LATE);
     return;
   }
-  if (!isPlain(path)) checkText(readDocument(draft));
+  checkText(readDocument(draft));
   const [, written] = await write(db, [
     keepDraft(db, id, edits, { by: person.name, isDraft: false }),
     db
@@ -230,9 +227,8 @@ export async function move(platform: Platform, person: Person, id: string, folde
 /** Moves or renames an entry, at once and for everyone. Its old addresses lead to the new ones. */
 async function place({ db }: Platform, person: Person, item: Entry, folder: string, name: string) {
   const path = pathOf(folder, name, item.kind);
-  const isSameKind = kindOf(path) === item.kind && isPlain(path) === isPlain(item.path);
-  if (!isSameKind || (item.kind === "file" && !sameExtension(item.path, path))) {
-    throw new Problem(item.kind === "note" && !isPlain(item.path) ? "Notes have no extension." : "Keep the extension of the file.");
+  if (kindOf(path) !== item.kind || (item.kind === "file" && !sameExtension(item.path, path))) {
+    throw new Problem(item.kind === "note" ? "Notes have no extension." : "Keep the extension of the file.");
   }
   const placed = { name: nameOf(path), url: urlOf(path) };
   if (path === item.path) return placed;
@@ -280,7 +276,7 @@ function renew(find: Find<Entry>, path: string, stored: string) {
  * on the folder that the text is in. Before it moves, they get their targets.
  */
 function pinned(db: Db, find: Find<Entry>, { id, path, kind, source, draft, edits, version }: Entry) {
-  if (!isText(kind) || isPlain(path)) return [];
+  if (!isText(kind)) return [];
   const next = { source: renew(find, path, source), draft: draft === null ? null : renew(find, path, draft) };
   if (next.source === source && next.draft === draft) return [];
   // Not if someone has saved it in the meantime.

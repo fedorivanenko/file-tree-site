@@ -3,9 +3,8 @@
 // address after the id is from when it was written, and counts once the entry is
 // gone, for example after someone uploaded a new file in its place.
 // Everyone else, also the editor and exported files, only sees addresses.
-import { Problem } from "../db/problem.ts";
-import { type Document, readDocument, type Text, toDocument, writeDocument } from "./document.ts";
-import { encodePath, isPlain, parentOf } from "./paths.ts";
+import { type Document, readDocument, toDocument, writeDocument } from "./document.ts";
+import { encodePath, parentOf } from "./paths.ts";
 
 const PINNED = /^entry:([\w-]+)(\/[^#]*)/;
 
@@ -67,14 +66,8 @@ const rewrite = <T extends Part>(find: Find<Item>, path: string, part: T, write:
 export const openLinks = <T extends Part>(find: Find<Item>, path: string, part: T) => rewrite(find, path, part, ({ raw }) => raw);
 
 /** A text in the form that the database keeps. */
-export function store(find: Find<Item>, path: string, text: Text) {
-  if (isPlain(path)) {
-    if (typeof text !== "string") throw new Problem("This text can't be read.");
-    return text;
-  }
-  return writeDocument(rewrite(find, path, toDocument(text), ({ raw, item }) => (item ? `entry:${item.id}${raw}` : raw)));
-}
+export const store = (find: Find<Item>, path: string, text: Document) =>
+  writeDocument(rewrite(find, path, toDocument(text), ({ raw, item }) => (item ? `entry:${item.id}${raw}` : raw)));
 
 /** The opposite of `store`: a text as people edit and export it. */
-export const open = (find: Find<Item>, path: string, stored: string): Text =>
-  isPlain(path) ? stored : openLinks(find, path, readDocument(stored));
+export const open = (find: Find<Item>, path: string, stored: string): Document => openLinks(find, path, readDocument(stored));

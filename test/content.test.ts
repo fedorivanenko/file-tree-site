@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { eq } from "drizzle-orm";
-import { entry } from "../src/db/schema.ts";
+import { eq, sql } from "drizzle-orm";
+import { entry, revision } from "../src/db/schema.ts";
 import * as content from "../src/content/changes.ts";
 import { loadDraft, withPatch } from "../src/content/compare.ts";
 import { applyPatch } from "../src/content/patch.ts";
@@ -13,8 +13,9 @@ import { listMedia, removeMedium } from "../src/content/media.ts";
 import { addFile } from "../src/content/uploads.ts";
 import { exportTo, importFrom } from "../cli/transfer.ts";
 import { findMoved, findOriginal, findRowless, loadSite, renderFeed } from "../src/content/tree.ts";
-import { type Block, type Text, toBlock, writeDocument } from "../src/content/document.ts";
+import { type Block, type Document, toBlock, writeDocument } from "../src/content/document.ts";
 import { baseOf, isFileAddress } from "../src/content/paths.ts";
+import { handle } from "../src/server/handler.ts";
 import { create, createPlatform, person } from "./setup.ts";
 import { block, image, link, text } from "./text.ts";
 
@@ -130,15 +131,15 @@ test("names and metadata are checked", async () => {
   await assert.rejects(make("Login"), problem(/used by the site/));
   await assert.rejects(make("missing/x"), problem(/folder no longer exists/));
   const { id } = await make("a");
-  await assert.rejects(make("a.txt"), problem(/already taken/));
+  await assert.rejects(make("a.txt"), problem(/Leave out \.txt/));
   await assert.rejects(make("a/"), problem(/already taken/));
   let edits = 0;
-  const publishText = async (text: Text) => {
+  const publishText = async (text: Document) => {
     assert.ok((await content.saveDraft(platform, editor, { id, edits: edits++, text })).saved);
     await content.publish(platform, editor, id, edits);
   };
   await assert.rejects(publishText(text([], { date: "tomorrow" })), problem(/YYYY/));
-  for (const bad of ["words", { attributes: [["a", 1]], content: [] }, { attributes: [], content: [{ _type: "block" }] }] as unknown as Text[]) {
+  for (const bad of ["words", { attributes: [["a", 1]], content: [] }, { attributes: [], content: [{ _type: "block" }] }] as unknown as Document[]) {
     await assert.rejects(content.saveDraft(platform, editor, { id, edits, text: bad }), problem(/can't be read/));
   }
   await assert.rejects(make("idea.md"), problem(/Leave out \.md/));
@@ -161,7 +162,6 @@ test("attributes change one by one", async () => {
   assert.deepEqual([node.summary, node.detail], ["New one", "2026-12-23"]);
   assert.deepEqual(new Map(node.metadata), new Map([["With", '<a href="https://ok.example">Me</a>'], ["Date", "2026-12-23"]]));
   assert.equal(node.html, "<p>Text</p>");
-  await assert.rejects(content.setAttribute(platform, writer, { id: (await create(platform, editor, "b.txt")).id, name: "a", value: toBlock("b") }), problem(/no attributes/));
 });
 
 test("every kind of block has its element", async () => {
@@ -345,7 +345,7 @@ test("a file that a note shows has no row of its own for visitors", async () => 
   await create(platform, owner, "images/");
   const { id } = await create(platform, owner, "note");
   for (const name of ["text.png", "meta.png", "linked.png"]) await add("images/", name);
-  const publish = async (text: Text) => {
+  const publish = async (text: Document) => {
     const { edits } = (await loadSite(db, "drafts")).nodes.find((node) => node.id === id)?.state as { edits: number };
     await content.saveDraft(platform, owner, { id, edits, text });
     await content.publish(platform, owner, id, edits + 1);
@@ -454,8 +454,8 @@ test("an export can be imported again without changes", async () => {
   assert.equal(site.name, "My site");
   assert.deepEqual(site.nodes.map(({ path }) => path), ["log/", "log/2026-01-03-next", "log/2026-01-02-first", "log/dot.png", "plain.txt", "feed.xml"]);
   assert.match(renderFeed(site, "https://x.example"), /<link>https:\/\/x\.example\/log\/2026-01-02-first\/<\/link>/);
-  writeFileSync(path.join(source, "long.txt"), "x".repeat(1_000_001));
-  await assert.rejects(importFrom(platform, source, true), problem(/long\.txt: This text is too long/));
+  writeFileSync(path.join(source, "long.note.json"), file(["x".repeat(1_000_001)]));
+  await assert.rejects(importFrom(platform, source, true), problem(/long: This text is too long/));
   const target = path.join(directory, "out");
   await exportTo(platform, target);
   for (const [name, data] of Object.entries(files)) {
@@ -492,4 +492,25 @@ test("a patch updates a page to what a fresh one shows", async () => {
   await run(() => content.hide(platform, editor, note.id));
   await create(platform, editor, "elsewhere");
   assert.notEqual((await withPatch(db, async () => {})).patch.from, page.version);
+});
+
+test("texts that were .txt files become notes", async () => {
+  const { platform } = await createPlatform();
+  const { db } = platform;
+  const words = "  /\\\n /  \\ \"é\"";
+  const old = { url: "/a/sine/", kind: "note" as const, updatedAt: 0, updatedBy: "test", published: true };
+  await db.insert(entry).values([
+    { ...old, id: "a", path: "a/", url: "/a/", kind: "folder", source: JSON.stringify({ attributes: [], content: [] }) },
+    { ...old, id: "old", path: "a/sine.txt", source: words, draft: "new" },
+  ]);
+  await db.insert(revision).values({ entryId: "old", version: 1, source: words, savedAt: 0, savedBy: "test" });
+  const migration = readFileSync(path.join(import.meta.dirname, "../migrations/0005_only_notes.sql"), "utf8");
+  for (const statement of migration.split("--> statement-breakpoint")) await db.run(sql.raw(statement));
+  const node = (await loadSite(db, "public")).nodes.find(({ id }) => id === "old");
+  assert.deepEqual([node?.path, node?.url, node?.title], ["a/sine", "/a/sine/", "sine"]);
+  assert.equal(node?.html, "<pre><code>  /\\\n /  \\ &quot;é&quot;</code></pre>");
+  assert.match(await content.readVersion(platform, "old", 1), /é/);
+  assert.deepEqual((await content.read(platform, "old")).text.content.map(({ code }) => code), ["new"]);
+  const response = await handle(platform, new Request("https://site.example/a/sine.txt"), async () => new Response("page"));
+  assert.deepEqual([response.status, response.headers.get("location")], [301, "/a/sine/"]);
 });

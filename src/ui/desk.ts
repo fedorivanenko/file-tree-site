@@ -26,7 +26,7 @@ export type Desk = {
   addSaver: (save: () => Promise<boolean>) => () => void;
 };
 
-const isTextual = ({ kind }: Node) => kind === "folder" || kind === "note" || kind === "text";
+const isTextual = ({ kind }: Node) => kind === "folder" || kind === "note";
 
 /** The desk, which only is there in edit, and `stop`, which saves and closes what is open on it. */
 export function useDesk(site: SiteData, store: Store, place: Place, jump: () => void, showRow: (url: string) => void) {

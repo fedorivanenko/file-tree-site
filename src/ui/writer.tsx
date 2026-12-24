@@ -4,7 +4,7 @@ import { defineBehavior, effect } from "@portabletext/editor/behaviors";
 import { BehaviorPlugin, EditorRefPlugin, EventListenerPlugin, NodePlugin } from "@portabletext/editor/plugins";
 import { getFocusTextBlock } from "@portabletext/editor/selectors";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { type Block, type Body, isBlank, splitTitle, type Text } from "../content/document.ts";
+import { type Block, type Document, isBlank, splitTitle } from "../content/document.ts";
 import { definition } from "../content/schema.ts";
 import type { EditorNode, Node } from "../content/tree.ts";
 import { endOf, linkBehaviors, nodes, Shortcuts, Tools } from "./blocks.tsx";
@@ -18,7 +18,7 @@ import { describe, useUploads } from "./uploads.ts";
 
 type Props = {
   node: EditorNode;
-  text: Text;
+  text: Document;
   desk: Desk;
   className: string;
   /** The rendered text, until this one is ready. */
@@ -58,13 +58,9 @@ export default function Writer({ node, text, desk, className, children }: Props)
         else if (event.key === "Escape" && !event.nativeEvent.isComposing) (document.activeElement as HTMLElement | null)?.blur();
       }}
     >
-      {typeof start.body === "string" ? (
-        <Plain key={start.round} text={start.body} className={className} onWrite={draft.write} />
-      ) : (
-        <Rich key={start.round} body={start.body} {...{ node, desk, className }} onWrite={draft.write} save={draft.save}>
-          {children}
-        </Rich>
-      )}
+      <Rich key={start.round} body={start.body} {...{ node, desk, className }} onWrite={draft.write} save={draft.save}>
+        {children}
+      </Rich>
       {draft.problem && <Notice>{<Problem text={draft.problem} />}</Notice>}
     </div>
   );
@@ -72,33 +68,13 @@ export default function Writer({ node, text, desk, className, children }: Props)
 
 const Notice = ({ children }: { children: ReactNode }) => <div className="notice">{children}</div>;
 
-/** The text of a .txt file. */
-function Plain({ text, className, onWrite }: { text: string; className: string; onWrite: (text: string) => void }) {
-  return (
-    <div className={className}>
-      {/* biome-ignore lint/a11y/useSemanticElements: it looks like the text it replaces */}
-      <pre
-        className="text"
-        role="textbox"
-        aria-multiline="true"
-        tabIndex={0}
-        contentEditable="plaintext-only"
-        suppressContentEditableWarning
-        onInput={(event) => onWrite(event.currentTarget.textContent ?? "")}
-      >
-        {text}
-      </pre>
-    </div>
-  );
-}
-
 type RichProps = {
   /** Only what it starts with counts. */
   body: Block[];
   node: Node;
   desk: Desk;
   className: string;
-  onWrite: (body: Body) => void;
+  onWrite: (body: Block[]) => void;
   save: () => Promise<unknown>;
   /** Shown until the editor is ready, so that the page doesn't jump. */
   children: ReactNode;

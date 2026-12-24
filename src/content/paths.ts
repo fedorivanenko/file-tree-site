@@ -5,10 +5,8 @@ export const VIDEO = /\.(mp4|m4v|webm|mov)$/i;
 /** Digits after a dot are part of a name, like in "v1.2". */
 const EXTENSION = /\.(?!\d+$)[a-z\d]+$/i;
 
-/** Notes of plain text, without attributes. */
-export const isPlain = (path: string) => /\.txt$/i.test(path);
-/** Any other note has no extension, which is how it differs from a file. */
-const isNote = (path: string) => isPlain(path) || !EXTENSION.test(path);
+/** Notes have no extension, which is how they differ from files. */
+const isNote = (path: string) => !EXTENSION.test(path);
 
 /** Whether an address is that of an original file. Everything else opens in the tree. */
 export const isFileAddress = (pathname: string) => EXTENSION.test(pathname);
@@ -39,7 +37,7 @@ export const encodePath = (path: string) => path.split("/").map(encodeURICompone
 /** Notes, images and videos open inside the tree, at their name without its extension. */
 export function urlOf(path: string) {
   if (isMedia(path)) return `/${encodePath(path)}`;
-  if (isPlain(path) || IMAGE.test(path) || VIDEO.test(path)) return `/${encodePath(path.replace(/\.[^.]+$/, "/"))}`;
+  if (IMAGE.test(path) || VIDEO.test(path)) return `/${encodePath(path.replace(/\.[^.]+$/, "/"))}`;
   return `/${encodePath(path)}${kindOf(path) === "note" ? "/" : ""}`;
 }
 

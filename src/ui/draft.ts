@@ -1,7 +1,7 @@
 // A text that saves itself while someone is typing.
 import { useEffect, useLayoutEffect, useState } from "react";
 import type { Saved } from "../content/changes.ts";
-import { type Body, bodyOf, type Text } from "../content/document.ts";
+import type { Block, Document } from "../content/document.ts";
 import type { EditorNode } from "../content/tree.ts";
 import type { Commands } from "./commands.ts";
 
@@ -10,19 +10,20 @@ const SAVE_AFTER = 800;
 const RETRY_AFTER = 5000;
 
 type Conflict = Extract<Saved, { saved: false }>;
-const isSame = (a: Body, b: Body) => a === b || JSON.stringify(a) === JSON.stringify(b);
-export function useDraft({ id, state }: EditorNode, text: Text, saveBody: Commands["saveBody"]) {
+const isSame = (a: Block[], b: Block[]) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+export function useDraft({ id, state }: EditorNode, text: Document, saveBody: Commands["saveBody"]) {
   /** What the editor starts with. It starts again when `round` changes. */
-  const [start, setStart] = useState(() => ({ body: bodyOf(text), round: 0 }));
+  const [start, setStart] = useState(() => ({ body: text.content, round: 0 }));
   const [problem, setProblem] = useState<string | null>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
   /** What the timers and requests need, which outlive a render. */
   const [work] = useState(() => ({
-    body: bodyOf(text),
+    body: text.content,
     /** The last one that the server has. */
-    saved: bodyOf(text),
+    saved: text.content,
     /** The same as the server gave it back, where links can be written in another way. */
-    known: bodyOf(text),
+    known: text.content,
     edits: state.edits,
     keep: false,
     isBlocked: false,
@@ -30,7 +31,7 @@ export function useDraft({ id, state }: EditorNode, text: Text, saveBody: Comman
     timer: 0,
   }));
 
-  const restart = (body: Body) => {
+  const restart = (body: Block[]) => {
     Object.assign(work, { body, saved: body, known: body });
     setStart(({ round }) => ({ body, round: round + 1 }));
   };
@@ -47,7 +48,7 @@ export function useDraft({ id, state }: EditorNode, text: Text, saveBody: Comman
     const { value } = result;
     if (!value.saved) {
       // Only an attribute was changed in the meantime. That is no conflict.
-      if (isSame(bodyOf(value.text), work.known)) {
+      if (isSame(value.text.content, work.known)) {
         work.edits = value.edits;
         return send();
       }
@@ -55,7 +56,7 @@ export function useDraft({ id, state }: EditorNode, text: Text, saveBody: Comman
       setConflict(value);
       return false;
     }
-    Object.assign(work, { saved: body, known: value.text === null ? body : bodyOf(value.text), edits: value.edits, keep: false });
+    Object.assign(work, { saved: body, known: value.text === null ? body : value.text.content, edits: value.edits, keep: false });
     return true;
   };
 
@@ -71,7 +72,7 @@ export function useDraft({ id, state }: EditorNode, text: Text, saveBody: Comman
     return isDone && (work.body === work.saved || save());
   };
 
-  const write = (next: Body) => {
+  const write = (next: Block[]) => {
     work.body = next;
     // Not started again with every key, or it would wait for a pause.
     if (!work.timer) work.timer = window.setTimeout(save, SAVE_AFTER);
@@ -79,7 +80,7 @@ export function useDraft({ id, state }: EditorNode, text: Text, saveBody: Comman
 
   const resolve = (choice: "mine" | "theirs") => {
     if (!conflict) return;
-    const theirs = bodyOf(conflict.text);
+    const theirs = conflict.text.content;
     Object.assign(work, { edits: conflict.edits, isBlocked: false });
     setConflict(null);
     if (choice === "theirs") return restart(theirs);
@@ -92,11 +93,11 @@ export function useDraft({ id, state }: EditorNode, text: Text, saveBody: Comman
   // The text was changed somewhere else: in the history, or by someone else.
   useLayoutEffect(() => {
     if (work.sending || work.isBlocked) return;
-    const isKnown = isSame(bodyOf(text), work.known);
+    const isKnown = isSame(text.content, work.known);
     // Or only an attribute was, and the text goes on from there.
     if (isKnown || work.body === work.saved) work.edits = state.edits;
     if (isKnown || work.body !== work.saved) return;
-    restart(bodyOf(text));
+    restart(text.content);
   });
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: once for every entry; `save` only uses `work`

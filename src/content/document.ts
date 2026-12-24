@@ -19,11 +19,6 @@ export type Block = {
 /** `summary` and `date` are used by listings; any other name is shown as written. */
 export type Attribute = [name: string, value: Block];
 export type Document = { attributes: Attribute[]; content: Block[] };
-/** What an entry says. A .txt file is only words; everything else is a document. */
-export type Text = string | Document;
-/** A text without its attributes, which are saved one by one. */
-export type Body = string | Block[];
-export const bodyOf = (text: Text): Body => (typeof text === "string" ? text : text.content);
 
 const newKey = () => crypto.randomUUID().slice(0, 8);
 
@@ -86,9 +81,7 @@ export const splitTitle = (content: Block[]) => {
 };
 
 /** Checks what visitors are about to get. */
-export function checkText(text: Text) {
-  if (typeof text === "string") return;
-  const { attributes } = text;
+export function checkText({ attributes }: Document) {
   for (const [at, [name, value]] of attributes.entries()) {
     if (!name.trim()) throw new Problem("Every attribute needs a name.");
     if (name === "published") throw new Problem("Use publish or hide instead of an attribute called published.");

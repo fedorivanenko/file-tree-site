@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { Problem } from "../db/problem.ts";
 import { entry, revision } from "../db/schema.ts";
 import type { Platform } from "../platform/types.ts";
-import { type Text, checkText } from "./document.ts";
+import { checkText, type Document } from "./document.ts";
 import { open, store } from "./links.ts";
 import { checkPath, kindOf, urlOf } from "./paths.ts";
 import { isLive, newEntry, newRevision, write } from "./store.ts";
@@ -12,7 +12,7 @@ import { finder } from "./tree.ts";
 type Data = Pick<Platform, "db" | "files">;
 type File = { data: Uint8Array<ArrayBuffer>; mime: string; width?: number; height?: number };
 /** `text` is what folders and notes have, and `file` everything else. */
-export type Item = { path: string; published: boolean; text?: Text; file?: File };
+export type Item = { path: string; published: boolean; text?: Document; file?: File };
 
 /** Everything outside the trash: published texts, and drafts of what was never published. */
 export async function readAll({ db, files }: Data) {

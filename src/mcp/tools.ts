@@ -2,9 +2,9 @@
 import { z } from "zod";
 import type { Person } from "../auth/roles.ts";
 import * as content from "../content/changes.ts";
-import { type Attribute, type Document, type Text, textOf, toBlock } from "../content/document.ts";
+import { type Attribute, type Document, textOf, toBlock } from "../content/document.ts";
 import { fromMarkdown, lineFromMarkdown, toMarkdown } from "../content/markdown.ts";
-import { canonical, isPlain } from "../content/paths.ts";
+import { canonical } from "../content/paths.ts";
 import { type EditorNode, loadSite } from "../content/tree.ts";
 import { Problem } from "../db/problem.ts";
 import type { Platform } from "../platform/types.ts";
@@ -36,7 +36,7 @@ const attributes = z
 
 const statusOf = ({ published, edited }: EditorNode["state"]) => (published ? (edited ? "published, with changes that are not" : "published") : "draft");
 
-const markdownOf = (text: Text) => (typeof text === "string" ? text : toMarkdown(text.content));
+const markdownOf = (text: Document) => toMarkdown(text.content);
 
 /** A note without a heading would have no title. */
 function documentFrom(name: string, markdown: string, values: Record<string, string>): { text: Document; lost: string[] } {
@@ -85,9 +85,9 @@ export function createTools(platform: Platform, person: Person, origin: string):
   });
   const saved = (at: string, lost: string[] = []) => [`Saved as a draft at ${origin}${at} which people see there in edit mode.`, ...lost];
 
-  async function writeText(node: EditorNode, text: Text, markdown: string, edits: number) {
-    const { content: blocks, lost } = typeof text === "string" ? { content: [], lost: [] } : fromMarkdown(markdown, text.content);
-    const result = await content.saveBody(platform, app, { id: node.id, edits, body: typeof text === "string" ? markdown : blocks, keep: false });
+  async function writeText(node: EditorNode, text: Document, markdown: string, edits: number) {
+    const { content: blocks, lost } = fromMarkdown(markdown, text.content);
+    const result = await content.saveBody(platform, app, { id: node.id, edits, body: blocks, keep: false });
     if (!result.saved) throw new Problem(`${result.draftBy} changed this text in the meantime, so nothing was saved. Read it again first.`);
     return saved(node.url, lost);
   }
@@ -140,7 +140,7 @@ export function createTools(platform: Platform, person: Person, origin: string):
       input: z.object({ address }),
       run: async ({ address }) => {
         const { node, text } = await findText(address);
-        const values = typeof text === "string" ? {} : Object.fromEntries(text.attributes.map(([name, value]) => [name, toMarkdown([value])]));
+        const values = Object.fromEntries(text.attributes.map(([name, value]) => [name, toMarkdown([value])]));
         return [JSON.stringify({ ...about(node), summary: undefined, edits: node.state.edits, attributes: values }), markdownOf(text)];
       },
     }),
@@ -159,8 +159,7 @@ export function createTools(platform: Platform, person: Person, origin: string):
       run: async ({ folder, name, kind, markdown, attributes }) => {
         const parent = await find(folder);
         if (parent.kind !== "folder") throw new Problem(`${parent.url} is not a folder.`);
-        const isWords = kind === "note" && isPlain(name);
-        const { text, lost } = isWords ? { text: markdown, lost: [] } : documentFrom(name, markdown, attributes);
+        const { text, lost } = documentFrom(name, markdown, attributes);
         const { url } = await content.create(platform, app, { folder: parent.id, name, kind, text });
         return saved(url, lost);
       },

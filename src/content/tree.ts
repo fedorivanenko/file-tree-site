@@ -1,8 +1,8 @@
 // Reads the entries from the database and turns them into what a page shows.
-import { type Attribute, type Block, type Document, readDocument, splitTitle, type Text, textOf } from "./document.ts";
+import { type Attribute, type Block, type Document, readDocument, splitTitle, textOf } from "./document.ts";
 import { createFind, type Find, open, rawOf } from "./links.ts";
-import { createRenderer, escape, passagesOf, renderMedia, renderText, type Resolve } from "./render.ts";
-import { encodePath, IMAGE, isPlain, nameOf, parentOf, urlOf, VIDEO } from "./paths.ts";
+import { createRenderer, escape, passagesOf, renderMedia, type Resolve } from "./render.ts";
+import { encodePath, IMAGE, nameOf, parentOf, urlOf, VIDEO } from "./paths.ts";
 import type { Db } from "../platform/types.ts";
 import { entry, moved } from "../db/schema.ts";
 import { isLive, sizeOf } from "./store.ts";
@@ -12,11 +12,10 @@ export type Entry = typeof entry.$inferSelect;
 
 type Common = {
   id: string;
-  /** A "text" is a .txt file, without attributes. */
-  kind: "folder" | "note" | "text" | "image" | "video" | "file";
+  kind: "folder" | "note" | "image" | "video" | "file";
   path: string;
   url: string;
-  /** The address of the original file. Folders and notes have none, but plain texts do. */
+  /** The address of the original file. Folders and notes have none. */
   raw: string | null;
   /** The address of the folder around it. */
   parent: string;
@@ -39,7 +38,7 @@ export type State = {
   /** Counts the saves of the draft; see changes.ts. */
   edits: number;
   /** The text as it is written, with its attributes. Files have none, nor do texts that can't be read. */
-  text: Text | null;
+  text: Document | null;
 };
 /** The types can't be mixed up, so a draft can't end up in what visitors get. */
 export type PublicNode = Common & { state?: undefined };
@@ -147,7 +146,7 @@ function readSafely(source: string): Document {
   }
 }
 
-function openSafely(find: Find<Entry>, { path, kind, source }: Entry): Text | null {
+function openSafely(find: Find<Entry>, { path, kind, source }: Entry): Document | null {
   if (kind !== "folder" && kind !== "note") return null;
   try {
     return open(find, path, source);
@@ -156,14 +155,12 @@ function openSafely(find: Find<Entry>, { path, kind, source }: Entry): Text | nu
   }
 }
 
-/** `text` is what plain text files have instead of the rest. */
 export function describe({ path, kind, source }: Pick<Entry, "path" | "kind" | "source">) {
   const name = nameOf(path).replace(/\/$/, "");
-  const isText = kind === "note" && isPlain(path);
-  if (isText || kind === "file" || kind === "media") return { title: name, attributes: [] as Attribute[], content: [] as Block[], text: isText ? source : null };
+  if (kind === "file" || kind === "media") return { title: name, attributes: [] as Attribute[], content: [] as Block[] };
   const { attributes, content } = readSafely(source);
   const [heading] = kind === "folder" ? splitTitle(content).title : content.filter(({ style }) => style === "h1");
-  return { title: (heading && textOf(heading)) || name || "Untitled", attributes, content: kind === "folder" ? splitTitle(content).rest : content, text: null };
+  return { title: (heading && textOf(heading)) || name || "Untitled", attributes, content: kind === "folder" ? splitTitle(content).rest : content };
 }
 
 export const passagesOfEntry = (row: Entry) => (row.kind === "file" ? [] : passagesOf(describe(row)));
@@ -188,7 +185,6 @@ export const finder = async (db: Db): Promise<Find<Entry>> => (await build(db, "
 
 /** Any version of a text with its attributes, for people who are logged in. */
 export async function renderVersion(db: Db, path: string, source: string) {
-  if (isPlain(path)) return renderText(source);
   const find = await finder(db);
   const { attributes, content } = readDocument(source);
   const render = createRenderer((href) => find(path, href));
@@ -249,22 +245,20 @@ function buildSite<N extends Node>({ settings, moved: before }: Snapshot, entrie
     };
 
   const toNode = (item: Entry, depth: number): N => {
-    const { title, attributes, content, text } = described.get(item) ?? describe(item);
+    const { title, attributes, content } = described.get(item) ?? describe(item);
     const { summary = "", date } = Object.fromEntries(attributes.map(([key, value]) => [key, textOf(value)]));
     const media = item.kind !== "file" ? null : IMAGE.test(item.path) ? "image" : VIDEO.test(item.path) ? "video" : null;
     const render = createRenderer(resolver(item.path));
     const html = media
       ? renderMedia(toTarget(item), title)
-      : text !== null
-        ? renderText(text)
-        : // Only the front page has no row for its title.
-          (item.path ? "" : `<h1>${escape(title)}</h1>`) + render.text(content);
+      : // Only the front page has no row for its title.
+        (item.path ? "" : `<h1>${escape(title)}</h1>`) + render.text(content);
     const node: Common = {
       id: item.id,
-      kind: media ?? (text !== null ? "text" : (item.kind as "folder" | "note" | "file")),
+      kind: media ?? (item.kind as "folder" | "note" | "file"),
       path: item.path,
       url: item.url,
-      raw: item.kind === "folder" || (item.kind === "note" && text === null) ? null : `/${encodePath(item.path)}`,
+      raw: item.kind === "folder" || item.kind === "note" ? null : `/${encodePath(item.path)}`,
       parent: `/${encodePath(parentOf(item.path))}`,
       depth,
       name: nameOf(item.path),
@@ -316,7 +310,7 @@ function withoutEmbedded<N extends Node>(nodes: N[], embedded: Set<string>) {
   return nodes
     .toReversed()
     .filter(({ id, kind, path, parent, html }) => {
-      const isShown = kind === "folder" ? html !== "" || parents.has(`/${encodePath(path)}`) : kind === "note" || kind === "text" || !embedded.has(id);
+      const isShown = kind === "folder" ? html !== "" || parents.has(`/${encodePath(path)}`) : kind === "note" || !embedded.has(id);
       if (isShown) parents.add(parent);
       return isShown;
     })

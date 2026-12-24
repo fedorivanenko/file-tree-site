@@ -5,7 +5,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { whoIs } from "../auth/sessions.ts";
 import * as content from "../content/changes.ts";
-import { type Block, type Body, isBlock } from "../content/document.ts";
+import { type Block, isBlock } from "../content/document.ts";
 import * as media from "../content/media.ts";
 import * as uploads from "../content/uploads.ts";
 import * as people from "../auth/people.ts";
@@ -76,7 +76,7 @@ export const createEntry = post
   );
 
 export const saveBody = post
-  .validator((data: { id: string; edits: number; body: Body; keep: boolean }) => {
+  .validator((data: { id: string; edits: number; body: Block[]; keep: boolean }) => {
     // What is in the text is checked where it is stored.
     fields({ id: "string", edits: "number", keep: "boolean" })(data);
     return data;

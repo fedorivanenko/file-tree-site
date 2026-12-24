@@ -63,7 +63,7 @@ const Icon = ({ name }: { name: keyof typeof icons }) => (
 
 function iconOf({ kind, name }: Node): keyof typeof icons {
   if (kind === "image") return "image";
-  if (kind === "note" || kind === "text") return "document";
+  if (kind === "note") return "document";
   if (kind === "video") return "movie";
   return /\.(json|csv|xml|ya?ml)$/i.test(name) ? "data" : "code";
 }
@@ -201,7 +201,7 @@ function Attributes({ node, desk, isOpen }: { node: EditorNode; desk: Desk; isOp
   // Only notes and folders have more than a name.
   const isDocument = node.kind === "folder" || node.kind === "note";
   const { text } = node.state;
-  const written = (text === null || typeof text === "string" ? [] : text.attributes).filter(([key]) => key && key !== "summary");
+  const written = (text?.attributes ?? []).filter(([key]) => key && key !== "summary");
   return (
     <dl className="metadata">
       <div className="own">

@@ -1,7 +1,7 @@
 // What people who edit can do with entries. Every command answers with a Result,
 // and the page shows what it did by then. Nobody else has to save first, count
 // edits or read the tree again.
-import type { Block, Body } from "../content/document.ts";
+import type { Block } from "../content/document.ts";
 import type { Patch } from "../content/patch.ts";
 import type { EditorNode, Node } from "../content/tree.ts";
 import * as api from "../server/api.ts";
@@ -73,7 +73,7 @@ export function createCommands({ store, place, panels, saveAll, jump, showRow }:
       return result;
     },
     /** `edits` is what the person started from. Also answers with the text as the server has it now. */
-    saveBody: async (id: string, edits: number, body: Body, keep: boolean) => {
+    saveBody: async (id: string, edits: number, body: Block[], keep: boolean) => {
       const result = await store.change(() => api.saveBody({ data: { id, edits, body, keep } }));
       if (!result.ok) return result;
       const { value } = result;

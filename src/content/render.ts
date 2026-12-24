@@ -83,17 +83,9 @@ export function createRenderer(resolve: Resolve) {
   };
 }
 
-export function renderText(body: string) {
-  const html = escape(body).replace(
-    /https?:\/\/[^\s<]+|[\w.+-]+@[\w-]+\.[\w.-]+\w/g,
-    (match) => `<a href="${match.startsWith("http") ? match : `mailto:${match}`}">${match}</a>`,
-  );
-  return `<pre class="text">${html}</pre>`;
-}
-
 const SHORTEST = 40;
 
-/** Without the runs of symbols that text files use for drawings. */
+/** Without runs of symbols, as in drawings. */
 const legible = (text: string) => text.replace(/(?<!\S)[^\p{L}\p{N}\s]+(?!\S)\s*/gu, "");
 
 const tidy = (text: string) => text.replace(/\s+/g, " ").trim();
@@ -103,10 +95,9 @@ const tidy = (text: string) => text.replace(/\s+/g, " ").trim();
  * its paragraphs and list items. The page finds them again by their text.
  * Fragments say too little on their own and would match almost anything.
  */
-export function passagesOf({ title, text, attributes, content }: { title: string; text: string | null } & Document) {
+export function passagesOf({ title, attributes, content }: { title: string } & Document) {
   const [summary] = attributes.filter(([name]) => name === "summary").map(([, value]) => textOf(value));
-  const texts =
-    text !== null ? [tidy(text)] : content.filter(({ _type, style }) => _type === "block" && !/^h\d$/.test(style ?? "")).map((block) => tidy(textOf(block)));
+  const texts = content.filter(({ _type, style }) => _type === "block" && !/^h\d$/.test(style ?? "")).map((block) => tidy(textOf(block)));
   return [
     ...(summary ? [{ text: "", content: `${title}. ${summary}` }] : []),
     ...texts
