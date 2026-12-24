@@ -1,188 +1,184 @@
-// A line on the page that turns into a field when someone clicks it.
-import { type KeyboardEvent, lazy, type MouseEvent, type ReactNode, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+// Lines of an entry that people can write in: its name, summary and attributes.
+// They save themselves when someone leaves them.
+import { lazy, type ReactNode, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type Block, toBlock } from "../content/document.ts";
 import { baseOf } from "../content/paths.ts";
 import type { Result } from "../server/api.ts";
 import { useAction } from "./action.ts";
-import { isPlainClick, placeCursor, saving, summonKeyboard } from "./input.ts";
+import type { Desk } from "./desk.ts";
 import { Problem } from "./problem.tsx";
-import type { Start } from "./writer.tsx";
 
-/** Set while someone writes, with the place that was clicked, if any. */
-type Writing = { at: Start } | null;
+/** The page has the new value by the time this answers. */
+type Save<T> = (value: T) => Promise<Result<unknown>>;
 
-/** What opens a line: a click, or Enter once it has the focus. */
-const opens = (open: (writing: Writing) => void) => ({
-  "data-editable": "",
-  tabIndex: 0,
-  onClick: (event: MouseEvent) => {
-    if (isPlainClick(event)) open({ at: { x: event.clientX, y: event.clientY } });
-  },
-  onKeyDown: (event: KeyboardEvent) => {
-    if (event.key !== "Enter" || event.target !== event.currentTarget) return;
-    event.preventDefault();
-    open({ at: null });
-  },
-});
+/** Lets the desk save something before it does anything else. `save` answers with false if that failed. */
+export function useSaver(desk: Desk, save: () => Promise<boolean>) {
+  const latest = useRef(save);
+  latest.current = save;
+  const { addSaver } = desk;
+  useEffect(() => addSaver(() => latest.current()), [addSaver]);
+}
 
-type Props = {
+/** Saves one line. `read` answers with null if there is nothing new in it. */
+export function useLine<T>(desk: Desk, read: () => T | null, onSave: Save<T>) {
+  const { busy, problem, setProblem, run } = useAction();
+  const sending = useRef<Promise<boolean> | null>(null);
+  const save = async (): Promise<boolean> => {
+    while (sending.current) await sending.current;
+    const next = read();
+    if (next === null) return true;
+    sending.current = run(() => onSave(next)).then((result) => result !== undefined);
+    const isSaved = await sending.current;
+    sending.current = null;
+    return isSaved;
+  };
+  useSaver(desk, save);
+  return { busy, problem, setProblem, save };
+}
+
+type FieldProps = {
+  desk: Desk;
   name: string;
   value: string;
-  /** The page has the new value by the time this answers. */
-  onSave: (value: string) => Promise<Result<unknown>>;
+  onSave: Save<string>;
   /** Starts writing without a click, with the name selected but not its extension. */
   isStarted?: boolean;
   onClose?: () => void;
 };
 
 /** One line of plain text. */
-export function Field({ name, value, onSave, isStarted = false, onClose }: Props) {
-  const { problem, setProblem, run } = useAction();
-  const [writing, setWriting] = useState<Writing>(null);
-  const [busy, setBusy] = useState(false);
+export function Field({ desk, name, value, onSave, isStarted = false, onClose }: FieldProps) {
   const field = useRef<HTMLSpanElement>(null);
-  const isOver = useRef(false);
+  // React only writes the first one; after that the text belongs to the person in it.
+  const [first] = useState(value);
+  /** What the server has, as it was written. It can answer with something else, like a name with its extension. */
+  const saved = useRef(value);
+  const { busy, problem, setProblem, save } = useLine(
+    desk,
+    () => {
+      const text = (field.current?.textContent ?? "").replace(/\s+/g, " ").trim();
+      return text === value || text === saved.current ? null : text;
+    },
+    async (next) => {
+      const result = await onSave(next);
+      if (result.ok) saved.current = next;
+      return result;
+    },
+  );
+
+  const show = () => {
+    saved.current = value;
+    if (field.current && field.current.textContent !== value) field.current.textContent = value;
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when there is a new value
+  useLayoutEffect(() => {
+    if (document.activeElement !== field.current) show();
+  }, [value]);
 
   useLayoutEffect(() => {
-    if (isStarted) setWriting({ at: null });
+    const { current } = field;
+    if (!isStarted || !current) return;
+    current.focus({ preventScroll: true });
+    // The menu of a row can be far from the name inside.
+    current.scrollIntoView({ block: "center" });
+    const text = current.firstChild;
+    if (text) getSelection()?.setBaseAndExtent(text, 0, text, baseOf(current.textContent ?? "").length);
   }, [isStarted]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when someone starts writing
-  useLayoutEffect(() => {
-    if (!writing || !field.current) return;
-    isOver.current = false;
-    field.current.focus({ preventScroll: true });
-    placeCursor(field.current, writing.at);
-    if (!isStarted) return;
-    // The menu of a row can be far from the name inside.
-    field.current.scrollIntoView({ block: "center" });
-    const text = field.current.firstChild;
-    if (text) getSelection()?.setBaseAndExtent(text, 0, text, baseOf(value).length);
-  }, [writing]);
-
-  const close = () => {
-    isOver.current = true;
-    saving.now = Promise.resolve(true);
-    setProblem(null);
-    setBusy(false);
-    setWriting(null);
-    onClose?.();
+  const leave = async () => {
+    if (!(await save())) return;
+    // Spaces that were not saved, or the extension that was left out.
+    if (document.activeElement !== field.current && saved.current === value) show();
+    if (isStarted) onClose?.();
   };
-  const stop = async () => {
-    // Leaving the field with a key also takes the focus away.
-    if (isOver.current) return;
-    const next = (field.current?.textContent ?? "").replace(/\s+/g, " ").trim();
-    if (next === value) return close();
-    isOver.current = true;
-    setBusy(true);
-    const request = run(() => onSave(next));
-    saving.now = request;
-    if (await request) return close();
-    isOver.current = false;
-    setBusy(false);
-    field.current?.focus();
-  };
-
-  if (!writing) {
-    return (
-      <span key="read" className="field-value" data-placeholder={value ? undefined : name} {...opens(setWriting)}>
-        {value}
-      </span>
-    );
-  }
   return (
     <>
       {/* biome-ignore lint/a11y/useSemanticElements: an input can't break into lines like the text around it */}
       <span
-        key="write"
         ref={field}
         className="field-value"
         data-field=""
+        data-placeholder={name}
         role="textbox"
         tabIndex={0}
         aria-label={name}
         aria-busy={busy}
         contentEditable="plaintext-only"
         suppressContentEditableWarning
-        spellCheck
+        spellCheck={name !== "name"}
         enterKeyHint="done"
-        onBlur={stop}
+        onBlur={leave}
         onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing) return;
-          if (event.key !== "Enter" && event.key !== "Escape") return;
+          if (event.nativeEvent.isComposing || (event.key !== "Enter" && event.key !== "Escape")) return;
           event.preventDefault();
           // What can't be saved must not keep anyone here.
-          if (event.key === "Escape" && problem) close();
-          else stop();
+          if (event.key === "Escape" && problem) {
+            show();
+            setProblem(null);
+          }
+          event.currentTarget.blur();
         }}
       >
-        {value}
+        {first}
       </span>
       {problem && <Problem text={problem} />}
     </>
   );
 }
 
-const LineWriter = lazy(() => import("./writer.tsx").then((module) => ({ default: module.LineWriter })));
+const LineWriter = lazy(() => import("./line-writer.tsx"));
 
-/** The value of an attribute, which can have links. */
-export function Value({ name, value, onSave, children }: { name: string; value: Block; onSave: (value: Block) => Promise<Result<unknown>>; children: ReactNode }) {
-  const { problem, setProblem, run } = useAction();
-  const [writing, setWriting] = useState<Writing>(null);
-  const close = () => {
-    saving.now = Promise.resolve(true);
-    setProblem(null);
-    setWriting(null);
-  };
-  const save = async (next: Block) => {
-    const request = run(() => onSave(next));
-    saving.now = request;
-    if (!(await request)) return false;
-    close();
-    return true;
-  };
-  if (!writing) {
-    return (
-      <span
-        className="field-value"
-        {...opens((next) => {
-          summonKeyboard();
-          setWriting(next);
-        })}
-      >
-        {children}
-      </span>
-    );
-  }
+type ValueProps = {
+  desk: Desk;
+  name: string;
+  value: Block;
+  onSave: Save<Block>;
+  /** Whether its entry is open. */
+  isOpen: boolean;
+  children: ReactNode;
+};
+
+/** The value of an attribute, which can have links. An editor as soon as its entry is open. */
+export function Value({ isOpen, children, ...line }: ValueProps) {
+  const [isLive, setLive] = useState(false);
+  useEffect(() => {
+    if (isOpen) setLive(true);
+  }, [isOpen]);
   return (
-    <>
-      <Suspense fallback={children}>
-        <LineWriter name={name} value={value} start={writing.at} hasFailed={problem !== null} onSave={save} onClose={close}>
-          {children}
-        </LineWriter>
-      </Suspense>
-      {problem && <Problem text={problem} />}
-    </>
+    <div className="line" data-field="">
+      {isLive ? (
+        <Suspense fallback={children}>
+          <LineWriter {...line}>{children}</LineWriter>
+        </Suspense>
+      ) : (
+        children
+      )}
+    </div>
   );
 }
 
 /** The last line of the attributes, for adding one. */
-export function NewAttribute({ onSave }: { onSave: (name: string, value: Block) => Promise<Result<unknown>> }) {
-  const { busy, problem, setProblem, run } = useAction();
+export function NewAttribute({ desk, onSave }: { desk: Desk; onSave: (name: string, value: Block) => Promise<Result<unknown>> }) {
   const [text, setText] = useState<string | null>(null);
+  const [, name = "", value = ""] = /^([^:]+):(.+)$/s.exec(text ?? "")?.map((part) => part.trim()) ?? [];
+  const isWhole = name !== "" && value !== "";
+  const { problem, setProblem, save } = useLine(
+    desk,
+    () => (isWhole ? { name, value } : null),
+    async (next) => {
+      const result = await onSave(next.name, toBlock(next.value));
+      if (result.ok) setText(null);
+      return result;
+    },
+  );
   const stop = () => {
     setText(null);
     setProblem(null);
   };
-  const [, name = "", value = ""] = /^([^:]+):(.+)$/s.exec(text ?? "")?.map((part) => part.trim()) ?? [];
-  const isWhole = name !== "" && value !== "";
-  const add = async () => {
-    if (busy) return;
-    if (!text?.trim()) return stop();
-    if (!isWhole) return setProblem("Write it as name: value");
-    const request = run(() => onSave(name, toBlock(value)));
-    saving.now = request;
-    if (await request) stop();
+  const add = () => {
+    if (isWhole) save();
+    else if (text?.trim()) setProblem("Write it as name: value");
+    else stop();
   };
   if (text === null) {
     return (
@@ -208,10 +204,7 @@ export function NewAttribute({ onSave }: { onSave: (name: string, value: Block) 
           if (event.key !== "Escape") return;
           event.preventDefault();
           if (isWhole && !problem) add();
-          else {
-            saving.now = Promise.resolve(true);
-            stop();
-          }
+          else stop();
         }}
         onBlur={add}
         placeholder="name: value"

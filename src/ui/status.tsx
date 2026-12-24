@@ -37,8 +37,8 @@ export function Status({ node, desk }: { node: EditorNode; desk: Desk }) {
       </button>
       {isOpen && (
         <span className="menu">
-          {can.publish && tool("publish", act(desk.publish))}
-          {edited && published && can.write && tool(isAsking ? "really discard?" : "discard", isAsking ? act(desk.discard) : () => setAsking(true))}
+          {can.publish && tool("publish", act(desk.commands.publish))}
+          {edited && published && can.write && tool(isAsking ? "really discard?" : "discard", isAsking ? act(desk.commands.discard) : () => setAsking(true))}
           {problem && <Problem text={problem} />}
         </span>
       )}

@@ -21,6 +21,9 @@ export type Attribute = [name: string, value: Block];
 export type Document = { attributes: Attribute[]; content: Block[] };
 /** What an entry says. A .txt file is only words; everything else is a document. */
 export type Text = string | Document;
+/** A text without its attributes, which are saved one by one. */
+export type Body = string | Block[];
+export const bodyOf = (text: Text): Body => (typeof text === "string" ? text : text.content);
 
 const newKey = () => crypto.randomUUID().slice(0, 8);
 

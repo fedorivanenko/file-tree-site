@@ -22,7 +22,7 @@ export function NewRow({ folder, desk }: { folder: Node; desk: Desk }) {
     const text = name?.trim();
     if (!text || busy) return;
     const isFolder = text.endsWith("/");
-    if (await run(() => desk.create(folder, isFolder ? text.slice(0, -1) : text, isFolder ? "folder" : "note"))) stop();
+    if (await run(() => desk.commands.create(folder, isFolder ? text.slice(0, -1) : text, isFolder ? "folder" : "note"))) stop();
   };
 
   return (

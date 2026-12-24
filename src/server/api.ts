@@ -5,7 +5,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { whoIs } from "../auth/sessions.ts";
 import * as content from "../content/changes.ts";
-import { type Block, isBlock, type Text } from "../content/document.ts";
+import { type Block, type Body, isBlock } from "../content/document.ts";
 import * as media from "../content/media.ts";
 import * as uploads from "../content/uploads.ts";
 import * as people from "../auth/people.ts";
@@ -74,17 +74,13 @@ export const createEntry = post
     }),
   );
 
-export const readEntry = post
-  .validator(fields({ id: "string" }))
-  .handler(({ data }) => asPerson(() => content.read(platform, data.id)));
-
-export const saveDraft = post
-  .validator((data: { id: string; edits: number; text: Text; keep: boolean }) => {
+export const saveBody = post
+  .validator((data: { id: string; edits: number; body: Body; keep: boolean }) => {
     // What is in the text is checked where it is stored.
     fields({ id: "string", edits: "number", keep: "boolean" })(data);
     return data;
   })
-  .handler(({ data }) => asEditor((person) => content.saveDraft(platform, person, data)));
+  .handler(({ data }) => asEditor((person) => content.saveBody(platform, person, data)));
 
 export const setAttribute = post
   .validator((data: { id: string; name: string; value: Block }) => {

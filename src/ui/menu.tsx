@@ -52,7 +52,7 @@ export function Menu({ node, desk }: { node: EditorNode; desk: Desk }) {
       {name}
     </button>
   );
-  const remove = () => act(() => desk.remove(node));
+  const remove = () => act(() => desk.commands.remove(node));
 
   return (
     // The keyboard has Esc and the buttons.
@@ -69,13 +69,13 @@ export function Menu({ node, desk }: { node: EditorNode; desk: Desk }) {
               {can.move &&
                 tool("rename", () => {
                   summonKeyboard();
-                  leave(() => desk.startNaming(node))();
+                  leave(() => desk.commands.startNaming(node))();
                 })}
               {can.move && tool("move", () => setShown("folders"))}
               {node.state.published
-                ? can.hide && tool("hide", () => act(() => desk.hide(node)))
-                : can.publish && tool("publish", () => act(() => desk.publish(node)))}
-              {can.history && tool("history", leave(() => desk.openHistory(node)))}
+                ? can.hide && tool("hide", () => act(() => desk.commands.hide(node)))
+                : can.publish && tool("publish", () => act(() => desk.commands.publish(node)))}
+              {can.history && tool("history", leave(() => desk.commands.openHistory(node)))}
               {/* Only editors can take things out of the trash again, so the others are asked first. */}
               {can.move && tool(isAsking ? "really delete?" : "delete", desk.canUndo || isAsking ? remove : () => setAsking(true))}
             </>
@@ -88,7 +88,7 @@ export function Menu({ node, desk }: { node: EditorNode; desk: Desk }) {
                 disabled={busy || isHere}
                 title={isHere ? "It is here now" : undefined}
                 style={{ "--depth": folder.depth + 1 } as React.CSSProperties}
-                onClick={() => act(() => desk.move(node, folder))}
+                onClick={() => act(() => desk.commands.move(node, folder))}
               >
                 {folder.name || "/"}
               </button>

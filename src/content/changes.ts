@@ -4,7 +4,7 @@ import { canChange, canManage, canPublish, type Person } from "../auth/roles.ts"
 import { Problem } from "../db/problem.ts";
 import { entry, moved as movedTable, passage, revision, setting } from "../db/schema.ts";
 import type { Db, Platform } from "../platform/types.ts";
-import { type Attribute, type Block, checkText, isBlank, readDocument, type Text, toBlock, writeDocument } from "./document.ts";
+import { type Attribute, type Block, type Body, checkText, isBlank, readDocument, type Text, toBlock, writeDocument } from "./document.ts";
 import { type Find, open, store } from "./links.ts";
 import { baseOf, checkPath, isPlain, type Kind, kindOf, nameOf, parentOf, urlOf } from "./paths.ts";
 import { isLive, mustFit, newEntry, newRevision, sizeOf, write } from "./store.ts";
@@ -96,6 +96,14 @@ export async function saveDraft(
 ): Promise<Saved> {
   const item = await find(db, id);
   return save(db, person, item, { edits, keep, next: mustFit(store(await finder(db), item.path, text)) });
+}
+
+/** The same without the attributes, which stay as they are. */
+export async function saveBody(platform: Platform, person: Person, { body, ...about }: { id: string; edits: number; body: Body; keep: boolean }) {
+  if (typeof body === "string") return saveDraft(platform, person, { ...about, text: body });
+  const { text } = await read(platform, about.id);
+  if (typeof text === "string") throw new Problem("This text can't be read.");
+  return saveDraft(platform, person, { ...about, text: { attributes: text.attributes, content: body } });
 }
 
 /** `next` is a text as the database keeps it. */

@@ -1,11 +1,11 @@
-import { type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { canonical } from "../content/paths.ts";
 import type { SiteData } from "../server/api.ts";
 import { useAction } from "./action.ts";
 import { pathTo } from "./address.ts";
 import { type Desk, useDesk } from "./desk.ts";
-import { isPlainClick, pointer, summonKeyboard } from "./input.ts";
+import { isPlainClick, pointer } from "./input.ts";
 import { Menu } from "./menu.tsx";
 import { useMode } from "./mode.ts";
 import { isMotionReduced, settle } from "./motion.ts";
@@ -101,12 +101,6 @@ export function Tree({ loaded }: { loaded: SiteData }) {
       return;
     }
     const link = target.closest<HTMLAnchorElement>("a[href]");
-    if (target.closest("[data-editable]")) {
-      // With Cmd or Ctrl, links still open.
-      if (link) event.preventDefault();
-      if (isPlainClick(event)) startWriting(target, { x: event.clientX, y: event.clientY });
-      return;
-    }
     if (!link || link.origin !== window.location.origin || link.hash) return;
     const url = canonical(link.pathname);
     if (url !== "/" && !urls.includes(url)) return;
@@ -119,23 +113,6 @@ export function Tree({ loaded }: { loaded: SiteData }) {
       place.show(url);
       showRow(url);
     }
-  };
-
-  const startWriting = (target: Element, at: { x: number; y: number } | null) => {
-    const text = target.closest(".content, .intro");
-    const url = text?.closest<HTMLElement>("li[data-url]")?.dataset.url;
-    const node = url ? site.nodes.find((each) => each.url === url) : root;
-    if (!text || !node || !desk) return;
-    const image = target.closest("img, video")?.getAttribute("src") ?? undefined;
-    summonKeyboard();
-    desk.write(node, at && { ...at, src: image && new URL(image, window.location.href).pathname });
-  };
-
-  const onKeyDown = (event: ReactKeyboardEvent) => {
-    const target = event.target as Element;
-    if (event.key !== "Enter" || !target.matches(".content[data-editable], .intro[data-editable]")) return;
-    event.preventDefault();
-    startWriting(target, null);
   };
 
   useEffect(() => {
@@ -172,7 +149,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
       if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
       const target = event.target as HTMLElement;
       if (target !== input.current) {
-        if (event.key !== "/" || desk?.text || target.isContentEditable || target.closest("input, textarea, select")) return;
+        if (event.key !== "/" || target.isContentEditable || target.closest("input, textarea, select")) return;
         event.preventDefault();
         input.current?.select();
       } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -209,11 +186,11 @@ export function Tree({ loaded }: { loaded: SiteData }) {
     <>
       {/* The rows and links inside work with the keyboard by themselves. */}
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: see above */}
-      <main onClick={onClick} onKeyDown={onKeyDown} onPointerDownCapture={(event) => void (pointer.type = event.pointerType)}>
+      <main onClick={onClick} onPointerDownCapture={(event) => void (pointer.type = event.pointerType)}>
         <div className="root">
           {desk && root.state && <Status node={root} desk={desk} />}
           {desk && root.state && <Menu node={root} desk={desk} />}
-          <Text node={root} desk={desk} className="prose intro" />
+          <Text node={root} desk={desk} isOpen className="prose intro" />
         </div>
         <search className="search">
           <label>
@@ -273,7 +250,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
           </ul>
         </View>
       </main>
-      {desk?.removed && <Undo key={desk.removed.id} name={desk.removed.name} desk={desk} />}
+      {desk?.panels.removed && <Undo key={desk.panels.removed.id} name={desk.panels.removed.name} desk={desk} />}
       {viewer && (
         <Toolbar
           viewer={viewer}
@@ -290,7 +267,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
 /** Says what was deleted, and takes it back. */
 function Undo({ name, desk }: { name: string; desk: Desk }) {
   const { busy, problem, run } = useAction();
-  const forget = useRef(desk.forgetRemoved);
+  const forget = useRef(() => desk.panels.setRemoved(null));
   useEffect(() => {
     if (busy || problem) return;
     const timer = setTimeout(forget.current, 10_000);
@@ -300,7 +277,7 @@ function Undo({ name, desk }: { name: string; desk: Desk }) {
     <div className="notice" role="status">
       {problem ? <Problem text={problem} /> : `${name} deleted `}
       {desk.canUndo && (
-        <button type="button" disabled={busy} onClick={() => run(desk.undo)}>
+        <button type="button" disabled={busy} onClick={() => run(desk.commands.undo)}>
           [undo]
         </button>
       )}

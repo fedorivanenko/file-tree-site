@@ -12,15 +12,18 @@ type Item = { url: string; title: string; passages: string[]; row: Element; bloc
 
 const tidy = (text: string) => text.replace(/\s+/g, " ").trim();
 
+/** The text of an entry, rendered or in an editor. */
+const TEXT = ":is(:scope > details > div > .content, :scope > details > div > .writer .content)";
+
 /** Reads the text that is on the page, which is also what gets highlighted. */
 function readItems(listing: Element): Item[] {
   return [...listing.querySelectorAll<HTMLElement>("li[data-url]")].map((li) => {
     const row = li.querySelector(".row") as Element;
     const blocks = [
       ...li.querySelectorAll(
-        ":scope > details > div > .content > :not(ul, ol), :scope > details > div > .content > * > li, :scope > details > div > .metadata > div:not(.own)",
+        `${TEXT} > :not(ul, ol), ${TEXT} > * > li, :scope > details > div > .metadata > div:not(.own)`,
       ),
-    ].filter((block) => block.textContent?.trim());
+    ].filter((block) => block.textContent?.trim() && !block.closest(".preparing > .content + .content"));
     return {
       url: li.dataset.url as string,
       title: [...row.querySelectorAll(".name, .summary")].map((label) => label.textContent).join(" "),
@@ -71,7 +74,22 @@ export function useSearch(site: Site, query: string, result: number, listing: Re
   // `site` changes when an entry was edited, and the page's text with it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useLayoutEffect(() => {
-    if (searching && listing.current) setItems(readItems(listing.current));
+    const { current } = listing;
+    if (!searching || !current) return;
+    const read = () => setItems(readItems(current));
+    read();
+    // Editors take the place of texts that a search opens, and people write in them.
+    let frame = 0;
+    const observer = new MutationObserver((changes) => {
+      if (!changes.some(({ target }) => (target.parentElement ?? (target as Element)).closest(".writer, .line"))) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(read);
+    });
+    observer.observe(current, { subtree: true, childList: true, characterData: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   }, [site, searching]);
 
   useEffect(() => {

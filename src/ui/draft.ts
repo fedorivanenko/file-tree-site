@@ -1,113 +1,120 @@
 // A text that saves itself while someone is typing.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import type { Saved } from "../content/changes.ts";
-import type { Text } from "../content/document.ts";
-import { readEntry, saveDraft } from "../server/api.ts";
-import type { Store } from "./site.ts";
+import { type Body, bodyOf, type Text } from "../content/document.ts";
+import type { EditorNode } from "../content/tree.ts";
+import type { Commands } from "./commands.ts";
 
 /** At most this long after a key, the text is on the server. */
 const SAVE_AFTER = 800;
 const RETRY_AFTER = 5000;
 
 type Conflict = Extract<Saved, { saved: false }>;
-
-export function useDraft(id: string, store: Store) {
-  const [text, setText] = useState<Text | null>(null);
+const isSame = (a: Body, b: Body) => a === b || JSON.stringify(a) === JSON.stringify(b);
+export function useDraft({ id, state }: EditorNode, text: Text, saveBody: Commands["saveBody"]) {
+  /** What the editor starts with. It starts again when `round` changes. */
+  const [start, setStart] = useState(() => ({ body: bodyOf(text), round: 0 }));
   const [problem, setProblem] = useState<string | null>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
   /** What the timers and requests need, which outlive a render. */
   const [work] = useState(() => ({
-    text: "" as Text,
-    /** The last text that the server has. */
-    saved: "" as Text,
-    edits: 0,
+    body: bodyOf(text),
+    /** The last one that the server has. */
+    saved: bodyOf(text),
+    /** The same as the server gave it back, where links can be written in another way. */
+    known: bodyOf(text),
+    edits: state.edits,
     keep: false,
     isBlocked: false,
     sending: null as Promise<boolean> | null,
-    saveTimer: 0,
+    timer: 0,
   }));
 
+  const restart = (body: Body) => {
+    Object.assign(work, { body, saved: body, known: body });
+    setStart(({ round }) => ({ body, round: round + 1 }));
+  };
+
   const send = async (): Promise<boolean> => {
-    const { text, edits, keep } = work;
-    const result = await store.change(() => saveDraft({ data: { id, edits, text, keep } })).catch(() => null);
+    const { body, keep } = work;
+    const result = await saveBody(id, work.edits, body, keep).catch(() => null);
     if (!result?.ok) {
       setProblem(result ? result.problem : "Not saved: the site can't be reached. Trying again.");
-      work.saveTimer = window.setTimeout(save, RETRY_AFTER);
+      work.timer = window.setTimeout(save, RETRY_AFTER);
       return false;
     }
     setProblem(null);
-    if (!result.value.saved) {
+    const { value } = result;
+    if (!value.saved) {
+      // Only an attribute was changed in the meantime. That is no conflict.
+      if (isSame(bodyOf(value.text), work.known)) {
+        work.edits = value.edits;
+        return send();
+      }
       work.isBlocked = true;
-      setConflict(result.value);
+      setConflict(value);
       return false;
     }
-    Object.assign(work, { saved: text, edits: result.value.edits, keep: false });
+    Object.assign(work, { saved: body, known: value.text === null ? body : bodyOf(value.text), edits: value.edits, keep: false });
     return true;
   };
 
   /** Resolves when everything typed so far is saved, or with false if that failed. */
   const save = async (): Promise<boolean> => {
-    clearTimeout(work.saveTimer);
-    work.saveTimer = 0;
+    clearTimeout(work.timer);
+    work.timer = 0;
     while (work.sending) await work.sending;
-    if (work.text === work.saved) return true;
+    if (work.body === work.saved) return true;
     if (work.isBlocked) return false;
-    work.sending = send();
+    work.sending = send().finally(() => (work.sending = null));
     const isDone = await work.sending;
-    work.sending = null;
-    return isDone && (work.text === work.saved || save());
+    return isDone && (work.body === work.saved || save());
   };
 
-  const write = (next: Text) => {
-    work.text = next;
-    setText(next);
+  const write = (next: Body) => {
+    work.body = next;
     // Not started again with every key, or it would wait for a pause.
-    if (!work.saveTimer) work.saveTimer = window.setTimeout(save, SAVE_AFTER);
+    if (!work.timer) work.timer = window.setTimeout(save, SAVE_AFTER);
   };
 
   const resolve = (choice: "mine" | "theirs") => {
     if (!conflict) return;
-    Object.assign(work, { edits: conflict.edits, saved: conflict.text, isBlocked: false, keep: true });
+    const theirs = bodyOf(conflict.text);
+    Object.assign(work, { edits: conflict.edits, isBlocked: false });
     setConflict(null);
-    write(choice === "mine" ? work.text : conflict.text);
+    if (choice === "theirs") return restart(theirs);
+    // The editor starts again after the choice, with what was written.
+    Object.assign(work, { known: theirs, saved: theirs, keep: true });
+    setStart(({ round }) => ({ body: work.body, round: round + 1 }));
     save();
   };
 
+  // The text was changed somewhere else: in the history, or by someone else.
+  useLayoutEffect(() => {
+    if (work.sending || work.isBlocked) return;
+    const isKnown = isSame(bodyOf(text), work.known);
+    // Or only an attribute was, and the text goes on from there.
+    if (isKnown || work.body === work.saved) work.edits = state.edits;
+    if (isKnown || work.body !== work.saved) return;
+    restart(bodyOf(text));
+  });
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: once for every entry; `save` only uses `work`
   useEffect(() => {
-    let isGone = false;
-    readEntry({ data: { id } }).then(
-      (read) => {
-        if (isGone) return;
-        if (read.ok) {
-          Object.assign(work, { text: read.value.text, saved: read.value.text, edits: read.value.edits });
-          setText(read.value.text);
-        } else setProblem(read.problem);
-      },
-      () => setProblem("The site can't be reached. Close this and try again."),
-    );
     const onHide = () => document.visibilityState === "hidden" && save();
     const onLeave = (event: BeforeUnloadEvent) => {
-      if (work.text === work.saved) return;
+      if (work.body === work.saved) return;
       save();
       event.preventDefault();
     };
     document.addEventListener("visibilitychange", onHide);
     addEventListener("beforeunload", onLeave);
     return () => {
-      isGone = true;
       document.removeEventListener("visibilitychange", onHide);
       removeEventListener("beforeunload", onLeave);
       save();
     };
   }, [id]);
 
-  return {
-    text,
-    problem,
-    conflict,
-    write,
-    save,
-    resolve,
-  };
+  return { start, problem, conflict, write, save, resolve };
 }

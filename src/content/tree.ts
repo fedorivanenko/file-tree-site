@@ -1,6 +1,6 @@
 // Reads the entries from the database and turns them into what a page shows.
-import { type Attribute, type Block, type Document, readDocument, splitTitle, textOf } from "./document.ts";
-import { createFind, type Find, openLinks, rawOf } from "./links.ts";
+import { type Attribute, type Block, type Document, readDocument, splitTitle, type Text, textOf } from "./document.ts";
+import { createFind, type Find, open, rawOf } from "./links.ts";
 import { createRenderer, escape, passagesOf, renderMedia, renderText, type Resolve } from "./render.ts";
 import { encodePath, IMAGE, isPlain, nameOf, parentOf, urlOf, VIDEO } from "./paths.ts";
 import type { Db } from "../platform/types.ts";
@@ -38,8 +38,8 @@ export type State = {
   edited: boolean;
   /** Counts the saves of the draft; see changes.ts. */
   edits: number;
-  /** The metadata and the summary as they are written. */
-  attributes: Attribute[];
+  /** The text as it is written, with its attributes. Files have none, nor do texts that can't be read. */
+  text: Text | null;
 };
 /** The types can't be mixed up, so a draft can't end up in what visitors get. */
 export type PublicNode = Common & { state?: undefined };
@@ -144,6 +144,15 @@ function readSafely(source: string): Document {
     return readDocument(source);
   } catch {
     return { attributes: [], content: [] };
+  }
+}
+
+function openSafely(find: Find<Entry>, { path, kind, source }: Entry): Text | null {
+  if (kind !== "folder" && kind !== "note") return null;
+  try {
+    return open(find, path, source);
+  } catch {
+    return null;
   }
 }
 
@@ -267,7 +276,7 @@ function buildSite<N extends Node>({ settings, moved: before }: Snapshot, entrie
         .map(([key, value]) => [labelOf(key), render.line(value)]),
       html,
     };
-    return finish(node, () => ({ published: item.published, edited: item.draft !== null, edits: item.edits, attributes: openLinks(find, item.path, attributes) }));
+    return finish(node, () => ({ published: item.published, edited: item.draft !== null, edits: item.edits, text: openSafely(find, item) }));
   };
 
   const top = entries.find(({ path }) => path === "");

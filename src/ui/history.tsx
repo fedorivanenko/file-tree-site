@@ -10,7 +10,7 @@ type Version = { version: number; savedAt: number; savedBy: string; isDraft: boo
 /** Earlier versions of a text, in its place. */
 export function History({ node, desk }: { node: EditorNode; desk: Desk }) {
   const { id } = node;
-  const onClose = desk.closeHistory;
+  const onClose = desk.panels.close;
   const { busy, problem, run } = useAction();
   const [versions, setVersions] = useState<Version[] | null>(null);
   const [open, setOpen] = useState<{ version: number; html: string } | null>(null);
@@ -35,7 +35,7 @@ export function History({ node, desk }: { node: EditorNode; desk: Desk }) {
     if (read) setOpen({ version, html: read.value });
   };
   const reuse = async (version: number) => {
-    if (await run(() => desk.reuse(node, version))) onClose();
+    if (await run(() => desk.commands.reuse(node, version))) onClose();
   };
 
   return (

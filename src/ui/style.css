@@ -315,16 +315,6 @@ code {
 
 /* Editing, for people who are logged in */
 
-/* Where a click starts writing, also on links. */
-[data-editable],
-[data-editable] a {
-  cursor: text;
-}
-
-[data-editable] :is(img, video) {
-  cursor: pointer;
-}
-
 .field-value {
   display: block;
 }
@@ -586,8 +576,12 @@ details > div > .writer:first-child > div > .content {
 }
 
 /* What is empty says what could be there. */
-[data-placeholder]::before {
+[data-placeholder]:empty::before {
   content: attr(data-placeholder);
+}
+
+[data-placeholder]:empty::before,
+.empty {
   color: var(--dim);
 }
 
@@ -611,8 +605,7 @@ form.new-attribute input {
   pointer-events: none;
 }
 
-[data-editing] > .row,
-[data-editing] > details > .row {
+details:has(> div > .writer:focus-within) > .row {
   background: var(--panel);
 }
 

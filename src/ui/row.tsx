@@ -1,5 +1,5 @@
 // One entry of the tree: its row, and what is inside once it is open.
-import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef } from "react";
+import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toBlock } from "../content/document.ts";
 import type { EditorNode, Node } from "../content/tree.ts";
 import type { Desk } from "./desk.ts";
@@ -30,24 +30,25 @@ export type View = {
 };
 export const View = createContext<View | null>(null);
 
-/** The rendered text of an entry, which is also where it is written. */
-export function Text({ node, desk, className }: { node: Node; desk: Desk | null; className: string }) {
+/**
+ * The text of an entry. For people who can write in it, it is an editor as soon as
+ * it is open. Until that is ready, and for everyone else, it is the rendered text.
+ */
+export function Text({ node, desk, isOpen, className }: { node: Node; desk: Desk | null; isOpen: boolean; className: string }) {
+  // Only browsers have editors. Once there, one stays, also with what it could not save yet.
+  const [isLive, setLive] = useState(false);
+  useEffect(() => {
+    if (isOpen) setLive(true);
+  }, [isOpen]);
   const own = node.state ? node : null;
-  const isWritable = desk !== null && own !== null && desk.can(own).write;
-  if (desk && own && desk.past === node.id) return <History node={own} desk={desk} />;
-  if (!node.html && !isWritable) return null;
-  const rendered = (
-    <div
-      className={className}
-      {...(isWritable && { "data-editable": "", tabIndex: 0 })}
-      data-placeholder={node.html ? undefined : "text"}
-      dangerouslySetInnerHTML={{ __html: node.html }}
-    />
-  );
-  if (!desk || !own || desk.text?.id !== node.id) return rendered;
+  const text = desk && own && desk.can(own).write ? own.state.text : null;
+  if (desk && own && desk.panels.isOpen("history", node)) return <History node={own} desk={desk} />;
+  if (!node.html && text === null) return null;
+  const rendered = <div className={className} data-placeholder={node.html ? undefined : "text"} dangerouslySetInnerHTML={{ __html: node.html }} />;
+  if (!desk || !own || text === null || !isLive) return rendered;
   return (
     <Suspense fallback={rendered}>
-      <Writer key={node.id} node={own} desk={desk} start={desk.text.start} className={className}>
+      <Writer node={own} text={text} desk={desk} className={className}>
         {rendered}
       </Writer>
     </Suspense>
@@ -68,7 +69,7 @@ function iconOf({ kind, name }: Node): keyof typeof icons {
 }
 
 const NameField = ({ node, desk, isStarted }: { node: Node; desk: Desk; isStarted: boolean }) => (
-  <Field name="name" value={node.name.replace(/\/$/, "")} onSave={(name) => desk.rename(node, name)} isStarted={isStarted} onClose={desk.stopNaming} />
+  <Field desk={desk} name="name" value={node.name.replace(/\/$/, "")} onSave={(name) => desk.commands.rename(node, name)} isStarted={isStarted} onClose={desk.panels.close} />
 );
 
 export function Row({ node }: { node: Node }) {
@@ -86,10 +87,10 @@ export function Row({ node }: { node: Node }) {
   );
   const name = <span className="name">{node.name}</span>;
   return (
-    <li data-url={node.url} data-current={isCurrent || undefined} data-editing={desk?.text?.id === node.id || undefined} style={{ "--depth": node.depth } as React.CSSProperties}>
+    <li data-url={node.url} data-current={isCurrent || undefined} style={{ "--depth": node.depth } as React.CSSProperties}>
       {node.kind === "file" ? (
         <div className="row">
-          {desk?.naming === node.id ? (
+          {desk?.panels.isOpen("name", node) ? (
             <span className="entry">
               <Icon name={iconOf(node)} />
               <NameField node={node} desk={desk} isStarted />
@@ -156,7 +157,7 @@ function Details({ node, view, children: summary }: { node: Node; view: View; ch
 
   const isFolder = node.kind === "folder";
   const inside = view.children.get(node.url);
-  const content = <Text node={node} desk={desk} className={`content prose${isFolder ? " description" : ""}`} />;
+  const content = <Text node={node} desk={desk} isOpen={isOpen} className={`content prose${isFolder ? " description" : ""}`} />;
   const metadata = desk && node.state && desk.can(node).move ? <Attributes node={node} desk={desk} isOpen={isOpen} /> : <Metadata node={node} />;
   return (
     <details ref={details} open={isOpen || isClosing} data-closing={isClosing || undefined} data-revealed={isRevealed || undefined}>
@@ -199,20 +200,21 @@ const Metadata = ({ node }: { node: Node }) =>
 function Attributes({ node, desk, isOpen }: { node: EditorNode; desk: Desk; isOpen: boolean }) {
   // Only notes and folders have more than a name.
   const isDocument = node.kind === "folder" || node.kind === "note";
-  const written = node.state.attributes.filter(([key]) => key && key !== "summary");
+  const { text } = node.state;
+  const written = (text === null || typeof text === "string" ? [] : text.attributes).filter(([key]) => key && key !== "summary");
   return (
     <dl className="metadata">
       <div className="own">
         <dt>Name</dt>
         <dd>
-          <NameField node={node} desk={desk} isStarted={isOpen && desk.naming === node.id} />
+          <NameField node={node} desk={desk} isStarted={isOpen && desk.panels.isOpen("name", node)} />
         </dd>
       </div>
       {isDocument && (
         <div className="own">
           <dt>Summary</dt>
           <dd>
-            <Field name="summary" value={node.summary} onSave={(value) => desk.setAttribute(node, "summary", toBlock(value))} />
+            <Field desk={desk} name="summary" value={node.summary} onSave={(value) => desk.commands.setAttribute(node, "summary", toBlock(value))} />
           </dd>
         </div>
       )}
@@ -220,7 +222,7 @@ function Attributes({ node, desk, isOpen }: { node: EditorNode; desk: Desk; isOp
         <div key={label}>
           <dt>{label}</dt>
           <dd>
-            <Value name={written[at][0]} value={written[at][1]} onSave={(value) => desk.setAttribute(node, written[at][0], value)}>
+            <Value desk={desk} isOpen={isOpen} name={written[at][0]} value={written[at][1]} onSave={(value) => desk.commands.setAttribute(node, written[at][0], value)}>
               <span dangerouslySetInnerHTML={{ __html: html }} />
             </Value>
           </dd>
@@ -229,7 +231,7 @@ function Attributes({ node, desk, isOpen }: { node: EditorNode; desk: Desk; isOp
       {isDocument && (
         <div className="own">
           <dt>
-            <NewAttribute onSave={(name, value) => desk.setAttribute(node, name, value)} />
+            <NewAttribute desk={desk} onSave={(name, value) => desk.commands.setAttribute(node, name, value)} />
           </dt>
         </div>
       )}
