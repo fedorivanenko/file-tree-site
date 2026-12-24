@@ -2,10 +2,11 @@
 //   /software/kbs/                      that entry and the folders around it
 //   /?open=collabs,collabs/alkamind,CONTACT        any other combination
 // A search is added as `q`, and `result` when it is not at the first one.
-// `full` is what fills the window: a note, or the file of an image or video.
+// `full` is what fills the window: a note, or the file of an image, video or page.
 // Folders that are only open to reveal a result are not part of the address;
 // they follow from the search.
-import { canonical, IMAGE, VIDEO } from "../content/paths.ts";
+import type { Features } from "../content/features.ts";
+import { canonical, isMedium, PAGE } from "../content/paths.ts";
 import type { Node } from "../content/tree.ts";
 
 type Values = Record<string, string | undefined>;
@@ -23,11 +24,10 @@ export function stringifySearch(values: Values) {
 
 export type Address = { open: string[]; query: string; result: number; full: string | null };
 
-/** Whether an address is that of the file of an image or video. */
-export const isPicture = (url: string) => IMAGE.test(url) || VIDEO.test(url);
-
 /** What fills the window for an entry, if anything can. */
-export const fullOf = ({ kind, url, raw }: Node) => (kind === "note" ? url : raw && isPicture(raw) ? raw : null);
+export const fullOf = ({ kind, url, raw }: Node) => (kind === "note" ? url : raw && isMedium(raw) ? raw : null);
+
+export const canFill = ({ full, live }: Features, url: string) => full && (live || !PAGE.test(url));
 
 /** Whether an address is that of an entry or of something in it. */
 export const isWithin = (url: string, entry: string) => url === entry || (entry.endsWith("/") && url.startsWith(entry));
@@ -48,7 +48,7 @@ export function readAddress(urls: string[], pathname: string, search: Values, mo
   const shown = canonical(`/${full.replace(/^\/+|\/+$/g, "")}`);
   const note = follow(`${shown}/`);
   return {
-    full: isPicture(shown) ? shown : known.has(note) ? note : null,
+    full: isMedium(shown) ? shown : known.has(note) ? note : null,
     open: named ? urls.filter((url) => named.has(url)) : pathTo(urls, follow(canonical(pathname))),
     query: q,
     result: Math.max(0, (Number.parseInt(result, 10) || 1) - 1),

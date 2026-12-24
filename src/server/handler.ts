@@ -1,7 +1,7 @@
 // The addresses that are not pages: login, apps, search, the feed and original files.
 import { asApp, handleAuth, whoIs } from "../auth/sessions.ts";
 import { featuresFor, stateOf } from "../content/features.ts";
-import { canonical, isFileAddress } from "../content/paths.ts";
+import { canonical, isFileAddress, PAGE } from "../content/paths.ts";
 import { addPiece } from "../content/uploads.ts";
 import { Problem } from "../db/problem.ts";
 import { serveMcp } from "../mcp/server.ts";
@@ -14,6 +14,27 @@ const LONGEST_QUERY = 200;
 
 /** Types that browsers may show. Anything else is downloaded. */
 const SHOWN = /^(image\/|video\/|audio\/|application\/pdf$|text\/(plain|csv)$|application\/json$)/;
+
+const LIBRARIES = "https://cdn.jsdelivr.net https://cdnjs.cloudflare.com";
+/**
+ * For HTML files that run. `sandbox` gives them an origin of their own, also when they are opened
+ * directly, so they have no cookies and can't act as the person who looks at them. Libraries
+ * come from two places that only have public packages; nothing else can be loaded or called.
+ */
+const LIVE = [
+  "sandbox allow-scripts",
+  "default-src 'none'",
+  `script-src 'unsafe-inline' 'unsafe-eval' blob: ${LIBRARIES}`,
+  `style-src 'unsafe-inline' ${LIBRARIES}`,
+  `font-src data: ${LIBRARIES}`,
+  `img-src data: blob: ${LIBRARIES}`,
+  "media-src data: blob:",
+  "worker-src blob:",
+  `connect-src data: blob: ${LIBRARIES}`,
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'self'",
+].join("; ");
 
 const plain = (status: number, message: string) => new Response(message, { status });
 
@@ -43,18 +64,19 @@ async function handleFile(platform: Platform, request: Request, url: URL) {
   if (!item) return null;
   // An address from when it was a file.
   if (item.kind === "note") return new Response(null, { status: 301, headers: { location: item.url } });
-  const tag = `"${item.id}-${item.version}${person ? `-${item.edits}` : ""}"`;
+  const isLive = PAGE.test(item.path) && featuresFor((await snapshot(platform.db)).settings, person !== null).live;
+  const tag = `"${item.id}-${item.version}${person ? `-${item.edits}` : ""}${isLive ? "-live" : ""}"`;
   const headers = new Headers({
     "cache-control": "private, no-cache",
     etag: tag,
     "x-content-type-options": "nosniff",
     // An SVG can hold scripts. This keeps them from running on the site's address.
-    "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+    "content-security-policy": isLive ? LIVE : "default-src 'none'; style-src 'unsafe-inline'; sandbox",
   });
   if (request.headers.get("if-none-match")?.includes(tag)) return new Response(null, { status: 304, headers });
   const mime = item.mime ?? "";
-  const shown = SHOWN.test(mime);
-  headers.set("content-type", shown ? (mime === "text/plain" ? `${mime}; charset=utf-8` : mime) : "application/octet-stream");
+  const shown = isLive || SHOWN.test(mime);
+  headers.set("content-type", isLive ? "text/html; charset=utf-8" : shown ? (mime === "text/plain" ? `${mime}; charset=utf-8` : mime) : "application/octet-stream");
   if (!shown) headers.set("content-disposition", "attachment");
   // Chrome's PDF viewer does not work inside a sandbox, and PDFs can't reach the site.
   if (mime === "application/pdf") headers.delete("content-security-policy");
@@ -194,7 +216,7 @@ export async function handle(platform: Platform, request: Request, renderPage: (
   const headers = new Headers(response.headers);
   headers.set("referrer-policy", "strict-origin-when-cross-origin");
   if (!headers.has("content-security-policy")) {
-    headers.set("content-security-policy", "frame-ancestors 'none'; base-uri 'none'; object-src 'none'");
+    headers.set("content-security-policy", "frame-ancestors 'none'; frame-src 'self'; base-uri 'none'; object-src 'none'");
   }
   if (!headers.has("cache-control")) headers.set("cache-control", "private, no-cache");
   if (TEMPORARY.test(url.hostname)) headers.set("x-robots-tag", "noindex");

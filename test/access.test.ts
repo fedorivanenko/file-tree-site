@@ -97,13 +97,13 @@ test("files of drafts need a login, and can't run scripts", async () => {
   const { platform, ask, login, cookieOf } = await setup();
   const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><script>1</script></svg>').buffer;
   await addFile(platform, person("writer"), { folder: "", name: "x.svg", type: "image/svg+xml" }, svg);
-  await addFile(platform, person("editor"), { folder: "", name: "x.html", type: "text/html" }, svg);
+  await addFile(platform, person("editor"), { folder: "", name: "y.html", type: "text/html" }, svg);
   assert.equal(await (await ask(`${A}/x.svg`)).text(), "page", "left to the page, which answers 404");
   const cookie = cookieOf(await login(A));
   const response = await ask(`${A}/x.svg`, { headers: { cookie } });
   assert.equal(response.headers.get("content-type"), "image/svg+xml");
   assert.match(response.headers.get("content-security-policy") ?? "", /sandbox/);
-  const html = await ask(`${A}/x.html`);
+  const html = await ask(`${A}/y.html`);
   assert.equal(html.headers.get("content-type"), "application/octet-stream");
   assert.equal(html.headers.get("content-disposition"), "attachment");
   assert.equal((await ask(`${B}/`)).headers.get("x-robots-tag"), "noindex");

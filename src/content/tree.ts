@@ -2,7 +2,7 @@
 import { type Attribute, type Block, type Document, readDocument, splitTitle, textOf } from "./document.ts";
 import { createFind, type Find, open, rawOf } from "./links.ts";
 import { createRenderer, escape, passagesOf, renderMedia, type Resolve } from "./render.ts";
-import { encodePath, IMAGE, nameOf, parentOf, urlOf, VIDEO } from "./paths.ts";
+import { encodePath, IMAGE, nameOf, PAGE, parentOf, urlOf, VIDEO } from "./paths.ts";
 import type { Db } from "../platform/types.ts";
 import { entry, moved } from "../db/schema.ts";
 import { isLive, sizeOf } from "./store.ts";
@@ -12,7 +12,7 @@ export type Entry = typeof entry.$inferSelect;
 
 type Common = {
   id: string;
-  kind: "folder" | "note" | "image" | "video" | "file";
+  kind: "folder" | "note" | "image" | "video" | "page" | "file";
   path: string;
   url: string;
   /** The address of the original file. Folders and notes have none. */
@@ -247,7 +247,7 @@ function buildSite<N extends Node>({ settings, moved: before }: Snapshot, entrie
   const toNode = (item: Entry, depth: number): N => {
     const { title, attributes, content } = described.get(item) ?? describe(item);
     const { summary = "", date } = Object.fromEntries(attributes.map(([key, value]) => [key, textOf(value)]));
-    const media = item.kind !== "file" ? null : IMAGE.test(item.path) ? "image" : VIDEO.test(item.path) ? "video" : null;
+    const media = item.kind !== "file" ? null : IMAGE.test(item.path) ? "image" : VIDEO.test(item.path) ? "video" : PAGE.test(item.path) ? "page" : null;
     const render = createRenderer(resolver(item.path));
     const html = media
       ? renderMedia(toTarget(item), title)

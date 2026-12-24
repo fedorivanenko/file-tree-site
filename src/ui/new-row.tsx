@@ -3,12 +3,15 @@ import type { Node } from "../content/tree.ts";
 import { useAction } from "./action.ts";
 import type { Desk } from "./desk.ts";
 import { Problem } from "./problem.tsx";
+import { useUploads } from "./uploads.ts";
 
-/** The last row of a folder, which turns into a field for the name of something new. */
+/** The last row of a folder, to upload files, or to write the name of something new. */
 export function NewRow({ folder, desk }: { folder: Node; desk: Desk }) {
   const { busy, problem, setProblem, run } = useAction();
   const [name, setName] = useState<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
+  const files = useRef<HTMLInputElement>(null);
+  const uploads = useUploads(folder.path, desk.viewer.largest, desk.commands.showFiles);
   const isNaming = name !== null;
   useEffect(() => {
     if (isNaming) field.current?.focus();
@@ -57,9 +60,28 @@ export function NewRow({ folder, desk }: { folder: Node; desk: Desk }) {
           <span className="summary">{problem ? <Problem text={problem} /> : "Enter to create, end with / for a folder"}</span>
         </form>
       ) : (
-        <button type="button" className="row" onClick={() => setName("")} aria-label={`New file or folder in ${folder.url}`}>
-          <span className="entry">[+ file]</span>
-        </button>
+        <div className="row">
+          <span className="entry">
+            <button type="button" onClick={() => setName("")} aria-label={`New file or folder in ${folder.url}`}>
+              [+ file]
+            </button>
+            <button type="button" disabled={uploads.progress !== null} onClick={() => files.current?.click()} aria-label={`Upload files into ${folder.url}`}>
+              [upload]
+            </button>
+            <input
+              ref={files}
+              type="file"
+              multiple
+              hidden
+              onChange={(event) => {
+                uploads.upload([...(event.target.files ?? [])]);
+                // So that the same file can be chosen again.
+                event.target.value = "";
+              }}
+            />
+          </span>
+          <span className="summary">{uploads.progress ?? (uploads.problem && <Problem text={uploads.problem} />)}</span>
+        </div>
       )}
     </li>
   );

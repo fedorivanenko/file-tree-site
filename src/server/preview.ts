@@ -14,7 +14,7 @@ const MUTED = 0.55;
 
 type Line = { icon?: (typeof ICONS)[number]; indent?: number; text?: string; detail?: string; muted?: boolean };
 
-const iconOf = ({ kind }: Node): Line["icon"] => (({ folder: "folder", note: "document", image: "image", video: "movie", file: undefined }) as const)[kind];
+const iconOf = ({ kind }: Node): Line["icon"] => (({ folder: "folder", note: "document", image: "image", video: "movie", page: undefined, file: undefined }) as const)[kind];
 
 const places = new Map([...CHARS].map((char, at) => [char, at]));
 

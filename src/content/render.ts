@@ -2,7 +2,7 @@
 import { toHTML } from "@portabletext/to-html";
 import { type Block, type Document, type Mark, textOf } from "./document.ts";
 import { readable } from "./links.ts";
-import { VIDEO } from "./paths.ts";
+import { linesOf, nameOf, PAGE, VIDEO } from "./paths.ts";
 
 export const escape = (text: string) =>
   text.replace(
@@ -16,9 +16,14 @@ export type Resolve = (href: string, use: "link" | "embed") => Target | undefine
 
 const EXTERNAL = /^(https?:|mailto:|tel:|#)/i;
 
+/** Loads once it can be seen. The page's own styles hide it where live HTML is off. */
+const renderPage = ({ raw }: Target, alt: string, lines: number) =>
+  `<iframe src="${escape(raw)}" title="${escape(alt)}" sandbox="allow-scripts" loading="lazy" style="--lines:${lines}"></iframe>`;
+
 /** The dimensions let the browser reserve space before it loads. */
 export function renderMedia({ raw, width, height }: Target, alt: string) {
   const size = width && height ? ` width="${width}" height="${height}"` : "";
+  if (PAGE.test(raw)) return renderPage({ url: raw, raw }, alt, linesOf(""));
   if (VIDEO.test(raw)) {
     // Every page has the whole tree, so nothing is loaded before its entry opens; see tree.tsx.
     return `<video src="${escape(raw)}" aria-label="${escape(alt)}"${size} controls playsinline preload="none"></video>`;
@@ -43,6 +48,10 @@ export function createRenderer(resolve: Resolve) {
     if (/^https:/i.test(href)) return `<img src="${escape(href)}" alt="${escape(text)}" loading="lazy">`;
     const target = resolve(href, "embed");
     if (!target) return broken(href, escape(text || readable(href)));
+    if (PAGE.test(target.raw)) {
+      const name = decodeURIComponent(nameOf(target.raw));
+      return `${renderPage(target, text || name, linesOf(href))}<a class="live" href="${escape(target.raw)}">${escape(name)}</a>`;
+    }
     // A link around a video would get in the way of its controls.
     if (VIDEO.test(target.raw)) return renderMedia(target, text);
     return `<a href="${escape(target.raw)}">${renderMedia(target, text)}</a>`;

@@ -15,7 +15,8 @@ search highlights results in the tree, and people with a login edit right on the
   Editors and owners can undo a deletion right away, or later from the trash
 - The preview is what visitors would get if you published everything you edited
 - A new name counts at once, also for visitors. Old addresses and links lead to it
-- Images and videos: drop or paste them into a text, or type `/` in an empty line for the gallery.
+- `[upload]` in a folder puts files there. One with the same name goes to the trash
+- Images, videos and HTML files: drop or paste them into a text, or type `/` in an empty line for the gallery.
   Click one, then `[replace]`, to change it
 - Works on every domain that points to it, with the same accounts
 - Readable without JavaScript
@@ -141,5 +142,10 @@ a feature that is off still reaches browsers, so this is not a way to keep secre
   stores a salted hash of the result.
 - Videos are played as they were uploaded. MP4 with H.264 works in every browser.
 - HTML in notes is shown as text, so nobody can add scripts to the site.
+- HTML files run where they are shown, with their scripts, in a frame that is shut off from the
+  site: no cookies, no `localStorage`, no forms, and no requests except for libraries from jsDelivr
+  and cdnjs. Everything else has to be inside the file. In a text, `demo.html#height=30` makes one
+  30 lines tall. Owners choose on the admin page who gets this; at first it is only the team.
+  For everyone else the files are downloads.
 - Links in notes keep working when the note or what it links to moves: the database keeps what they
   point to, and exported files have addresses. Links to nothing are underlined with dots.

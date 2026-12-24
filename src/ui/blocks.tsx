@@ -17,7 +17,7 @@ import { getActiveAnnotations } from "@portabletext/editor/selectors";
 import { MarkdownShortcutsPlugin } from "@portabletext/plugin-markdown-shortcuts";
 import { createContext, type ReactNode, useContext } from "react";
 import type { Block } from "../content/document.ts";
-import { VIDEO } from "../content/paths.ts";
+import { linesOf, nameOf, PAGE, VIDEO, withLines } from "../content/paths.ts";
 
 export type Tools = {
   /** The address of an image, which may be written relative to the note. */
@@ -31,9 +31,17 @@ function Media({ node, path, selected }: Pick<BlockObjectRenderProps, "node" | "
   const { resolve, swap } = useContext(Tools) as Tools;
   const { src = "", alt = "" } = node as unknown as { src?: string; alt?: string };
   const url = resolve(src);
+  const editor = useEditor();
+  const onResize = (src: string) => editor.send(path.length > 1 ? { type: "child.set", at: path, props: { src } } : { type: "block.set", at: path, props: { src } });
   return (
     <span className="media" contentEditable={false} data-selected={selected || undefined}>
-      {VIDEO.test(url) ? <video src={url} aria-label={alt} controls playsInline preload="metadata" /> : <img src={url} alt={alt} draggable={false} />}
+      {PAGE.test(url) ? (
+        <Page src={src} alt={alt} onResize={selected ? onResize : undefined} />
+      ) : VIDEO.test(url) ? (
+        <video src={url} aria-label={alt} controls playsInline preload="metadata" />
+      ) : (
+        <img src={url} alt={alt} draggable={false} />
+      )}
       {selected && swap && (
         // The focus stays in the text, or the image would no longer be selected.
         <button type="button" onPointerDown={(event) => event.stopPropagation()} onMouseDown={(event) => event.preventDefault()} onClick={() => swap(path)}>
@@ -41,6 +49,33 @@ function Media({ node, path, selected }: Pick<BlockObjectRenderProps, "node" | "
         </button>
       )}
     </span>
+  );
+}
+
+/** An HTML file. Clicks select it, and don't reach what is in it. */
+function Page({ src, alt, onResize }: { src: string; alt: string; onResize?: (src: string) => void }) {
+  const { resolve } = useContext(Tools) as Tools;
+  const lines = linesOf(src);
+  const url = resolve(src);
+  const name = decodeURIComponent(nameOf(url));
+  const button = (label: string, change: number) => (
+    <button type="button" onPointerDown={(event) => event.stopPropagation()} onMouseDown={(event) => event.preventDefault()} onClick={() => onResize?.(withLines(src, linesOf(`#height=${lines + change}`)))}>
+      {label}
+    </button>
+  );
+  return (
+    <>
+      <iframe src={url} title={alt || name} sandbox="allow-scripts" loading="lazy" tabIndex={-1} style={{ "--lines": lines } as React.CSSProperties} />
+      <span className="live">
+        {name}
+        {onResize && (
+          <>
+            {" "}
+            {button("[shorter]", -4)} {button("[taller]", 4)}
+          </>
+        )}
+      </span>
+    </>
   );
 }
 

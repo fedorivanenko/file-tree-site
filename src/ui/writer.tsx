@@ -5,6 +5,7 @@ import { BehaviorPlugin, EditorRefPlugin, EventListenerPlugin, NodePlugin } from
 import { getFocusTextBlock } from "@portabletext/editor/selectors";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Block, type Document, isBlank, splitTitle } from "../content/document.ts";
+import { MEDIA } from "../content/paths.ts";
 import { definition } from "../content/schema.ts";
 import type { EditorNode, Node } from "../content/tree.ts";
 import { endOf, linkBehaviors, nodes, Shortcuts, Tools } from "./blocks.tsx";
@@ -151,7 +152,7 @@ function Rich({ body, node, desk, className, onWrite, save, children }: RichProp
     }
     current.send({ type: "focus" });
   };
-  const uploads = useUploads(desk.viewer.largest, insert);
+  const uploads = useUploads(MEDIA, desk.viewer.largest, (urls) => insert(urls.map(decodeURI)));
   /** Takes files out of a paste or drop. Copied text may come with a picture of itself. */
   const take = (event: React.ClipboardEvent | React.DragEvent, data: DataTransfer) => {
     if (!data.files.length || data.types.includes("text/plain")) return;
@@ -226,7 +227,7 @@ function Rich({ body, node, desk, className, onWrite, save, children }: RichProp
         <div
           className="sheet"
           role="dialog"
-          aria-label="Images and videos"
+          aria-label="Images, videos and HTML files"
         >
           <Gallery save={save} remove={desk.commands.removeMedium} onPick={(url) => insert([url])} onFiles={uploads.upload} />
         </div>

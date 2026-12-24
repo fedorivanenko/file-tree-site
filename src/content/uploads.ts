@@ -7,7 +7,7 @@ import { entry, moved, upload } from "../db/schema.ts";
 import { PART, type Platform } from "../platform/types.ts";
 import { mustChange, mustHaveParent } from "./changes.ts";
 import { freePath } from "./media.ts";
-import { checkPath, IMAGE, kindOf, MEDIA, VIDEO } from "./paths.ts";
+import { checkPath, IMAGE, isMedium, kindOf, MEDIA, VIDEO } from "./paths.ts";
 import { newEntry, write } from "./store.ts";
 import { type Entry, snapshot } from "./tree.ts";
 
@@ -35,8 +35,8 @@ async function check(
   { folder, name, size }: About,
 ): Promise<{ path: string; existing?: Entry }> {
   const isMedia = folder === MEDIA;
-  if (isMedia && !IMAGE.test(name) && !VIDEO.test(name)) {
-    throw new Problem(`${name} can't be shown in a text. Use PNG, JPEG, WebP, AVIF, GIF, SVG, MP4, WebM or MOV.`);
+  if (isMedia && !isMedium(name)) {
+    throw new Problem(`${name} can't be shown in a text. Use PNG, JPEG, WebP, AVIF, GIF, SVG, MP4, WebM, MOV or HTML.`);
   }
   const path = isMedia ? await freePath(db, name) : folder + name;
   checkPath(path);

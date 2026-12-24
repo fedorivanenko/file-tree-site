@@ -2,6 +2,10 @@ import { Problem } from "../db/problem.ts";
 
 export const IMAGE = /\.(png|jpe?g|webp|gif|avif|svg)$/i;
 export const VIDEO = /\.(mp4|m4v|webm|mov)$/i;
+/** Pages with scripts of their own. They run in a frame that can't reach the site; see server/handler.ts. */
+export const PAGE = /\.html?$/i;
+/** Whether a file is shown and not only linked. */
+export const isMedium = (path: string) => IMAGE.test(path) || VIDEO.test(path) || PAGE.test(path);
 /** Digits after a dot are part of a name, like in "v1.2". */
 const EXTENSION = /\.(?!\d+$)[a-z\d]+$/i;
 
@@ -14,9 +18,9 @@ export const isFileAddress = (pathname: string) => EXTENSION.test(pathname);
 /** A name without its extension, if it has one. */
 export const baseOf = (name: string) => name.replace(EXTENSION, "");
 
-/** Where images and videos are that belong to texts and not to the tree; see media.ts. */
+/** Where images, videos and HTML files are that belong to texts and not to the tree; see media.ts. */
 export const MEDIA = "media/";
-const isMedia = (path: string) => /^media\/[^/]+$/.test(path) && (IMAGE.test(path) || VIDEO.test(path));
+const isMedia = (path: string) => /^media\/[^/]+$/.test(path) && isMedium(path);
 
 /** First parts of addresses that the app itself uses. */
 const RESERVED = new Set(["admin", "api", "assets", "connect", "invite", "login", "mcp", "media", "_serverfn", "apple-touch-icon.png", "favicon.ico", "feed.xml", "icon.svg", "robots.txt", "sitemap.xml"]);
@@ -34,10 +38,15 @@ export const nameOf = (path: string) => /[^/]*\/?$/.exec(path)?.[0] ?? "";
 
 export const encodePath = (path: string) => path.split("/").map(encodeURIComponent).join("/");
 
-/** Notes, images and videos open inside the tree, at their name without its extension. */
+const LINES = 24;
+/** How many lines tall an HTML file is in a text: 30 for "/demo.html#height=30". */
+export const linesOf = (src: string) => Math.min(100, Math.max(4, Number(/#height=(\d{1,4})$/.exec(src)?.[1] ?? LINES)));
+export const withLines = (src: string, lines: number) => `${src.replace(/#.*$/, "")}#height=${lines}`;
+
+/** Notes, images, videos and HTML files open inside the tree, at their name without its extension. */
 export function urlOf(path: string) {
   if (isMedia(path)) return `/${encodePath(path)}`;
-  if (IMAGE.test(path) || VIDEO.test(path)) return `/${encodePath(path.replace(/\.[^.]+$/, "/"))}`;
+  if (isMedium(path)) return `/${encodePath(path.replace(/\.[^.]+$/, "/"))}`;
   return `/${encodePath(path)}${kindOf(path) === "note" ? "/" : ""}`;
 }
 

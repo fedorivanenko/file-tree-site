@@ -1,10 +1,10 @@
 import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { FEATURE_NAMES } from "../content/features.ts";
-import { canonical } from "../content/paths.ts";
+import { canonical, isMedium } from "../content/paths.ts";
 import type { SiteData } from "../server/api.ts";
 import { useAction } from "./action.ts";
-import { isPicture, pathTo } from "./address.ts";
+import { canFill, pathTo } from "./address.ts";
 import { type Desk, useDesk } from "./desk.ts";
 import { Full } from "./full.tsx";
 import { isPlainClick, pointer } from "./input.ts";
@@ -32,7 +32,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
   const { root, viewer, features } = site;
   // What is turned off also does nothing in an old address.
   const query = features.search ? place.query : "";
-  const full = features.full ? place.full : null;
+  const full = place.full && canFill(features, place.full) ? place.full : null;
   const loadRest = useRest(site, store, query.trim() !== "");
   const search = useSearch(site, query, place.result, listing);
   const children = useMemo(() => Map.groupBy(site.nodes, ({ parent }) => parent), [site]);
@@ -120,8 +120,9 @@ export function Tree({ loaded }: { loaded: SiteData }) {
     }
     const link = target.closest<HTMLAnchorElement>("a[href]");
     const picture = target.closest<HTMLImageElement>(".content img");
+    const isLive = link?.matches(".live");
     const { origin, pathname } = new URL(link?.href ?? picture?.src ?? "", window.location.href);
-    if (features.full && picture && origin === window.location.origin && isPicture(pathname)) {
+    if ((picture || isLive) && origin === window.location.origin && isMedium(pathname) && canFill(features, pathname)) {
       event.preventDefault();
       place.fill(canonical(pathname));
       return;
@@ -204,7 +205,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
     motion: { clicked: clicked.current, closing, finishClosing },
     fill: (url) => {
       for (const video of listing.current?.querySelectorAll("video") ?? []) video.pause();
-      if (isPicture(url)) place.fill(url);
+      if (isMedium(url)) place.fill(url);
       else withText(url, () => place.fill(url));
     },
   };

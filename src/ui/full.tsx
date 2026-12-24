@@ -1,8 +1,7 @@
-// One note, image or video that fills the window. What it is stands in the address.
+// One note, image, video or HTML file that fills the window. What it is stands in the address.
 import { useLayoutEffect, useRef } from "react";
-import { baseOf, nameOf, VIDEO } from "../content/paths.ts";
+import { baseOf, isMedium, nameOf, PAGE, VIDEO } from "../content/paths.ts";
 import type { Node } from "../content/tree.ts";
-import { isPicture } from "./address.ts";
 import { Metadata } from "./row.tsx";
 
 export function Full({ url, node, onClose }: { url: string; node?: Node; onClose: () => void }) {
@@ -50,7 +49,7 @@ export function Full({ url, node, onClose }: { url: string; node?: Node; onClose
           [x]
         </button>
       </header>
-      {!isPicture(url) ? (
+      {!isMedium(url) ? (
         <article>
           {node && <Metadata node={node} />}
           {node && <div className="content prose" dangerouslySetInnerHTML={{ __html: node.html }} />}
@@ -58,6 +57,8 @@ export function Full({ url, node, onClose }: { url: string; node?: Node; onClose
       ) : VIDEO.test(url) ? (
         // biome-ignore lint/a11y/useMediaCaption: there is no text to show
         <video src={url} aria-label={name} controls playsInline preload="metadata" />
+      ) : PAGE.test(url) ? (
+        <iframe src={url} title={name} sandbox="allow-scripts" />
       ) : (
         <img src={url} alt={name} />
       )}

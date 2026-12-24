@@ -389,6 +389,31 @@ details > div > :first-child:not(ul) {
   object-fit: contain;
 }
 
+/* HTML files that run. Most expect a white page. */
+iframe {
+  display: none;
+  border: 0;
+  background: #fff;
+  color-scheme: light;
+}
+
+[data-features~="live"] iframe {
+  display: block;
+}
+
+.prose iframe {
+  width: 100%;
+  height: calc(var(--row) * var(--lines));
+}
+
+.writer iframe {
+  pointer-events: none;
+}
+
+.live {
+  color: var(--muted);
+}
+
 pre,
 code {
   font: inherit;
@@ -488,7 +513,7 @@ details > div > .writer:first-child > div > .content {
   text-decoration-color: var(--dim);
 }
 
-[data-selected] > :is(img, video) {
+[data-selected] > :is(img, video, iframe) {
   outline: 1px solid var(--strong);
 }
 
@@ -497,7 +522,7 @@ details > div > .writer:first-child > div > .content {
   display: block;
 }
 
-.media > button {
+.media > button:last-child {
   position: absolute;
   top: 0;
   left: 0;
@@ -764,15 +789,15 @@ details:has(> div > .writer:focus-within) > .row {
   text-align: left;
 }
 
-.new button .entry {
+.new .entry button {
   color: var(--muted);
 }
 
-.new button:hover .entry {
+.new .entry button:hover {
   color: var(--strong);
 }
 
-.new input {
+.new input:not([hidden]) {
   flex: 1;
 }
 
@@ -938,6 +963,12 @@ select {
   --depth: 0;
   width: 100%;
   max-width: 80ch;
+}
+
+.full > iframe {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
 }
 
 /* As large as fits, but never larger than it is. */
@@ -1171,6 +1202,11 @@ body:has(.toolbar) {
     --middle: var(--row);
     --tap: 2.75rem;
     --reach: calc((var(--row) - var(--tap)) / 2);
+  }
+
+  .new .entry button {
+    height: var(--tap);
+    margin: var(--reach) 0;
   }
 
   .search button {

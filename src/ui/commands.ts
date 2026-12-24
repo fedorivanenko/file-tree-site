@@ -119,6 +119,12 @@ export function createCommands({ store, place, panels, saveAll, jump, showRow }:
       showRow(url);
       return DONE;
     },
+    /** Shows files that were uploaded into a folder. */
+    showFiles: async (urls: string[]) => {
+      await store.reload();
+      jump();
+      showRow(urls[urls.length - 1]);
+    },
     removeMedium: (id: string) => store.change(() => api.removeMedium({ data: { id } })),
   };
 }

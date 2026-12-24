@@ -5,7 +5,7 @@ import type { Features } from "../content/features.ts";
 import type { EditorNode, Node } from "../content/tree.ts";
 import type { Desk } from "./desk.ts";
 import { Field, NewAttribute, RemoveAttribute, Value } from "./field.tsx";
-import { fullOf } from "./address.ts";
+import { canFill, fullOf } from "./address.ts";
 import { History } from "./history.tsx";
 import { Icon, type IconName } from "./icon.tsx";
 import { copyLink } from "./input.ts";
@@ -102,8 +102,8 @@ export function Row({ node }: { node: Node }) {
   const view = useContext(View) as View;
   const { desk, result } = view;
   const isCurrent = result.url === node.url;
-  const full = view.features.full ? fullOf(node) : null;
-  const onFill = full ? () => view.fill(full) : undefined;
+  const full = fullOf(node);
+  const onFill = full && canFill(view.features, full) ? () => view.fill(full) : undefined;
   const isPublic = !node.state || (node.state.published && !node.state.edited);
   const cells = (
     <>
@@ -163,6 +163,14 @@ export function Row({ node }: { node: Node }) {
   );
 }
 
+/** Changes a frame outside of the page. Inside, a new address would be one more step for the back button. */
+function detached(frame: HTMLIFrameElement, change: () => void) {
+  const { parentNode, nextSibling } = frame;
+  frame.remove();
+  change();
+  parentNode?.insertBefore(frame, nextSibling);
+}
+
 function Details({ node, view, children: summary }: { node: Node; view: View; children: React.ReactNode }) {
   const { desk, open, revealed, motion } = view;
   const { clicked, closing, finishClosing } = motion;
@@ -188,6 +196,29 @@ function Details({ node, view, children: summary }: { node: Node; view: View; ch
       else video.pause();
     }
   }, [isOpen, isRevealed, node.html]);
+
+  // HTML files start once they can be seen, but would go on when they no longer can. So they
+  // are taken out of their frames when their entry closes, or a folder around it.
+  const isShown = isOpen || isClosing;
+  useEffect(() => {
+    const { current } = details;
+    if (!isShown || !current) return;
+    for (const frame of current.querySelectorAll<HTMLIFrameElement>("iframe[data-stopped]")) {
+      if (frame.closest("details:not([open])")) continue;
+      detached(frame, () => {
+        frame.src = frame.dataset.stopped as string;
+        delete frame.dataset.stopped;
+      });
+    }
+    return () => {
+      for (const frame of current.querySelectorAll<HTMLIFrameElement>("iframe:not([data-stopped])")) {
+        detached(frame, () => {
+          frame.dataset.stopped = frame.src;
+          frame.removeAttribute("src");
+        });
+      }
+    };
+  }, [isShown]);
 
   const isFolder = node.kind === "folder";
   const inside = view.children.get(node.url);

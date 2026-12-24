@@ -1,9 +1,10 @@
-// All images and videos that belong to texts: to insert, add and delete them.
+// All images, videos and HTML files that belong to texts: to insert, add and delete them.
 import { useEffect, useRef, useState } from "react";
 import type { Medium } from "../content/media.ts";
-import { VIDEO } from "../content/paths.ts";
+import { PAGE, VIDEO } from "../content/paths.ts";
 import { getMedia, type Result } from "../server/api.ts";
 import { useAction } from "./action.ts";
+import { Icon } from "./icon.tsx";
 import { Problem } from "./problem.tsx";
 
 const formatSize = (bytes: number) => (bytes < 1e6 ? `${Math.ceil(bytes / 1000)} kB` : `${(bytes / 1e6).toFixed(1)} MB`);
@@ -55,8 +56,8 @@ export function Gallery({ save, remove: removeMedium, onPick, onFiles }: Props) 
           ref={search}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="search images and videos"
-          aria-label="Search images and videos"
+          placeholder="search images, videos and HTML"
+          aria-label="Search images, videos and HTML files"
           autoComplete="off"
           spellCheck={false}
         />
@@ -66,7 +67,7 @@ export function Gallery({ save, remove: removeMedium, onPick, onFiles }: Props) 
         <input
           ref={files}
           type="file"
-          accept="image/*,video/*"
+          accept="image/*,video/*,.html,.htm"
           multiple
           hidden
           onChange={(event) => onFiles([...(event.target.files ?? [])])}
@@ -83,6 +84,8 @@ export function Gallery({ save, remove: removeMedium, onPick, onFiles }: Props) 
               <span className="thumb">
                 {VIDEO.test(name) ? (
                   <video src={encodeURI(url)} preload="metadata" muted playsInline />
+                ) : PAGE.test(name) ? (
+                  <Icon name="code" />
                 ) : (
                   <img src={encodeURI(url)} alt="" loading="lazy" />
                 )}

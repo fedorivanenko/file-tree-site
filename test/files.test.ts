@@ -4,13 +4,16 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
 import { after, test } from "node:test";
+import { saveBody, setFeature } from "../src/content/changes.ts";
+import { toBlock } from "../src/content/document.ts";
+import { linesOf } from "../src/content/paths.ts";
 import { addFile, addPiece, finishUpload, startUpload } from "../src/content/uploads.ts";
 import { loadSite } from "../src/content/tree.ts";
 import { createDiskFiles } from "../src/platform/files/disk.ts";
 import { createS3Files } from "../src/platform/files/s3.ts";
 import { type Files, PART } from "../src/platform/types.ts";
 import { handle, readRange } from "../src/server/handler.ts";
-import { createPlatform, person } from "./setup.ts";
+import { create, createPlatform, person } from "./setup.ts";
 
 /** Enough of S3 to notice wrong addresses, orders and tags. */
 async function startS3() {
@@ -63,10 +66,10 @@ const storages: Record<string, (directory: string) => Files | Promise<Files>> = 
   s3: startS3,
 };
 
-for (const [name, create] of Object.entries(storages)) {
+for (const [name, start] of Object.entries(storages)) {
   test(`${name}: a video arrives in pieces and plays from anywhere`, async () => {
     const { platform, directory } = await createPlatform();
-    platform.files = await create(directory);
+    platform.files = await start(directory);
     const editor = person("editor");
     const about = { folder: "", name: "demo.mp4", type: "video/mp4", size: large.length, width: 1280, height: 720 };
     const { id, part } = await startUpload(platform, editor, about);
@@ -157,4 +160,38 @@ test("the parts of the app only use what they should", () => {
       }
     }
   }
+});
+
+test("an HTML file runs shut off from the site, for whoever has the feature", async () => {
+  const { platform } = await createPlatform();
+  const [editor, owner] = [person("editor"), person("owner")];
+  const page = buffer(Buffer.from("<script>1</script>"));
+  const add = (folder: string, name: string, type = "text/html") => addFile(platform, editor, { folder, name, type }, page);
+  assert.equal(await add("", "demo.html"), "/demo/");
+  assert.equal(await add("media/", "My game.html", ""), "/media/My-game.html");
+  await add("", "cat.txt");
+  const ask = (at: string, headers = {}) => handle(platform, new Request(`https://site.example${at}`, { headers }), async () => new Response("page"));
+
+  const off = await ask("/demo.html");
+  assert.equal(off.headers.get("content-disposition"), "attachment");
+  assert.equal(off.headers.get("content-type"), "application/octet-stream");
+
+  await setFeature(platform, owner, "live", "on");
+  const on = await ask("/demo.html", { "if-none-match": off.headers.get("etag") });
+  assert.equal(on.status, 200, "not the answer from before");
+  assert.equal(on.headers.get("content-type"), "text/html; charset=utf-8");
+  assert.equal(on.headers.get("content-disposition"), null);
+  const policy = on.headers.get("content-security-policy") ?? "";
+  assert.match(policy, /^sandbox allow-scripts; default-src 'none';/);
+  assert.doesNotMatch(policy, /allow-same-origin|allow-forms|allow-top-navigation|\*/);
+  assert.equal((await ask("/cat.txt")).headers.get("content-type"), "application/octet-stream", "only by its name");
+
+  const note = await create(platform, editor, "note");
+  const { _key } = toBlock("");
+  await saveBody(platform, editor, { id: note.id, edits: 0, keep: false, body: [{ _type: "image", _key, src: "/demo.html#height=30", alt: "" }] });
+  const { nodes } = await loadSite(platform.db, "drafts");
+  const html = (at: string) => nodes.find(({ url }) => url === at)?.html ?? "";
+  assert.match(html("/demo/"), /^<iframe src="\/demo.html" title="demo.html" sandbox="allow-scripts" loading="lazy" style="--lines:24"><\/iframe>$/);
+  assert.match(html("/note/"), /<iframe src="\/demo.html"[^>]*--lines:30"><\/iframe><a class="live" href="\/demo.html">demo.html<\/a>/);
+  assert.equal(linesOf("/a.html#height=9999"), 100);
 });
