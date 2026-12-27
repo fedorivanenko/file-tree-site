@@ -5,7 +5,7 @@ import { canonical, isFileAddress, PAGE } from "../content/paths.ts";
 import { addPiece } from "../content/uploads.ts";
 import { Problem } from "../db/problem.ts";
 import { serveMcp } from "../mcp/server.ts";
-import { PART, type Platform, type Range } from "../platform/types.ts";
+import type { Platform, Range } from "../platform/types.ts";
 import { drawPreview, previewLines } from "./preview.ts";
 import { search } from "../search/index.ts";
 import { findMoved, findOriginal, findRowless, loadSite, renderFeed, renderSitemap, snapshot } from "../content/tree.ts";
@@ -124,7 +124,7 @@ async function handlePiece(platform: Platform, request: Request, url: URL) {
   if (!person) return plain(401, "You are not logged in any more. Log in on another tab, then try again.");
   const [, , , id, number] = url.pathname.split("/");
   // Checked before reading, so that nobody can fill the memory.
-  if (!(Number(request.headers.get("content-length")) <= PART)) return plain(413, "The piece is too large");
+  if (!(Number(request.headers.get("content-length")) <= platform.files.part)) return plain(413, "The piece is too large");
   try {
     return plain(200, await addPiece(platform, person, id, Number(number), await request.arrayBuffer()));
   } catch (error) {
@@ -208,7 +208,7 @@ async function reusePage(platform: Platform, request: Request, renderPage: () =>
 }
 
 /** Free addresses of the hosts. Only a real domain should appear in search engines. */
-const TEMPORARY = /\.(workers\.dev|vercel\.app)$/;
+const TEMPORARY = /\.(workers\.dev|vercel\.app|netlify\.app|up\.railway\.app)$/;
 
 export async function handle(platform: Platform, request: Request, renderPage: () => Promise<Response>) {
   const url = new URL(request.url);

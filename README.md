@@ -21,8 +21,8 @@ search highlights results in the tree, and people with a login edit right on the
 - Works on every domain that points to it, with the same accounts
 - Readable without JavaScript
 
-Built with TanStack Start, SQLite, Drizzle and Better Auth. It runs with Docker on any
-server, or on Cloudflare.
+Built with TanStack Start, SQLite, Drizzle and Better Auth. It runs on Cloudflare,
+Vercel, Netlify, Railway, or any server with Docker.
 
 ## On this computer
 
@@ -36,9 +36,43 @@ pnpm dev
 It prints a link that makes you the owner of the local site. `pnpm dev --ai` adds
 search by meaning, which needs a Cloudflare login.
 
-## Online with Docker
+## Online
 
-For a VPS, or any server with Docker. Point your domains at the server, then:
+```sh
+pnpm site setup
+```
+
+This asks for a name and where the site should run, logs you in there, creates what the site
+needs, and prints the link that makes you the owner. If something fails, fix it and run it again.
+`--site my-site --on vercel` answers the first two questions.
+
+| `--on` | Database and files | Largest file | Good to know |
+|---|---|---|---|
+| `cloudflare` | Its own (D1 and R2) | 2 GB, or 1 MB without R2 | Free for most sites. R2 asks for a card |
+| `vercel` | Turso, or files in S3 | 50 MB, or 2 GB with S3 | Needs a free [Turso](https://turso.tech) database |
+| `netlify` | Turso, or files in S3 | 19 MB | Needs a free Turso database |
+| `railway` | A disk | 2 GB | Paid. Run one copy only |
+| `vps` | A disk | 2 GB | Any server with Docker and SSH. Needs a domain. One site per server |
+
+```sh
+pnpm site deploy --site my-site                  # after changing the code
+pnpm site domain add example.com --site my-site  # then follow what it says
+```
+
+Deploy with these commands, not by connecting the repository to the host: they also update
+the tables of the database.
+
+- **Cloudflare**: domains must be in the same Cloudflare account. Run setup again to add R2 later.
+- **Vercel and Netlify**: setup asks for the URL and a token of the database, or creates one if
+  Turso's own tool is installed and you want that. Choose a place for it near the site. For files in
+  S3, add the `S3_` settings from `.env.example` to `sites/my-site.env` before you upload anything,
+  and run setup again. The limit on searches is only rough there.
+- **Railway**: the site is built from the `Dockerfile`.
+- **Your own server**: point the domain to it first. Setup uploads the code to
+  `file-tree-site/<name>` in your home folder there, and Caddy gets the HTTPS certificates. The
+  database, files and login key are in the `data` volume; back it up.
+
+Without the CLI, any server or host that builds a `Dockerfile` works:
 
 ```sh
 echo 'DOMAINS="example.com, www.example.com"' > .env
@@ -46,29 +80,34 @@ docker compose up -d
 docker compose logs site   # shows the link that makes you the owner
 ```
 
-Caddy gets the HTTPS certificates. The database, files and login key are in the `data`
-volume; back it up, or use `export`. `.env.example` lists what else can be set: files in
-S3, a Turso database, search by meaning.
+Elsewhere, give the image a disk at `/data`, and set `TRUST_PROXY=1` if a proxy is in front of
+it. Run one copy only, unless both the database and the files are somewhere else. `.env.example`
+lists what else can be set.
 
-The same image works on hosts that build a Dockerfile, such as Railway. Give it a disk at
-`/data`, and set `TRUST_PROXY=1` because their proxy is in front of it. Run one copy only,
-unless both the database and the files are somewhere else.
+### Several sites
 
-## Online with Cloudflare
+Run `pnpm site setup` again with another name. Each site has its own database, files, accounts
+and login key, and they all use the code in this folder.
 
 ```sh
-pnpm site setup
+pnpm site sites         # list them
+pnpm site deploy --all  # update all, one after the other; stops if one fails
 ```
 
-This asks for a name, creates the database and the file storage in your Cloudflare
-account, deploys, and prints the link that makes you the owner. If something fails,
-fix it and run it again. Videos and files over 1 MB need Cloudflare's file storage (R2),
-which is free up to 10 GB but asks for a card. Without it, images are made smaller in the
-browser and kept in the database. Run setup again to add R2 later.
+Commands for an online site need `--site`, so that none changes the wrong one. `sites/` is not
+in this repository, but keep a copy: another computer needs it to update the same sites. The
+`.jsonc` files have no secrets and can be in a private repository. The `.env` files, which only
+Vercel and Netlify sites have, are passwords. Keep those in a password manager. `wrangler.jsonc` is the template for all of
+them, and setup doesn't change it. A Cloudflare site has:
 
-```sh
-pnpm site deploy                  # after changing the code
-pnpm site domain add example.com  # the domain must be in the same Cloudflare account
+```jsonc
+{
+  "account_id": "…",
+  "database_id": "…",
+  "bucket": "my-site",         // leave out to keep files in the database
+  "domains": ["example.com"],
+  "rate_limit_id": "4001"      // optional; sites with the same number share their search limit
+}
 ```
 
 ## Editing with Claude
@@ -90,14 +129,15 @@ except on your own computer.
 ## Commands
 
 ```sh
-pnpm site invite editor           # owner, editor or writer; also on the admin page
-pnpm site password me@example.com # a link for a new password
-pnpm site export backup           # everything as files
-pnpm site import backup --replace # and back
+pnpm site invite editor --site my-site           # owner, editor or writer; also on the admin page
+pnpm site password me@example.com --site my-site # a link for a new password
+pnpm site export backup --site my-site           # everything as files
+pnpm site import backup --replace --site my-site # and back
 ```
 
-These use the Cloudflare site. Add `--local` for the site on your computer, or run them in
-the container: `docker compose exec site node cli/site.ts invite editor`.
+These use a site that is online. On Railway and your own server, export and import only work
+inside the container. Write `--local` in place of `--site` for the site on your computer,
+or run them in the container, without either: `docker compose exec site node cli/site.ts invite editor`.
 
 ## Files
 

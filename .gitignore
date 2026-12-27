@@ -8,3 +8,5 @@ dist/
 !.env.example
 *.tsbuildinfo
 data/
+# Your own sites. They can be a private repository of their own.
+/sites/

@@ -1,5 +1,5 @@
 import { AwsClient } from "aws4fetch";
-import type { Files } from "../types.ts";
+import { type Files, PART } from "../types.ts";
 
 export type S3Options = { endpoint: string; bucket: string; region: string; accessKeyId: string; secretAccessKey: string };
 
@@ -20,6 +20,7 @@ export function createS3Files({ endpoint, bucket, region, accessKeyId, secretAcc
   }
   return {
     largest: 2_000_000_000,
+    part: PART,
     async get(key, range) {
       const headers = range && { range: `bytes=${range.first}-${range.last}` };
       const response = await ask("GET", key, { headers });
