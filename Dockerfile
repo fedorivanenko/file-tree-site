@@ -12,6 +12,5 @@ RUN mkdir /data && chown node /data
 COPY --from=build /app /app
 ENV NODE_ENV=production SITE_TARGET=node DATA_DIR=/data
 USER node
-VOLUME /data
 EXPOSE 3000
 CMD ["node", "cli/serve.ts"]

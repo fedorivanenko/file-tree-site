@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import path from "node:path";
-import { ROOT } from "./config.ts";
+import { ROOT, wranglerConfig } from "./config.ts";
 
 type Options = { quiet?: boolean; input?: string; env?: Record<string, string> };
 
@@ -24,7 +24,8 @@ export function run(tool: string, args: string[], { quiet = false, input, env }:
   });
 }
 
-export const wrangler = (...args: string[]) => run("wrangler", args, { quiet: true });
+/** Always names the settings. Otherwise Wrangler could take those of the site that was built last. */
+export const wrangler = (...args: string[]) => run("wrangler", [...args, "--config", wranglerConfig()], { quiet: true });
 
 /** Wrangler can print notes before its JSON. */
 export const parseJson = <T>(output: string) => JSON.parse(output.slice(output.search(/^[[{]/m))) as T;

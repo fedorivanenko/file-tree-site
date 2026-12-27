@@ -13,6 +13,7 @@ export function createDiskFiles(directory: string): Files {
   const unfinished = (key: string) => `${at(key)}.part`;
   return {
     largest: 2_000_000_000,
+    part: PART,
     async get(key, range) {
       const file = at(key);
       if (!(await stat(file).catch(() => null))) return null;

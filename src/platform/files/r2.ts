@@ -1,8 +1,9 @@
 /// <reference types="@cloudflare/workers-types" />
-import type { Files } from "../types.ts";
+import { type Files, PART } from "../types.ts";
 
 export const createR2Files = (bucket: R2Bucket): Files => ({
   largest: 2_000_000_000,
+  part: PART,
   async get(key, range) {
     const options = range && { range: { offset: range.first, length: range.last - range.first + 1 } };
     const object = await bucket.get(key, options);

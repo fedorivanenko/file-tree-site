@@ -4,7 +4,7 @@ import { imageSize } from "image-size";
 import { canPublish, type Person } from "../auth/roles.ts";
 import { Problem } from "../db/problem.ts";
 import { entry, moved, upload } from "../db/schema.ts";
-import { PART, type Platform } from "../platform/types.ts";
+import type { Platform } from "../platform/types.ts";
 import { mustChange, mustHaveParent } from "./changes.ts";
 import { freePath } from "./media.ts";
 import { checkPath, IMAGE, isMedium, kindOf, MEDIA, VIDEO } from "./paths.ts";
@@ -100,7 +100,7 @@ export async function addFile(platform: Platform, person: Person, about: Omit<Ab
   return place(platform, person, checked, file);
 }
 
-/** Starts an upload in pieces of PART bytes. */
+/** Starts an upload in pieces. */
 export async function startUpload(platform: Platform, person: Person, about: About) {
   const { db, files } = platform;
   const { name, size, type } = about;
@@ -113,11 +113,11 @@ export async function startUpload(platform: Platform, person: Person, about: Abo
   }
   const id = crypto.randomUUID();
   const mime = type || "application/octet-stream";
-  const storageId = await files.pieces.start(id, mime);
+  const storageId = await files.pieces.start(id, mime, size);
   await db
     .insert(upload)
     .values({ id, path, mime, size, ...checkSize(name, about), storageId, userId: person.id, startedAt: Date.now() });
-  return { id, part: PART };
+  return { id, part: files.part };
 }
 
 async function findUpload({ db, files }: Platform, person: Person, id: string) {
@@ -126,12 +126,12 @@ async function findUpload({ db, files }: Platform, person: Person, id: string) {
     .from(upload)
     .where(and(eq(upload.id, id), eq(upload.userId, person.id)));
   if (!found || !files.pieces) throw new Problem("This upload was not finished in time. Start it again.");
-  return { found, pieces: files.pieces, count: Math.ceil(found.size / PART) };
+  return { found, pieces: files.pieces, part: files.part, count: Math.ceil(found.size / files.part) };
 }
 
 export async function addPiece(platform: Platform, person: Person, id: string, number: number, data: ArrayBuffer) {
-  const { found, pieces, count } = await findUpload(platform, person, id);
-  const expected = number === count ? found.size - (count - 1) * PART : PART;
+  const { found, pieces, part, count } = await findUpload(platform, person, id);
+  const expected = number === count ? found.size - (count - 1) * part : part;
   if (!Number.isInteger(number) || number < 1 || number > count || data.byteLength !== expected) {
     throw new Problem("A piece of the file arrived damaged. Start the upload again.");
   }

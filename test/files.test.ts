@@ -8,10 +8,13 @@ import { saveBody, setFeature } from "../src/content/changes.ts";
 import { toBlock } from "../src/content/document.ts";
 import { linesOf } from "../src/content/paths.ts";
 import { addFile, addPiece, finishUpload, startUpload } from "../src/content/uploads.ts";
+import { blob } from "../src/db/schema.ts";
 import { loadSite } from "../src/content/tree.ts";
+import { createBlockFiles } from "../src/platform/files/blocks.ts";
+import { createDatabaseFiles } from "../src/platform/files/database.ts";
 import { createDiskFiles } from "../src/platform/files/disk.ts";
 import { createS3Files } from "../src/platform/files/s3.ts";
-import { type Files, PART } from "../src/platform/types.ts";
+import { type Db, type Files, PART } from "../src/platform/types.ts";
 import { handle, readRange } from "../src/server/handler.ts";
 import { create, createPlatform, person } from "./setup.ts";
 
@@ -61,7 +64,9 @@ const large = Buffer.alloc(PART + 1000, "0123456789");
 const buffer = (data: Uint8Array) => new Uint8Array(data).buffer;
 const text = async (stream: ReadableStream | null) => (stream ? Buffer.from(await new Response(stream).arrayBuffer()) : null);
 
-const storages: Record<string, (directory: string) => Files | Promise<Files>> = {
+const storages: Record<string, (directory: string, db: Db) => Files | Promise<Files>> = {
+  "database in blocks": (_, db) => createBlockFiles(createDatabaseFiles(db), 50_000_000),
+  "s3 in blocks": async () => createBlockFiles(await startS3(), 50_000_000, 4_000_000),
   disk: (directory) => createDiskFiles(path.join(directory, "files")),
   s3: startS3,
 };
@@ -69,17 +74,18 @@ const storages: Record<string, (directory: string) => Files | Promise<Files>> = 
 for (const [name, start] of Object.entries(storages)) {
   test(`${name}: a video arrives in pieces and plays from anywhere`, async () => {
     const { platform, directory } = await createPlatform();
-    platform.files = await start(directory);
+    platform.files = await start(directory, platform.db);
     const editor = person("editor");
     const about = { folder: "", name: "demo.mp4", type: "video/mp4", size: large.length, width: 1280, height: 720 };
     const { id, part } = await startUpload(platform, editor, about);
-    const pieces = [large.subarray(0, part), large.subarray(part)];
+    const pieces = Array.from({ length: Math.ceil(large.length / part) }, (_, at) => large.subarray(at * part, (at + 1) * part));
     await assert.rejects(addPiece(platform, person("owner"), id, 1, buffer(pieces[0])), /not finished in time/, "someone else's");
-    await assert.rejects(addPiece(platform, editor, id, 2, buffer(pieces[0])), /damaged/);
+    await assert.rejects(addPiece(platform, editor, id, pieces.length, buffer(pieces[0])), /damaged/);
     await assert.rejects(finishUpload(platform, editor, id, ["1"]), /missing/);
-    const second = await addPiece(platform, editor, id, 2, buffer(pieces[1]));
-    const first = await addPiece(platform, editor, id, 1, buffer(pieces[0]));
-    assert.equal(await finishUpload(platform, editor, id, [first, second]), "/demo/");
+    const tags: string[] = [];
+    // In any order, and one of them twice, as after a lost answer.
+    for (const at of [...pieces.keys(), 0].reverse()) tags[at] = await addPiece(platform, editor, id, at + 1, buffer(pieces[at]));
+    assert.equal(await finishUpload(platform, editor, id, tags), "/demo/");
     const [node] = (await loadSite(platform.db, "public")).nodes;
     assert.equal(node.kind, "video");
     assert.match(node.html, /<video src="\/demo.mp4"[^>]* width="1280" height="720" controls playsinline preload="none">/);
@@ -100,6 +106,26 @@ for (const [name, start] of Object.entries(storages)) {
     if (name === "disk") assert.deepEqual(readdirSync(path.join(directory, "files")), []);
   });
 }
+
+test("in blocks: files that arrive whole, and uploads that are given up", async () => {
+  const { platform } = await createPlatform();
+  const store = createDatabaseFiles(platform.db);
+  const files = createBlockFiles(store, 50_000_000);
+  // Around the edges of a block.
+  for (const size of [1, 999_999, 1_000_000, 1_000_001, 2_000_000]) {
+    const data = large.subarray(3, 3 + size);
+    await files.put("a", buffer(data), "video/mp4");
+    assert.ok((await text(await files.get("a")))?.equals(data), String(size));
+    const range = { first: Math.max(0, size - 3), last: size - 1 };
+    assert.ok((await text(await files.get("a", range)))?.equals(data.subarray(range.first)), String(size));
+    await files.delete(["a"]);
+  }
+  const upload = await files.pieces?.start("b", "video/mp4", 4_500_000);
+  assert.ok(upload);
+  await files.pieces?.put("b", upload, 1, buffer(large.subarray(0, files.part)));
+  await files.pieces?.abort("b", upload);
+  assert.deepEqual(await platform.db.select().from(blob), []);
+});
 
 test("disk: keys can't leave the folder", async () => {
   const { directory } = await createPlatform();

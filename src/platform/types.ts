@@ -16,13 +16,15 @@ export type Range = { first: number; last: number };
 export type Files = {
   /** The largest file it takes, in bytes. */
   largest: number;
+  /** The size of one piece of an upload, in bytes. All but the last have it. */
+  part: number;
   get(key: string, range?: Range): Promise<ReadableStream | null>;
   put(key: string, data: ArrayBuffer, mime: string): Promise<void>;
   delete(keys: string[]): Promise<void>;
-  /** Uploads in pieces of PART bytes, for files that are too large for one request. */
+  /** Uploads in pieces, for files that are too large for one request. */
   pieces?: {
     /** Returns the storage's own name for this upload. */
-    start(key: string, mime: string): Promise<string>;
+    start(key: string, mime: string, size: number): Promise<string>;
     /** `number` counts from 1. Returns a tag that `finish` needs back. */
     put(key: string, upload: string, number: number, data: ArrayBuffer): Promise<string>;
     finish(key: string, upload: string, tags: string[]): Promise<void>;
@@ -30,7 +32,7 @@ export type Files = {
   };
 };
 
-/** S3 needs at least 5 MB. Small enough for every host's limit on one request, except Vercel's. */
+/** S3 needs at least 5 MB. Hosts that take less in one request use files/blocks.ts. */
 export const PART = 8 * 1024 * 1024;
 
 export type Embedder = {
