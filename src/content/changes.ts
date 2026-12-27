@@ -4,7 +4,7 @@ import { canChange, canManage, canPublish, type Person } from "../auth/roles.ts"
 import { Problem } from "../db/problem.ts";
 import { entry, moved as movedTable, passage, revision, setting } from "../db/schema.ts";
 import type { Db, Platform } from "../platform/types.ts";
-import { type Attribute, type Block, checkText, type Document, isBlank, readDocument, toBlock } from "./document.ts";
+import { type Attribute, type Block, checkText, type Document, isBlank, mustBeWhole, readDocument, toBlock, toDocument } from "./document.ts";
 import { isFeature, isState, keyOf } from "./features.ts";
 import { type Find, open, store } from "./links.ts";
 import { baseOf, checkPath, type Kind, kindOf, nameOf, parentOf, urlOf } from "./paths.ts";
@@ -63,7 +63,10 @@ export async function create(
   const path = pathOf(await findFolder(db, folder), name, kind);
   if (!isText(kindOf(path))) throw new Problem(`Notes have no extension. Leave out ${name.slice(baseOf(name).length)}`);
   checkPath(path);
-  if (text !== undefined) checkText(text);
+  if (text !== undefined) {
+    mustBeWhole(text);
+    checkText(text);
+  }
   const first = text ?? { attributes: [], content: [toBlock(name, "h1")] };
   const row = newEntry(person.name, path, store(await finder(db), path, first));
   await write(db, [db.insert(entry).values(row), db.insert(revision).values(newRevision(person.name, row.id, 1, row.source))], `${row.url} is already taken.`);
@@ -101,6 +104,7 @@ export async function saveDraft(
   person: Person,
   { id, edits, text, keep = false }: { id: string; edits: number; text: Document; keep?: boolean },
 ): Promise<Saved> {
+  mustBeWhole(toDocument(text));
   const item = await find(db, id);
   return save(db, person, item, { edits, keep, next: mustFit(store(await finder(db), item.path, text)) });
 }

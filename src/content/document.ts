@@ -50,6 +50,31 @@ export function isBlock(value: unknown): value is Block {
   return _type !== "block" || (Array.isArray(children) && children.every((child) => child?._type !== "span" || isText(child.text)));
 }
 
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const isListOf = (value: unknown, test: (each: unknown) => boolean) => Array.isArray(value) && value.every(test);
+const isEmpty = (value: unknown) => value === undefined || value === null;
+const DEEPEST_LIST = 100;
+
+/** Whether a block has everything that showing it depends on. */
+function isWhole(value: unknown): boolean {
+  if (!isBlock(value)) return false;
+  const { _type, level, markDefs, children, rows } = value;
+  if (!isEmpty(level) && !(Number.isInteger(level) && Number(level) > 0 && Number(level) <= DEEPEST_LIST)) return false;
+  if (!isEmpty(markDefs) && !isListOf(markDefs, (each) => isObject(each) && isText(each._key) && [each.href, each.title].every((text) => isEmpty(text) || isText(text)))) return false;
+  if (_type === "table") {
+    return isListOf(rows, (row) => isObject(row) && isListOf(row.cells, (cell) => isObject(cell) && isListOf(cell.value, isWhole)));
+  }
+  return (
+    _type !== "block" ||
+    isListOf(children, (child) => isObject(child) && (child._type === "span" ? isEmpty(child.marks) || isListOf(child.marks, isText) : isWhole(child)))
+  );
+}
+
+/** Checks what someone sent. Texts that are stored already are read as they are. */
+export function mustBeWhole({ attributes, content }: Document) {
+  if (!content.every(isWhole) || !attributes.every(([, value]) => isWhole(value))) throw new Problem("This text is damaged, so it was not saved.");
+}
+
 export function isDocument(value: unknown): value is Document {
   const { attributes, content } = (value ?? {}) as Partial<Document>;
   return (

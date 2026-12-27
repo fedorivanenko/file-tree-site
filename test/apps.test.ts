@@ -161,6 +161,9 @@ test("only trusted apps are let in, and only by the person", async () => {
   for (const path of ["oauth2/register", "oauth2/create-client", "token", "oauth2/introspect"]) {
     assert.equal((await ask(`/api/auth/${path}`, { method: "POST", headers: { origin: SITE } })).status, 404, path);
   }
+  assert.equal((await ask("http://site.example/.well-known/oauth-protected-resource")).status, 308);
+  // On a server that has no certificate.
+  platform.https = false;
   assert.equal((await ask("http://site.example/.well-known/oauth-protected-resource")).status, 404);
   assert.equal((await ask("http://site.example/mcp", { method: "POST" })).status, 403);
 });

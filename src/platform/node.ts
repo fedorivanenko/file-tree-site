@@ -48,6 +48,8 @@ export async function createPlatform(env: Env): Promise<Platform> {
     embedder: readEmbedder(env),
     secret: readSecret(env),
     addressHeader: ADDRESS_HEADER,
+    // The proxy has the certificate. Without one the site may be on a network of its own.
+    https: env.TRUST_PROXY === "1",
     allowSearch: createLimit(),
     after: (work) => void work.catch((error) => console.error(error)),
   };

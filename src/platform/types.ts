@@ -55,6 +55,8 @@ export type Platform = {
   secret: string;
   /** The request header with the visitor's address, set by the host itself. */
   addressHeader: string;
+  /** Whether visitors reach it with https. Then nobody is served without. */
+  https: boolean;
   /** Whether this visitor may search again now. */
   allowSearch(address: string): Promise<boolean>;
   /** Lets work finish after the response is sent. */

@@ -8,6 +8,7 @@ import { serveMcp } from "../mcp/server.ts";
 import type { Platform, Range } from "../platform/types.ts";
 import { drawPreview, previewLines } from "./preview.ts";
 import { search } from "../search/index.ts";
+import { NONCE_HEADER } from "./nonce.ts";
 import { findMoved, findOriginal, findRowless, loadSite, renderFeed, renderSitemap, snapshot } from "../content/tree.ts";
 
 const LONGEST_QUERY = 200;
@@ -177,8 +178,75 @@ async function answer(platform: Platform, request: Request, url: URL): Promise<R
   return new Response(null, { status: 302, headers: { location: original } });
 }
 
+/** For what comes without a login, and for people who have one: a note or a small file. In bytes. */
+const LARGEST_BODY = { anyone: 100_000, app: 4_000_000, person: 8_000_000 };
+
+/**
+ * The request with a body that is known to be small enough, or null. Without this, anyone could
+ * fill the memory, because a body is read before a server function asks who sent it.
+ */
+async function withSmallBody(platform: Platform, request: Request, { pathname }: URL): Promise<Request | null> {
+  // Pieces of uploads have a limit of their own; see handlePiece.
+  if (!request.body || pathname.startsWith("/api/upload/")) return request;
+  const header = request.headers.get("content-length");
+  const size = header === null ? Number.POSITIVE_INFINITY : Number(header);
+  let largest = pathname === "/mcp" ? LARGEST_BODY.app : LARGEST_BODY.anyone;
+  // Only asks who it is if that makes a difference.
+  if (!(size <= largest) && pathname.startsWith("/_serverFn/") && (await whoIs(platform, request))) largest = LARGEST_BODY.person;
+  if (size <= largest) return request;
+  if (header !== null) return null;
+  // Its size is not known before it ends.
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let length = 0;
+  for (const reader = request.body.getReader(); ; ) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    length += value.byteLength;
+    if (length > largest) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  return new Request(request.url, { method: request.method, headers: request.headers, body: new Blob(chunks) });
+}
+
+const isLocal = (hostname: string) => ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
+const YEAR = 365 * 24 * 60 * 60;
+
+/** Pages that are asked for without https are asked for again with it. Anything else has already been sent in the open. */
+function toHttps(request: Request, url: URL) {
+  if (request.method !== "GET" && request.method !== "HEAD") return plain(403, "Use https");
+  const location = new URL(url);
+  location.protocol = "https:";
+  return new Response(null, { status: 308, headers: { location: location.href } });
+}
+
+/** Only scripts with the secret of this one answer run, so that a mistake in how texts are shown can't start one. */
+const policyFor = (nonce: string) =>
+  [
+    // Vite adds scripts of its own during development.
+    ...(import.meta.env?.DEV ? [] : [`script-src 'self' 'nonce-${nonce}'`]),
+    "frame-ancestors 'none'",
+    "frame-src 'self'",
+    "base-uri 'none'",
+    "object-src 'none'",
+  ].join("; ");
+
+const newNonce = () => crypto.randomUUID().replaceAll("-", "");
+
+type RenderPage = (request: Request) => Promise<Response>;
+
+/** Tells the page its nonce; see router.tsx. What the visitor sent in its place is dropped. */
+function withNonce(request: Request, nonce: string) {
+  const headers = new Headers(request.headers);
+  headers.set(NONCE_HEADER, nonce);
+  const { method, body, signal } = request;
+  return new Request(request.url, { method, headers, signal, ...(body && { body, duplex: "half" }) } as RequestInit);
+}
+
 const MOST_PAGES = 100;
-type Page = { type: string; html: string };
+type Page = { type: string; html: string; nonce: string };
 const rendered = new WeakMap<Platform, { revision: string; pages: Map<string, Page> }>();
 
 /**
@@ -186,10 +254,10 @@ const rendered = new WeakMap<Platform, { revision: string; pages: Map<string, Pa
  * each is rendered once. Rendering is most of the work of a request, and free
  * hosting allows little of it.
  */
-async function reusePage(platform: Platform, request: Request, renderPage: () => Promise<Response>) {
-  if (request.method !== "GET" || request.headers.has("cookie")) return renderPage();
+async function reusePage(platform: Platform, request: Request, renderPage: RenderPage, nonce: string) {
+  if (request.method !== "GET" || request.headers.has("cookie")) return renderPage(withNonce(request, nonce));
   const { origin, pathname, search } = new URL(request.url);
-  if (pathname.startsWith("/_serverFn/")) return renderPage();
+  if (pathname.startsWith("/_serverFn/")) return renderPage(withNonce(request, nonce));
   const { revision } = await snapshot(platform.db);
   let store = rendered.get(platform);
   if (store?.revision !== revision) rendered.set(platform, (store = { revision, pages: new Map() }));
@@ -197,28 +265,36 @@ async function reusePage(platform: Platform, request: Request, renderPage: () =>
   const key = origin + pathname + search;
   let page = pages.get(key);
   if (!page) {
-    const response = await renderPage();
+    const response = await renderPage(withNonce(request, nonce));
     const type = response.headers.get("content-type") ?? "";
     if (response.status !== 200 || !type.startsWith("text/html")) return response;
-    page = { type, html: await response.text() };
+    page = { type, html: await response.text(), nonce };
     if (pages.size >= MOST_PAGES) pages.delete(pages.keys().next().value as string);
     pages.set(key, page);
   }
-  return new Response(page.html, { headers: { "content-type": page.type } });
+  // Every answer has its own nonce, also when the page is not new.
+  return new Response(page.html.replaceAll(page.nonce, nonce), { headers: { "content-type": page.type } });
 }
 
 /** Free addresses of the hosts. Only a real domain should appear in search engines. */
 const TEMPORARY = /\.(workers\.dev|vercel\.app|netlify\.app|up\.railway\.app)$/;
 
-export async function handle(platform: Platform, request: Request, renderPage: () => Promise<Response>) {
+export async function handle(platform: Platform, request: Request, renderPage: RenderPage) {
   const url = new URL(request.url);
-  const response = (await answer(platform, request, url)) ?? (await reusePage(platform, request, renderPage));
+  const isPublic = platform.https && !isLocal(url.hostname);
+  if (isPublic && url.protocol === "http:") return toHttps(request, url);
+  const nonce = newNonce();
+  const small = await withSmallBody(platform, request, url);
+  const response = small
+    ? ((await answer(platform, small, url)) ?? (await reusePage(platform, small, renderPage, nonce)))
+    : plain(413, "This is too large");
   const headers = new Headers(response.headers);
   headers.set("referrer-policy", "strict-origin-when-cross-origin");
   if (!headers.has("content-security-policy")) {
-    headers.set("content-security-policy", "frame-ancestors 'none'; frame-src 'self'; base-uri 'none'; object-src 'none'");
+    headers.set("content-security-policy", policyFor(nonce));
   }
   if (!headers.has("cache-control")) headers.set("cache-control", "private, no-cache");
+  if (isPublic) headers.set("strict-transport-security", `max-age=${YEAR}`);
   if (TEMPORARY.test(url.hostname)) headers.set("x-robots-tag", "noindex");
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }

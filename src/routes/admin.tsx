@@ -1,6 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
+  cancelInvite,
   emptyTrash,
   getAdmin,
   invitePerson,
@@ -27,8 +28,8 @@ export const Route = createFileRoute("/admin")({
 });
 
 function Admin() {
-  const { person, people, trash, domain, features, apps } = Route.useLoaderData();
-  const { busy, problem, run, change } = useAction();
+  const { person, people, invites, trash, domain, features, apps } = Route.useLoaderData();
+  const { busy, problem, change } = useAction();
   const [link, setLink] = useState<{ text: string; url: string } | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
   // Only the browser knows the domain.
@@ -88,7 +89,7 @@ function Admin() {
                   </td>
                   <td>
                     {button("new password", async () => {
-                      const made = await run(() => resetPassword({ data: { id } }));
+                      const made = await change(() => resetPassword({ data: { id } }));
                       if (made) showLink(`Sets a new password for ${name}`, made.value);
                     })}{" "}
                     {id !== person.id && confirm(id, "remove", () => change(() => removePerson({ data: { id } })))}
@@ -102,7 +103,7 @@ function Admin() {
             {ROLES.map((role) => (
               <span key={role}>
                 {button(role, async () => {
-                  const made = await run(() => invitePerson({ data: { role } }));
+                  const made = await change(() => invitePerson({ data: { role } }));
                   if (made) showLink(`Invites one ${role}`, made.value);
                 })}{" "}
               </span>
@@ -114,6 +115,28 @@ function Admin() {
               <br />
               <strong>{link.url}</strong> {button("copy", () => navigator.clipboard.writeText(link.url))}
             </p>
+          )}
+          {invites.length > 0 && (
+            <>
+              <p>Links that still work:</p>
+              <table>
+                <tbody>
+                  {invites.map(({ id, role, passwordOf, expiresAt }) => (
+                    <tr key={id}>
+                      <td>{passwordOf ? `new password for ${passwordOf}` : `invites one ${role}`}</td>
+                      <td>until {new Date(expiresAt).toISOString().slice(0, 10)}</td>
+                      <td>
+                        {button("cancel", () => {
+                          // It may be the one that is shown above.
+                          setLink(null);
+                          return change(() => cancelInvite({ data: { id } }));
+                        })}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
           )}
           <p>Writers make drafts. Editors change and publish everything. Owners also manage people.</p>
         </section>

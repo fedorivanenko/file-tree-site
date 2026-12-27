@@ -183,6 +183,7 @@ export const getAdmin = createServerFn({ method: "GET" }).handler(async () => {
     trash: await content.trash(platform),
     apps: await listApps(platform, person),
     people: isOwner ? await people.listPeople(platform, person) : null,
+    invites: isOwner ? await people.listInvites(platform, person) : [],
     domain: settings.get("domain") ?? "",
     features: isOwner ? FEATURE_NAMES.map((name) => ({ name, state: stateOf(settings, name) })) : null,
   };
@@ -191,6 +192,10 @@ export const getAdmin = createServerFn({ method: "GET" }).handler(async () => {
 export const invitePerson = post
   .validator(fields({ role: "string" }))
   .handler(({ data }) => asPerson((person) => people.invitePerson(platform, person, data.role as Role)));
+
+export const cancelInvite = post
+  .validator(fields({ id: "string" }))
+  .handler(({ data }) => asPerson((person) => people.cancelInvite(platform, person, data.id)));
 
 export const resetPassword = post
   .validator(fields({ id: "string" }))

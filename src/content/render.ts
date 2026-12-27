@@ -85,10 +85,19 @@ export function createRenderer(resolve: Resolve) {
         list: ({ children, value }) => (value.listItem === "number" ? `<ol>${children}</ol>` : `<ul>${children}</ul>`),
       },
     });
+  /** One damaged text must not take the whole tree with it. */
+  const safely = (content: Block[], isInline: boolean) => {
+    try {
+      return render(content, isInline);
+    } catch (error) {
+      console.error(error);
+      return `<span class="broken">This text is damaged and can't be shown.</span>`;
+    }
+  };
   return {
-    text: (content: Block[]) => render(content),
+    text: (content: Block[]) => safely(content, false),
     /** One line, for attributes. */
-    line: (value: Block) => render([value], true),
+    line: (value: Block) => safely([value], true),
   };
 }
 

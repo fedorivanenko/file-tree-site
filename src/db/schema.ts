@@ -105,6 +105,8 @@ export const invite = sqliteTable("invite", {
   /** Set when the link gives an existing person a new password. */
   userId: text(),
   expiresAt: integer().notNull(),
+  /** The owner who made it, or null if it was made on the command line. */
+  createdBy: text(),
 });
 
 // The tables below belong to Better Auth, which decides their columns.
