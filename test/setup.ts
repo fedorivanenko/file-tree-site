@@ -61,6 +61,7 @@ export async function createPlatform() {
     embedder: { model: "words", least: 0.5, spread: 0.3, documents: async (texts) => texts.map(vector), query: async (text) => vector(text) },
     secret: "a secret that is only used in tests, 32+",
     addressHeader: "x-address",
+    https: true,
     allowSearch: async () => true,
     after: (promise) => void work.push(promise),
   };

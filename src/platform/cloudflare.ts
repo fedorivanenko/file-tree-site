@@ -41,6 +41,7 @@ export function createPlatform(env: Bindings, after: Platform["after"]): Platfor
     embedder: AI ? createEmbedder((model, input) => AI.run(model, input)) : null,
     secret: env.BETTER_AUTH_SECRET,
     addressHeader: "cf-connecting-ip",
+    https: true,
     allowSearch: async (key) => (await env.SEARCH_LIMIT.limit({ key })).success,
     after,
   };

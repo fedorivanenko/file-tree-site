@@ -3,5 +3,5 @@ import handler from "@tanstack/react-start/server-entry";
 import { handle } from "./server/handler.ts";
 
 export default {
-  fetch: (request: Request) => handle(platform, request, async () => handler.fetch(request)),
+  fetch: (request: Request) => handle(platform, request, async (safe) => handler.fetch(safe)),
 };

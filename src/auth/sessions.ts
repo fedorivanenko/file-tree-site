@@ -2,7 +2,8 @@ import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { requireMcpAuth } from "@better-auth/mcp";
 import { appPlugins, canConnect, resourceOf, SCOPE, whoLets } from "./apps.ts";
-import { hashPassword, verifyPassword } from "./password.ts";
+import { countFailure, isBlocked, isKnown, knownCookie } from "./attempts.ts";
+import { hashPassword, normalizeEmail, verifyPassword } from "./password.ts";
 import type { Platform } from "../platform/types.ts";
 import type { Person } from "./roles.ts";
 import { wrapRequest } from "./request.ts";
@@ -71,7 +72,29 @@ const OPEN_FOR_APPS = new Set([
   "POST /api/auth/oauth2/token",
 ]);
 
+/** Who someone wants to log in as. What can't be read is left to Better Auth, which refuses it. */
+async function emailOf(request: Request) {
+  const body: unknown = await request.clone().json().catch(() => null);
+  const { email } = (body ?? {}) as { email?: unknown };
+  return typeof email === "string" ? normalizeEmail(email) : null;
+}
+
 export async function handleAuth(platform: Platform, request: Request) {
+  const { pathname, protocol } = new URL(request.url);
+  const email = `${request.method} ${pathname}` === "POST /api/auth/sign-in/email" ? await emailOf(request) : null;
+  if (email === null) return answerAuth(platform, request);
+  if ((await isBlocked(platform, email)) && !(await isKnown(platform, request, email))) {
+    return Response.json({ message: "Too many wrong passwords. Try again in an hour." }, { status: 429 });
+  }
+  const response = await answerAuth(platform, request);
+  if (response.status === 401) await countFailure(platform, email);
+  if (response.status !== 200) return response;
+  const headers = new Headers(response.headers);
+  headers.append("set-cookie", await knownCookie(platform, email, protocol === "https:"));
+  return new Response(response.body, { status: response.status, headers });
+}
+
+async function answerAuth(platform: Platform, request: Request) {
   const { origin, pathname } = new URL(request.url);
   const asked = `${request.method} ${pathname}`;
   const isForApps = OPEN_FOR_APPS.has(asked) && canConnect(origin);

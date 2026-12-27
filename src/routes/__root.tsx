@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { createRootRouteWithContext, HeadContent, Scripts } from "@tanstack/react-router";
+import { createRootRouteWithContext, HeadContent, Scripts, useRouter } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { applyTheme } from "../ui/theme.tsx";
 import styles from "../ui/style.css?url";
@@ -18,11 +18,13 @@ export const Route = createRootRouteWithContext<{ cache: QueryClient }>()({
 });
 
 function Document({ children }: { children: ReactNode }) {
+  const { ssr } = useRouter().options;
   return (
     // The theme is set on this element before React starts.
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: applyTheme }} />
+        {/* Browsers hide the nonce from React. */}
+        <script nonce={ssr?.nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: applyTheme }} />
         <HeadContent />
         <noscript>
           <style>{".search, .theme { display: none; }"}</style>
