@@ -309,7 +309,18 @@ form.new-attribute input {
   text-align: left;
 }
 
+.new div.row {
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+}
+.new div.row .entry {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+@media (max-width: 640px) {
+  .new div.row .entry { grid-column: 1 / -1; }
+}
 .new .entry button {
+  white-space: nowrap;
   color: var(--muted);
 }
 

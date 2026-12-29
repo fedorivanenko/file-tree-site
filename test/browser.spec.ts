@@ -291,13 +291,19 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await expect(visitor.locator("main")).toContainText("Browser test summary");
   await visitor.close();
 
+  await page.getByLabel("New folder in /", { exact: true }).click();
+  const folderName = page.getByLabel("Name of the new folder in /", { exact: true });
+  await folderName.fill("archive");
+  await folderName.press("Enter");
+  await expect(page.locator('li[data-url="/archive/"] .name').first()).toHaveText("archive/");
+
   // A second tab misses a creation, then saves its own edit while refresh is offline.
   const other = await page.context().newPage();
   await other.goto(origin + "/notes/how-it-works/");
   const second = other.locator('li[data-url="/notes/how-it-works/"]').getByLabel("summary", { exact: true });
   await expect(second).toBeVisible();
-  await page.getByLabel("New file or folder in /", { exact: true }).click();
-  const name = page.getByLabel("Name of the new file or folder in /", { exact: true });
+  await page.getByLabel("New file in /", { exact: true }).click();
+  const name = page.getByLabel("Name of the new file in /", { exact: true });
   await name.fill("another");
   await name.press("Enter");
   const created = 'li[data-url="/another/"]';

@@ -11,6 +11,7 @@ import { useUploads } from "./uploads.ts";
 export function NewRow({ folder, desk }: { folder: Node; desk: Desk }) {
   const { busy, problem, setProblem, run } = useAction();
   const [name, setName] = useState<string | null>(null);
+  const [kind, setKind] = useState<"file" | "folder">("file");
   const field = useRef<HTMLInputElement>(null);
   const files = useRef<HTMLInputElement>(null);
   const hint = canPublish(desk.viewer.role)
@@ -29,8 +30,8 @@ export function NewRow({ folder, desk }: { folder: Node; desk: Desk }) {
   const create = async () => {
     const text = name?.trim();
     if (!text || busy) return;
-    const isFolder = text.endsWith("/");
-    if (await run(() => desk.commands.create(folder, isFolder ? text.slice(0, -1) : text, isFolder ? "folder" : "note"))) stop();
+    const isFolder = kind === "folder" || text.endsWith("/");
+    if (await run(() => desk.commands.create(folder, text.replace(/\/$/, ""), isFolder ? "folder" : "note"))) stop();
   };
 
   return (
@@ -47,6 +48,7 @@ export function NewRow({ folder, desk }: { folder: Node; desk: Desk }) {
             <span>[+]</span>
             <input
               ref={field}
+              placeholder={`${kind} name`}
               value={name}
               onChange={(event) => setName(event.target.value)}
               onKeyDown={(event) => {
@@ -55,21 +57,31 @@ export function NewRow({ folder, desk }: { folder: Node; desk: Desk }) {
                 stop();
               }}
               onBlur={() => !name && stop()}
-              aria-label={`Name of the new file or folder in ${folder.url}`}
+              aria-label={`Name of the new ${kind} in ${folder.url}`}
               autoComplete="off"
               autoCapitalize="off"
               spellCheck={false}
               enterKeyHint="done"
             />
           </label>
-          <span className="summary">{problem ? <Problem text={problem} /> : "Enter to create, end with / for a folder"}</span>
+          <span className="summary">{problem ? <Problem text={problem} /> : `Enter to create ${kind}`}</span>
         </form>
       ) : (
         <div className="row">
           <span className="entry">
-            <button type="button" onClick={() => setName("")} aria-label={`New file or folder in ${folder.url}`}>
-              [+ file]
-            </button>
+            {(["file", "folder"] as const).map((type) => (
+              <button
+                key={type}
+                type="button"
+                onClick={() => {
+                  setKind(type);
+                  setName("");
+                }}
+                aria-label={`New ${type} in ${folder.url}`}
+              >
+                [+ {type}]
+              </button>
+            ))}
             <button
               type="button"
               className="upload"
