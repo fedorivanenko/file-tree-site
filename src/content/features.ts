@@ -28,12 +28,12 @@ export const isState = (state: string): state is FeatureState => (STATES as read
 /** Where the state is among the settings of the site. Without one, it is as described above. */
 export const keyOf = (name: Feature) => `feature:${name}`;
 
-export function stateOf(settings: Map<string, string>, name: Feature): FeatureState {
+export function stateOf(settings: ReadonlyMap<string, string>, name: Feature): FeatureState {
   const state = settings.get(keyOf(name)) ?? "";
   return isState(state) ? state : FEATURES[name].first;
 }
 
-export function featuresFor(settings: Map<string, string>, isLoggedIn: boolean) {
+export function featuresFor(settings: ReadonlyMap<string, string>, isLoggedIn: boolean) {
   const has = (state: FeatureState) => state === "on" || (state === "team" && isLoggedIn);
   return Object.fromEntries(FEATURE_NAMES.map((name) => [name, has(stateOf(settings, name))])) as Features;
 }

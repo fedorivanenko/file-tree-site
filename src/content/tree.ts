@@ -72,7 +72,7 @@ type Snapshot = { revision: string; entries: Entry[]; moved: Moved[]; settings: 
 const snapshots = new WeakMap<Db, Snapshot>();
 
 /** All entries and settings, read again only after something was written. */
-export async function snapshot(db: Db): Promise<Snapshot> {
+async function snapshot(db: Db): Promise<Snapshot> {
   const settings = await readSettings(db);
   const revision = settings.get("revision") ?? "0";
   const known = snapshots.get(db);
@@ -82,6 +82,11 @@ export async function snapshot(db: Db): Promise<Snapshot> {
   snapshots.set(db, fresh);
   return fresh;
 }
+
+export const getRevision = async (db: Db) => (await snapshot(db)).revision;
+export const getSettings = async (db: Db): Promise<ReadonlyMap<string, string>> => (await snapshot(db)).settings;
+export const findEntryByPath = async (db: Db, path: string) =>
+  (await snapshot(db)).entries.find(item => item.path === path);
 
 const withText = (item: Entry, text: string | null | undefined): Entry =>
   text == null ? item : { ...item, source: text, size: sizeOf(text) };

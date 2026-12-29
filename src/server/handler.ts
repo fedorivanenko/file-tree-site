@@ -9,7 +9,7 @@ import type { Platform, Range } from "../platform/types.ts";
 import { drawPreview, previewLines } from "./preview.ts";
 import { search } from "../search/index.ts";
 import { NONCE_HEADER } from "./nonce.ts";
-import { findMoved, findOriginal, findRowless, loadSite, renderFeed, renderSitemap, snapshot } from "../content/tree.ts";
+import { findMoved, findOriginal, findRowless, loadSite, renderFeed, renderSitemap, getRevision, getSettings } from "../content/tree.ts";
 
 const LONGEST_QUERY = 200;
 
@@ -40,7 +40,7 @@ const LIVE = [
 const plain = (status: number, message: string) => new Response(message, { status });
 
 async function handleSearch(platform: Platform, request: Request, url: URL) {
-  const { settings } = await snapshot(platform.db);
+  const settings = await getSettings(platform.db);
   // Only asks who it is if that makes a difference.
   const isLoggedIn = stateOf(settings, "search") === "team" && (await whoIs(platform, request)) !== null;
   if (!featuresFor(settings, isLoggedIn).search) return plain(404, "Not found");
@@ -65,7 +65,7 @@ async function handleFile(platform: Platform, request: Request, url: URL) {
   if (!item) return null;
   // An address from when it was a file.
   if (item.kind === "note") return new Response(null, { status: 301, headers: { location: item.url } });
-  const isLive = PAGE.test(item.path) && featuresFor((await snapshot(platform.db)).settings, person !== null).live;
+  const isLive = PAGE.test(item.path) && featuresFor(await getSettings(platform.db), person !== null).live;
   const tag = `"${item.id}-${item.version}${person ? `-${item.edits}` : ""}${isLive ? "-live" : ""}"`;
   const headers = new Headers({
     "cache-control": "private, no-cache",
@@ -258,7 +258,7 @@ async function reusePage(platform: Platform, request: Request, renderPage: Rende
   if (request.method !== "GET" || request.headers.has("cookie")) return renderPage(withNonce(request, nonce));
   const { origin, pathname, search } = new URL(request.url);
   if (pathname.startsWith("/_serverFn/")) return renderPage(withNonce(request, nonce));
-  const { revision } = await snapshot(platform.db);
+  const revision = await getRevision(platform.db);
   let store = rendered.get(platform);
   if (store?.revision !== revision) rendered.set(platform, (store = { revision, pages: new Map() }));
   const { pages } = store;

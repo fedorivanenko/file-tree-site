@@ -9,7 +9,7 @@ import { mustChange, mustHaveParent } from "./changes.ts";
 import { freePath } from "./media.ts";
 import { checkPath, IMAGE, isMedium, kindOf, MEDIA, VIDEO } from "./paths.ts";
 import { newEntry, write } from "./store.ts";
-import { type Entry, snapshot } from "./tree.ts";
+import { type Entry, findEntryByPath } from "./tree.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -46,7 +46,7 @@ async function check(
   if (size > files.largest) throw new Problem(`${name} is too large. This site takes files up to ${formatLimit(files.largest)}.`);
   if (isMedia) return { path };
   await mustHaveParent(db, path);
-  const existing = (await snapshot(db)).entries.find((item) => item.path === path);
+  const existing = await findEntryByPath(db, path);
   if (existing) mustChange(person, existing);
   return { path, existing };
 }

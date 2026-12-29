@@ -195,3 +195,16 @@ a feature that is off still reaches browsers, so this is not a way to keep secre
 Run `pnpm exec playwright install chromium --only-shell` once, then `pnpm test:browser`.
 This builds the Node target and runs Chromium against a temporary database on
 127.0.0.1 port 4179. Tests use the sample notes in `content/` and discard their edits.
+
+## Cache lifecycle
+
+Tree writes use `content/store.ts` to bump the database revision in the same batch.
+On the next read, `content/tree.ts` checks that revision and replaces the snapshot
+and its public, preview and draft views if needed. The anonymous HTML cache in
+`server/handler.ts` follows the same revision. Each server instance checks independently.
+
+The editor uses a separate version derived from the rendered draft tree.
+`content/compare.ts` caches that calculation by tree identity and compares the
+views before and after a mutation. The browser serializes mutations and applies
+their patches. A missing version triggers a full read. If that fails, the editor
+keeps the saved change visible and offers a retry until a full read succeeds.

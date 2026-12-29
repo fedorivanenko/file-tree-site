@@ -15,7 +15,7 @@ import { Problem } from "../db/problem.ts";
 import { canManage, type Person, type Role } from "../auth/roles.ts";
 import { updateIndex } from "../search/index.ts";
 import { loadDraft, withPatch } from "../content/compare.ts";
-import { loadSite, snapshot } from "../content/tree.ts";
+import { loadSite, getSettings } from "../content/tree.ts";
 import { readMode } from "./mode.ts";
 
 /** Problems are answers, not crashes: the page shows them next to the button. */
@@ -54,7 +54,7 @@ const fields =
 export const getSite = createServerFn({ method: "GET" }).handler(async () => {
   const person = await whoIs(platform, getRequest());
   const { origin } = new URL(getRequest().url);
-  const features = featuresFor((await snapshot(platform.db)).settings, person !== null);
+  const features = featuresFor(await getSettings(platform.db), person !== null);
   if (!person) return { ...(await loadSite(platform.db, "public")), origin, features, isEditing: false as const, viewer: null };
   const viewer = { name: person.name, role: person.role, largest: platform.files.largest };
   if (!readMode(getRequest().headers.get("cookie"))) return { ...(await loadSite(platform.db, "preview")), origin, features, isEditing: false as const, viewer };
@@ -177,7 +177,7 @@ export const getAdmin = createServerFn({ method: "GET" }).handler(async () => {
   const person = await whoIs(platform, getRequest());
   if (!person) return null;
   const isOwner = canManage(person.role);
-  const { settings } = await snapshot(platform.db);
+  const settings = await getSettings(platform.db);
   return {
     person,
     trash: await content.trash(platform),

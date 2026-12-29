@@ -9,7 +9,7 @@ import { isFeature, isState, keyOf } from "./features.ts";
 import { type Find, open, store } from "./links.ts";
 import { baseOf, checkPath, type Kind, kindOf, nameOf, parentOf, urlOf } from "./paths.ts";
 import { isLive, mustFit, newEntry, newRevision, sizeOf, write } from "./store.ts";
-import { type Entry, finder, renderVersion, snapshot } from "./tree.ts";
+import { type Entry, finder, renderVersion, findEntryByPath } from "./tree.ts";
 
 /** Entries at or below a path. */
 const within = (path: string) =>
@@ -37,9 +37,8 @@ async function mustChangeAll(db: Db, person: Person, item: Entry) {
 }
 
 export async function mustHaveParent(db: Db, path: string) {
-  const { entries } = await snapshot(db);
   const parent = parentOf(path);
-  if (!entries.some((item) => item.path === parent)) throw new Problem(`There is no folder ${parent}`);
+  if (!(await findEntryByPath(db, parent))) throw new Problem(`There is no folder ${parent}`);
 }
 
 async function findFolder(db: Db, id: string) {
