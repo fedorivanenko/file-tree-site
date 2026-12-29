@@ -477,3 +477,19 @@ select {
 :is(.field, .admin) :is(input, select):focus-visible {
   outline: 1px solid var(--dim);
 }
+
+.actions .immediate {
+  max-width: 26ch;
+  color: var(--text);
+}
+
+.rename-hint,
+.upload-hint {
+  display: none;
+}
+
+[data-field]:focus + .rename-hint,
+.new:has(.upload:is(:hover, :focus)) .upload-hint {
+  display: block;
+  color: var(--muted);
+}

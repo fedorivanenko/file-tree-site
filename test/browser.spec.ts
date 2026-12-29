@@ -88,6 +88,8 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await search.fill("restored");
   await expect(row.locator(".match")).toContainText("restored");
   await search.press("Escape");
+  await row.getByLabel("name", { exact: true }).focus();
+  await expect(row.getByText(/public address immediately/)).toBeVisible();
   const summary = row.getByLabel("summary", { exact: true });
   await summary.fill("Browser test summary");
   await summary.press("Escape");

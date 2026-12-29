@@ -115,3 +115,9 @@
     right: 0;
   }
 }
+
+@media (hover: none) {
+  .new .upload-hint {
+    display: block;
+  }
+}

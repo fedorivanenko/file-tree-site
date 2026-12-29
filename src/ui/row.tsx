@@ -95,7 +95,10 @@ function Tools({ node, onFill, canCopy }: { node: Node; onFill?: () => void; can
 }
 
 const NameField = ({ node, desk, isStarted }: { node: Node; desk: Desk; isStarted: boolean }) => (
-  <Field desk={desk} name="name" value={node.name.replace(/\/$/, "")} onSave={(name) => desk.commands.rename(node, name)} isStarted={isStarted} onClose={desk.panels.close} />
+  <>
+    <Field desk={desk} name="name" value={node.name.replace(/\/$/, "")} onSave={(name) => desk.commands.rename(node, name)} isStarted={isStarted} onClose={desk.panels.close} />
+    {node.state?.published && <span className="rename-hint">Renaming changes the public address immediately.</span>}
+  </>
 );
 
 export function Row({ node }: { node: Node }) {
