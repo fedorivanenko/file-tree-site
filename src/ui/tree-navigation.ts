@@ -17,7 +17,7 @@ export function useTreeNavigation(
 ) {
   const { features } = site;
   const { urls, open, go } = place;
-  const [pending, setPending] = useState(0);
+  const [pending, setPending] = useState<string[]>([]);
   const clicked = useRef<string | null>(null);
   /** What changes next happens at once, without motion. */
   const jump = () => {
@@ -69,11 +69,12 @@ export function useTreeNavigation(
   /** Does what needs the text of an entry. If that can't be loaded, the browser opens the page instead. */
   const withText = (url: string, next: () => void) => {
     if (!site.isPartial || site.loadedUrls?.includes(url)) return next();
-    setPending((n) => n + 1);
+    if (pending.includes(url)) return;
+    setPending((urls) => [...urls, url]);
     loadBranch(url)
       .catch(() => false)
       .then((isLoaded) => (isLoaded ? next() : window.location.assign(url)))
-      .finally(() => setPending((n) => n - 1));
+      .finally(() => setPending((urls) => urls.filter((entry) => entry !== url)));
   };
 
   const onClick = (event: MouseEvent) => {

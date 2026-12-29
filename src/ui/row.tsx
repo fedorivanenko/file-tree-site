@@ -28,6 +28,7 @@ export type View = {
   /** By the address of the folder around them. */
   children: Map<string, Node[]>;
   open: Set<string>;
+  pending: string[];
   /** Folders that are only open because the current result is inside. */
   revealed: Set<string>;
   /** The search result that is shown now, with the line that matched. */
@@ -260,6 +261,7 @@ function Details({ node, view, children: summary }: { node: Node; view: View; ch
   return (
     <div className="branch" ref={details} data-open={isShown || undefined} data-closing={isClosing || undefined} data-revealed={isRevealed || undefined}>
       {summary}
+      {view.pending.includes(node.url) && <span className="entry-skeleton" role="status" aria-label={copyLabels.opening + " " + node.name} />}
       <div style={{ "--depth": node.depth + 1 } as React.CSSProperties}>
         {isFolder && content}
         {metadata}

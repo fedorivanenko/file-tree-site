@@ -73,6 +73,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
     children,
     open,
     revealed,
+    pending,
     result: { url: search.current, line: search.line },
     motion,
     fill,
@@ -214,7 +215,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
         {search.searching && !search.count && search.isComplete && (!site.isPartial || site.indexed) && <p>{copyLabels.hint}</p>}
         {!site.nodes.length && <p>{desk ? "Use [+ file] to create your first note. End a name with / to create a folder." : copyLabels.first}</p>}
         <View value={view}>
-          <ul aria-busy={pending > 0 || undefined} ref={listing} className="listing" aria-label="Contents of /" data-searching={search.searching || undefined}>
+          <ul ref={listing} className="listing" aria-label="Contents of /" data-searching={search.searching || undefined}>
             {children.get("/")?.map((node) => (
               <Row key={node.id} node={node} />
             ))}
@@ -223,11 +224,6 @@ export function Tree({ loaded }: { loaded: SiteData }) {
         </View>
         {full && <Full key={full} url={full} node={site.nodes.find(({ url, raw }) => full === url || full === raw)} onClose={place.leaveFull} />}
       </main>
-      {pending > 0 && (
-        <span className="notice" role="status">
-          Loading entry…
-        </span>
-      )}
       <Feedback />
       {desk?.panels.removed && <Undo key={desk.panels.removed.id} name={desk.panels.removed.name} desk={desk} />}
       {viewer && <Toolbar viewer={viewer} isPreview={!site.isEditing} busy={mode.busy} problem={mode.problem} onSwitch={mode.toggle} />}

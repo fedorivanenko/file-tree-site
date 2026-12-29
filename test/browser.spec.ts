@@ -50,6 +50,26 @@ test.afterAll(async () => {
 
 const notes = '[data-toggle] a[href="/notes/"]';
 const note = '[data-toggle] a[href="/notes/how-it-works/"]';
+test("a slow note shows an inline placeholder until its text arrives", async ({ page }) => {
+  await page.goto(origin + "/notes/");
+  await expect(page.getByLabel("Search", { exact: true })).toBeEnabled();
+  const gate = Promise.withResolvers<void>();
+  await page.route("**/*", async (route) => {
+    if (route.request().resourceType() === "fetch") await gate.promise;
+    await route.continue();
+  });
+  const skeleton = page.locator('li[data-url="/notes/how-it-works/"] > .branch > .entry-skeleton');
+  try {
+    await page.locator(note).first().click();
+    await expect(skeleton).toBeVisible();
+    await expect(page.locator(".entry-skeleton")).toHaveCount(1);
+  } finally {
+    gate.resolve();
+  }
+  await expect(page.getByText("New notes are drafts", { exact: false })).toBeVisible();
+  await expect(skeleton).toHaveCount(0);
+});
+
 test("nested navigation survives history and reload", async ({ page }) => {
   await page.goto(origin + "/");
   await page.locator(notes).first().click();

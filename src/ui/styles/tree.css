@@ -278,3 +278,23 @@ a.name {
 @media (max-width: 640px) {
   .entry,.content,.metadata,.original,.match { padding-left:min(calc(var(--depth) * var(--indent)), 22vw); }
 }
+
+.entry-skeleton {
+  display: grid;
+  gap: 0.65em;
+  margin: 0.75em 0 1em min(calc((var(--depth) + 1) * var(--indent)), 22vw);
+  max-width: 48ch;
+  color: var(--muted);
+  opacity: 0.25;
+}
+.entry-skeleton::before, .entry-skeleton::after {
+  content: "";
+  height: 0.65em;
+  background: currentColor;
+  border-radius: 2px;
+}
+.entry-skeleton::after { width: 64%; }
+@media (prefers-reduced-motion: no-preference) {
+  .entry-skeleton { animation: loading-entry 900ms ease-in-out 120ms infinite alternate; }
+  @keyframes loading-entry { from { opacity: 0.25; } to { opacity: 0.12; } }
+}
