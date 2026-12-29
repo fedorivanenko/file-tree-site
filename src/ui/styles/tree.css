@@ -245,7 +245,15 @@ a.name {
   min-width: 0;
 }
 
-#shortcuts {
+#shortcuts, #account-tools, dialog.menu {
+  position: fixed;
+  inset: 0;
+  max-height: 85dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: left;
+  font: inherit;
   width: min(52ch, 90vw);
   margin: auto;
   padding: var(--row) 2ch;
@@ -253,6 +261,18 @@ a.name {
   background: var(--page);
   color: var(--text);
 }
+
+#shortcuts::backdrop, #account-tools::backdrop, dialog.menu::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.menu > :is(strong, span, button), #account-tools > button {
+  display: block;
+  text-align: left;
+}
+.menu > strong, .menu > .immediate, #account-tools > p { margin-bottom: var(--row); }
+.menu > button[style] { padding-left: min(calc(var(--depth) * 2ch), 50%); }
+.menu > .dismiss { margin-top: var(--row); }
 
 #shortcuts button {
   width: auto;

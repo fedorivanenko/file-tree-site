@@ -39,10 +39,13 @@ export function Toolbar({ viewer, isPreview, busy, problem, onSwitch }: Props) {
       </div>
       <section id="account-tools" popover="auto" aria-label="Account">
         <p>
-          {viewer.name} ({viewer.role})
+          <strong>{viewer.name}</strong> ({viewer.role})
         </p>
         <button type="button" onClick={logOut}>
           [log out]
+        </button>
+        <button type="button" popoverTarget="account-tools" popoverTargetAction="hide">
+          [close]
         </button>
       </section>
     </aside>

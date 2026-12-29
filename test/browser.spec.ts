@@ -251,6 +251,16 @@ test("save and publish an inline edit", async ({ page, browser }) => {
       range.selectNodeContents(button);
       return range.getClientRects().length === 1 && range.getBoundingClientRect().right <= window.innerWidth + 1;
     });
+    await actions.evaluate((button) => button.scrollIntoView({ block: "center" }));
+    await actions.click();
+    const menu = page.getByRole("dialog", { name: "how-it-works" });
+    await expect(menu).toBeVisible();
+    const bounds = (await menu.boundingBox())!;
+    expect(Math.abs(bounds.x + bounds.width / 2 - width / 2)).toBeLessThan(2);
+    expect(Math.abs(bounds.y + bounds.height / 2 - 400)).toBeLessThan(2);
+    if (width === 375) await page.mouse.click(2, 2);
+    else await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
     expect(fits, `Menu trigger at ${width}px`).toBe(true);
   }
   await page.setViewportSize(viewport);

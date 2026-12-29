@@ -1,24 +1,22 @@
 // The mark on everything that visitors don't see like this yet, and what to do about it.
 import { Comparison } from "./comparison.tsx";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import type { EditorNode } from "../content/tree.ts";
 import type { Result } from "../server/api.ts";
 import { useAction } from "./action.ts";
 import type { Desk } from "./editor-session.ts";
-import { useDismiss } from "./dismiss.ts";
+import { MenuDialog } from "./menu-dialog.tsx";
 import { Problem } from "./problem.tsx";
 
 export function Status({ node, desk }: { node: EditorNode; desk: Desk }) {
   const { busy, problem, setProblem, run } = useAction();
   const [isOpen, setOpen] = useState(false);
   const [isAsking, setAsking] = useState(false);
-  const box = useRef<HTMLSpanElement>(null);
   const close = () => {
     setOpen(false);
     setAsking(false);
     setProblem(null);
   };
-  useDismiss(isOpen, box, close);
 
   const { published, edited } = node.state;
   if (published && !edited) return null;
@@ -32,10 +30,11 @@ export function Status({ node, desk }: { node: EditorNode; desk: Desk }) {
     </button>
   );
   return (
-    <span className="status" data-tool="" ref={box}>
+    <span className="status" data-tool="">
       <button
         type="button"
         className="draft"
+        aria-haspopup="dialog"
         aria-expanded={isOpen}
         title={published ? "Visitors see the published text" : "Visitors can't see this"}
         onClick={() => setOpen(!isOpen)}
@@ -43,12 +42,12 @@ export function Status({ node, desk }: { node: EditorNode; desk: Desk }) {
         {published ? "edited" : "draft"}
       </button>
       {isOpen && (
-        <span className="menu">
+        <MenuDialog title={node.name || "front page"} close={close}>
           {node.state.text && <Comparison id={node.id} />}
           {can.publish && tool("publish", act(desk.commands.publish))}
           {edited && published && can.write && tool(isAsking ? "really discard?" : "discard", isAsking ? act(desk.commands.discard) : () => setAsking(true))}
           {problem && <Problem text={problem} />}
-        </span>
+        </MenuDialog>
       )}
     </span>
   );
