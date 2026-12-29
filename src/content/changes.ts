@@ -435,3 +435,17 @@ export async function compareText({ db }: Platform, id: string, version: number)
   };
   return { before: version ? lines(await findVersion(db, id, version)) : item.published ? lines(item.source) : "", after: lines(item.draft ?? item.source) };
 }
+
+export async function setSiteMetadata({ db }: Platform, person: Person, data: import("./metadata.ts").Metadata) {
+  if (!canManage(person.role)) throw new Problem("Only owners can do this.");
+  const { title, description, image } = data;
+  if (title.length > 200 || description.length > 1000 || image.length > 2048) throw new Problem("Shorten the metadata fields.");
+  if (image.trim() && !/^\/(?!\/)[^\\\s]+$/.test(image.trim())) throw new Problem("Use a path on this site, like /cover.png.");
+  const rows = Object.entries({ title, description, image }).map(([field, text]) => ({ key: "meta." + field, value: text.trim() }));
+  await write(db, [
+    db
+      .insert(setting)
+      .values(rows)
+      .onConflictDoUpdate({ target: setting.key, set: { value: sql`excluded.value` } }),
+  ]);
+}

@@ -10,6 +10,7 @@ import {
   resetPassword,
   restoreEntry,
   setDomain,
+  setSiteMetadata,
   setFeature,
   setRole,
 } from "../server/api.ts";
@@ -28,8 +29,9 @@ export const Route = createFileRoute("/admin")({
 });
 
 function Admin() {
-  const { person, people, invites, trash, domain, features, apps } = Route.useLoaderData();
+  const { person, people, invites, trash, domain, meta, features, apps } = Route.useLoaderData();
   const { busy, problem, change } = useAction();
+  const [saved, setSaved] = useState(false);
   const [link, setLink] = useState<{ text: string; url: string } | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
   // Only the browser knows the domain.
@@ -141,20 +143,51 @@ function Admin() {
         </section>
       )}
       {people && (
-        <section>
-          <h1>Main domain</h1>
+        <section className="site-meta">
+          <h1>Site metadata</h1>
+          <p>Leave fields blank to use the homepage heading, summary and default sharing image.</p>
           <form
-            onSubmit={(event) => {
+            onInput={() => setSaved(false)}
+            onSubmit={async (event) => {
               event.preventDefault();
-              change(() => setDomain({ data: { domain: String(new FormData(event.currentTarget).get("domain")) } }));
+              const values = new FormData(event.currentTarget);
+              const data = { title: String(values.get("title")), description: String(values.get("description")), image: String(values.get("image")) };
+              setSaved(false);
+              if (await change(() => setSiteMetadata({ data }))) setSaved(true);
             }}
           >
-            <input name="domain" defaultValue={domain} placeholder="example.com" aria-label="Main domain" />{" "}
+            <label>
+              Site title
+              <input name="title" maxLength={200} defaultValue={meta.title} />
+            </label>
+            <label>
+              Homepage description
+              <textarea name="description" rows={3} maxLength={1000} defaultValue={meta.description} />
+            </label>
+            <label>
+              Social image
+              <input name="image" placeholder="/cover.png" maxLength={2048} defaultValue={meta.image} />
+            </label>
             <button type="submit" disabled={busy}>
-              [save]
-            </button>
+              [save metadata]
+            </button>{" "}
+            <span role="status">{saved ? "saved" : "Changes go live immediately."}</span>
           </form>
-          <p>The site works on every domain you connect. If there are several, this is the one search engines list.</p>
+          <details>
+            <summary>Advanced</summary>
+            <p>Preferred domain for search and sharing when you use several domains.</p>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                change(() => setDomain({ data: { domain: String(new FormData(event.currentTarget).get("domain")) } }));
+              }}
+            >
+              <input name="domain" defaultValue={domain} placeholder="example.com" aria-label="Main domain" />{" "}
+              <button type="submit" disabled={busy}>
+                [save]
+              </button>
+            </form>
+          </details>
         </section>
       )}
       {features && (

@@ -42,11 +42,11 @@ function wrap(text: string, most: number) {
 }
 
 /** Null if there is no page at `url`. */
-export function previewLines({ name, root, nodes }: Site, url: string): Line[] | null {
+export function previewLines({ name, root, nodes, meta }: Site, url: string): Line[] | null {
   const summary = (text: string, most: number) => wrap(text, most).map((text) => ({ text, muted: true }));
-  const head: Line[] = [{ text: known(name) }, {}];
+  const head: Line[] = [{ text: known(meta?.title || name) }, {}];
   if (url === "/") {
-    const about = summary(root.summary, 3);
+    const about = summary(meta?.description || root.summary, 3);
     const top = nodes.filter(({ depth, kind }) => depth === 0 && kind !== "file");
     const room = ROWS - head.length - about.length - 1;
     return [...head, ...about, {}, ...top.slice(0, room).map((node): Line => ({ icon: iconOf(node), text: node.name, detail: node.detail }))];

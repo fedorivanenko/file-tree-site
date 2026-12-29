@@ -101,3 +101,16 @@
     right: 11ch;
   }
 }
+
+.site-meta label, .site-meta details { display: block; margin: var(--row) 0; }
+.site-meta summary { cursor: pointer; }
+.site-meta label :is(input,textarea) {
+  display: block;
+  width: min(100%, 60ch);
+  font: inherit;
+  color: var(--strong);
+  background: var(--panel);
+  border: 0;
+  padding: 0.25em 1ch;
+  resize: vertical;
+}

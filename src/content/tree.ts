@@ -1,3 +1,4 @@
+import { siteMetadata, type Metadata } from "./metadata.ts";
 // Reads the entries from the database and turns them into what a page shows.
 import { type Attribute, type Block, type Document, readDocument, splitTitle, textOf } from "./document.ts";
 import { createFind, type Find, open, rawOf } from "./links.ts";
@@ -68,6 +69,7 @@ export type EditorNode = Common & { state: State };
 export type Node = PublicNode | EditorNode;
 
 export type Site<N extends Node = Node> = {
+  meta?: Metadata;
   name: string;
   /** The domain search engines should use, if one is set. */
   domain: string | null;
@@ -341,7 +343,7 @@ function buildSite<N extends Node>(
   }
   // Visitors can open a picture once a text with it is published, not before.
   if (!withDrafts) for (const { id, url } of media) if (!uses.has(id)) targets.delete(url);
-  return { find, uses, moved, site: { name: root.title, domain: settings.get("domain") ?? null, root, nodes }, targets };
+  return { find, uses, moved, site: { meta: siteMetadata(settings), name: root.title, domain: settings.get("domain") ?? null, root, nodes }, targets };
 }
 
 /**

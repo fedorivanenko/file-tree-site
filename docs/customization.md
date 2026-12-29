@@ -4,7 +4,7 @@ Run `pnpm install` and `pnpm demo`. Join the printed loopback address and the in
 
 ## Identity and appearance
 
-1. Set the front page heading and summary in the editor. The heading names the site and the summary supplies its description. Publish to see the result as a visitor.
+1. Owners can set the site title, homepage description and social image in Admin → Site metadata. These overrides go live on save. Clear them to use the homepage heading, summary and default image. Advanced contains the preferred domain for sites with multiple addresses.
 2. In `src/ui/template.ts`, select `paper`, `ocean` or `default`. Change the icon paths to files under `public/`. Use root-relative paths such as `/brand.svg` for the SVG and `/card.png` for a 1200 × 630 social image. Leave `socialImage` empty for generated cards. The description setting fills missing summaries. These settings ship to browsers.
 3. Change font, colors, line height and indentation in `src/ui/styles/base.css`. The inset of nested entries uses character widths. Check long names on a phone and focus outlines in both color modes. Adjust components in `styles/tree.css`, `prose.css`, `editing.css` and `touch.css`. Preserve the import order in `style.css`.
 4. Change `keys.search` to a printable character and `keys.edit` to a lowercase letter used with Ctrl or Cmd. Avoid browser shortcuts. The gallery slash inside the editor remains independent.
