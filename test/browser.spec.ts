@@ -83,6 +83,11 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await page.locator(notes).first().click();
   await page.locator(note).first().click();
   const row = page.locator('li[data-url="/notes/how-it-works/"]');
+  const search = page.getByLabel("Search", { exact: true });
+  await expect(row.locator("[data-search-editor] [data-search-body][contenteditable]")).toBeAttached();
+  await search.fill("restored");
+  await expect(row.locator(".match")).toContainText("restored");
+  await search.press("Escape");
   const summary = row.getByLabel("summary", { exact: true });
   await summary.fill("Browser test summary");
   await summary.press("Escape");

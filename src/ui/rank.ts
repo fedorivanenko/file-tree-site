@@ -15,8 +15,10 @@ export function find(text: string, word: string) {
 /** `passage` is the index of the one that matched best, or -1 for the title. */
 export type Match = { url: string; passage: number; words: string[] };
 
+export type SearchEntry = { url: string; title: string; passages: string[] };
+
 /** The entries that match, best first. */
-export function rank(items: { url: string; title: string; passages: string[] }[], query: string): Match[] {
+export function rank(items: SearchEntry[], query: string): Match[] {
   const words = wordsOf(query);
   if (!words.length || query.trim().length < 2) return [];
   return items
