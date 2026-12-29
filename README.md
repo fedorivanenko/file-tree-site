@@ -1,222 +1,206 @@
 # file-tree-site
 
-A small website that looks like a file browser. Folders and notes open in place,
-search highlights results in the tree, and people with a login edit right on the page.
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![React 19](https://img.shields.io/badge/React_19-20232A?logo=react&logoColor=61DAFB)](https://react.dev)
+[![TanStack Start](https://img.shields.io/badge/TanStack_Start-101828?logo=tanstack&logoColor=white)](https://tanstack.com/start)
+[![Vite 8](https://img.shields.io/badge/Vite_8-646CFF?logo=vite&logoColor=white)](https://vite.dev)
+[![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)](https://sqlite.org)
+[![Drizzle ORM](https://img.shields.io/badge/Drizzle_ORM-111111?logo=drizzle&logoColor=C5F74F)](https://orm.drizzle.team)
+[![Better Auth](https://img.shields.io/badge/Better_Auth-111111?logo=betterauth&logoColor=white)](https://better-auth.com)
+[![MCP server](https://img.shields.io/badge/MCP_server-111111?logo=modelcontextprotocol&logoColor=white)](#edit-with-agents)
+[![Node.js 22.18 or newer](https://img.shields.io/badge/Node.js_%E2%89%A5_22.18-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org)
+[![MIT license](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 
-- Notes with attributes, drafts, history, a trash and conflict warnings
-- Owners, editors and writers, invited with one-time links (no email service)
-- Search for exact words, and by meaning with a small AI model
-- Log in at `/login`. A toolbar switches between preview and edit (Cmd+E or Ctrl+E). In edit,
-  click any text, name, summary or attribute to write in it, right on the page. Click elsewhere
-  or press Esc when you are done; both save. Cmd or Ctrl+click opens links
-- Texts save themselves as drafts. Visitors keep the published text until you publish:
-  click the orange `edited` or `draft` in the row
-- `[…]` at the end of a row renames, moves, hides, publishes or deletes it, and has its history.
-  Editors and owners can undo a deletion right away, or later from the trash
-- The preview is what visitors would get if you published everything you edited
-- A new name counts at once, also for visitors. Old addresses and links lead to it
-- `[upload]` in a folder puts files there. One with the same name goes to the trash
-- Images, videos and HTML files: drop or paste them into a text, or type `/` in an empty line for the gallery.
-  Click one, then `[replace]`, to change it
-- Works on every domain that points to it, with the same accounts
-- Readable without JavaScript
+A website organized like a file browser.
 
-Built with TanStack Start, SQLite, Drizzle and Better Auth. It runs on Cloudflare,
-Vercel, Netlify, Railway, or any server with Docker.
+Create folders, write notes and upload files. The tree is the navigation.
 
-[Customize and extend the template](docs/customization.md) · [Upgrade, verify and roll back](docs/operations.md)
+A small CMS included. You edit the site itself via editor mode.
 
-Run `pnpm demo` after installation for a disposable local site. Use `pnpm verify` for lint, formatting, types, database, host and browser checks. Use `pnpm format` to apply formatting.
+Built with TanStack Start, SQLite, Drizzle and Better Auth. You can run it locally, on Cloudflare, Vercel, Netlify, Railway or your own server. Several independent sites can run from the same codebase.
 
-## On this computer
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/reading-dark.png">
+  <img src="docs/images/reading-light.png" alt="A site shown as a file tree, with a note open in place below its row" width="720">
+</picture>
 
-Needs Node 22.18 or newer and pnpm.
+## Try it locally
+
+Requires Node.js 22.18 or newer and pnpm.
 
 ```sh
 pnpm install
+pnpm demo
+```
+
+Open the invitation link printed in the terminal to become the owner. The demo has its own temporary database and files, which are discarded when you stop it.
+
+For a site you want to keep working on:
+
+```sh
 pnpm dev
 ```
 
-It prints a link that makes you the owner of the local site. `pnpm dev --ai` adds
-search by meaning, which needs a Cloudflare login.
+Both commands seed an empty site from `content/`. Once the site is seeded, changing those files doesn't change the database. Run `pnpm dev --ai` to enable search by meaning locally.
 
-## Online
+## How the site works
+
+- Folders and notes open in place. Search highlights matching entries in the tree and can find notes by meaning as well as by words. Move through the tree with the arrow keys and open `[?]` for all shortcuts.
+- Log in at `/login` and press Cmd+E or Ctrl+E to switch between preview and editing. Click the text, name or attribute you want to change. Clicking away or pressing Esc saves it.
+- Changes to note content are drafts. Click the orange `edited` or `draft` indicator to publish. Preview shows the site as it would look if your edits were published. `[compare]` shows what changed before you publish, and earlier versions stay in the history.
+- If someone else changed the same text while you were writing, you see their version and choose which to keep. Unsaved writing can be recovered after a reload in the same tab.
+- Links to missing or hidden entries are listed next to the drafts, so you can fix them.
+- The menu at the end of each row lets you move, rename, hide, publish or delete an entry and see its history. Editors and owners can restore deleted entries from the trash. Renaming takes effect immediately; old URLs and links keep working.
+- Upload ordinary files into folders, or drop images, videos and HTML files into notes. Type `/` on an empty line to open the media gallery.
+- Invite people as owners, editors or writers with one-time links. No email service is needed.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/editing-dark.png">
+  <img src="docs/images/editing-light.png" alt="Edit mode, with actions to add files, folders, descriptions and attributes" width="720">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/search-dark.png">
+  <img src="docs/images/search-light.png" alt="Search results highlighted in the tree" width="720">
+</picture>
+
+The public site is readable without JavaScript, works on phones and has light and dark themes. Dated notes appear in an RSS feed at `/feed.xml`. The site also has a sitemap and generated social cards, and each note or folder can set its own page title and description. Owners can configure site metadata and enable features for everyone, only logged-in users, or nobody, without deploying again. Navigation and search are available in English and Spanish.
+
+## Put a site online
 
 ```sh
 pnpm site setup
 ```
 
-This asks for a name and where the site should run, logs you in there, creates what the site
-needs, and prints the link that makes you the owner. If something fails, fix it and run it again.
-`--site my-site --on vercel` answers the first two questions.
+The CLI asks for the site's name and host, sets up the resources it needs and prints an owner invitation. If setup fails partway through, you can fix the problem and run the same command again.
 
-| `--on` | Database and files | Largest file | Good to know |
-|---|---|---|---|
-| `cloudflare` | Its own (D1 and R2) | 2 GB, or 1 MB without R2 | Free for most sites. R2 asks for a card |
-| `vercel` | Turso, or files in S3 | 50 MB, or 2 GB with S3 | Needs a free [Turso](https://turso.tech) database |
-| `netlify` | Turso, or files in S3 | 19 MB | Needs a free Turso database |
-| `railway` | A disk | 2 GB | Paid. Run one copy only |
-| `vps` | A disk | 2 GB | Any server with Docker and SSH. Needs a domain. One site per server |
+You can also specify the name and host directly:
 
 ```sh
-pnpm site deploy --site my-site                  # after changing the code
-pnpm site domain add example.com --site my-site  # then follow what it says
+pnpm site setup --site my-site --on cloudflare
 ```
 
-Deploy with these commands, not by connecting the repository to the host: they also update
-the tables of the database.
+Choose a host based on where you want the database and files to live:
 
-- **Cloudflare**: domains must be in the same Cloudflare account. Run setup again to add R2 later.
-- **Vercel and Netlify**: setup asks for the URL and a token of the database, or creates one if
-  Turso's own tool is installed and you want that. Choose a place for it near the site. For files in
-  S3, add the `S3_` settings from `.env.example` to `sites/my-site.env` before you upload anything,
-  and run setup again. The limit on searches is only rough there.
-- **Railway**: the site is built from the `Dockerfile`.
-- **Your own server**: point the domain to it first. Setup uploads the code to
-  `file-tree-site/<name>` in your home folder there, and Caddy gets the HTTPS certificates. The
-  database, files and login key are in the `data` volume; back it up.
+| Host | Database and file storage | Maximum file size |
+| --- | --- | --- |
+| Cloudflare | D1, optionally R2 for files | 1 MB without R2; 2 GB with R2 |
+| Vercel | Turso, optionally S3 for files | 50 MB; 2 GB with S3 |
+| Netlify | Turso, optionally S3 for files | 19 MB |
+| Railway | Persistent disk | 2 GB |
+| VPS | Persistent disk | 2 GB |
 
-Without the CLI, any server or host that builds a `Dockerfile` works:
+Cloudflare domains need to be in the same account; R2 can be added later by running setup again. R2 requires a payment card. Vercel and Netlify need a Turso database. If you want S3 storage, configure the `S3_` variables from `.env.example` in the site's environment file before uploading files and rerun setup.
+
+Search by meaning works out of the box on Cloudflare. Other hosts need Cloudflare credentials for the AI model; see `.env.example`. Without them, search finds exact words.
+
+Railway is paid. On a VPS you need Docker, SSH and a domain pointing to the server. Setup uploads the code and Caddy provisions HTTPS. The VPS setup supports one site per server.
+
+Deploy code changes with:
+
+```sh
+pnpm site deploy --site my-site
+```
+
+To connect another domain:
+
+```sh
+pnpm site domain add example.com --site my-site
+```
+
+Use the CLI to deploy, rather than connecting the repository directly to a hosting provider. Deployment also applies database migrations. Afterwards, `pnpm site verify --site my-site` checks the public page, and `pnpm site doctor --site my-site` checks the configuration and database.
+
+### Docker without the setup CLI
 
 ```sh
 echo 'DOMAINS="example.com, www.example.com"' > .env
 docker compose up -d
-docker compose logs site   # shows the link that makes you the owner
+docker compose logs site
 ```
 
-Elsewhere, give the image a disk at `/data`, and set `TRUST_PROXY=1` if a proxy is in front of
-it. Run one copy only, unless both the database and the files are somewhere else. `.env.example`
-lists what else can be set.
+The logs contain the owner invitation on first startup. If you run the image elsewhere, mount persistent storage at `/data` and set `TRUST_PROXY=1` if it's behind a proxy. Run only one instance unless both the database and files are stored externally.
 
 ### Several sites
 
-Run `pnpm site setup` again with another name. Each site has its own database, files, accounts
-and login key, and they all use the code in this folder.
+Run setup again with another name. Each site has a separate database, files, users and authentication key; they share the application code.
 
 ```sh
-pnpm site sites         # list them
-pnpm site deploy --all  # update all, one after the other; stops if one fails
+pnpm site sites
+pnpm site deploy --all
 ```
 
-Commands for an online site need `--site`, so that none changes the wrong one. `sites/` is not
-in this repository, but keep a copy: another computer needs it to update the same sites. The
-`.jsonc` files have no secrets and can be in a private repository. The `.env` files, which only
-Vercel and Netlify sites have, are passwords. Keep those in a password manager. `wrangler.jsonc` is the template for all of
-them, and setup doesn't change it. A Cloudflare site has:
+Keep a private copy of `sites/` so you can deploy from another computer. The site configuration files don't contain secrets, but the Vercel and Netlify `.env` files do. Store them separately and securely. Use `--site` for commands targeting a particular online site so you don't accidentally change another one. `deploy --all` updates sites in sequence and stops on the first failure.
 
-```jsonc
-{
-  "account_id": "…",
-  "database_id": "…",
-  "bucket": "my-site",         // leave out to keep files in the database
-  "domains": ["example.com"],
-  "rate_limit_id": "4001"      // optional; sites with the same number share their search limit
-}
+## Edit with Agents
+
+The site exposes an MCP server at `/mcp`. Any agent that supports remote MCP servers with OAuth can connect. Add this address to it:
+
+```text
+https://your-site/mcp
 ```
 
-## Editing with Claude
+Your agent then sends you to the site to log in and approve the connection.
 
-The site is also an MCP server, at `/mcp`. Add `https://your-site/mcp` to Claude as a custom
-connector, or run `claude mcp add --transport http my-site https://your-site/mcp` for Claude Code
-and then `/mcp` in it to log in. You log in on your own site and agree once.
+Agents read and write Markdown. The site converts it to Portable Text and preserves blocks that haven't changed. An agent can search and read content, including drafts, and write drafts, but it can't publish, or move or delete public content. Its edits appear in the history as `Your name [agent name]`.
 
-Claude reads and writes Markdown. The site turns that into its own blocks and leaves the ones
-that didn't change as they are. Claude can find and read everything, drafts included, and write
-drafts. It can't publish, or move or delete what visitors can see. The history shows what it
-wrote as `Your name (Claude)`. Each person connects it for themselves, and can disconnect it on
-the admin page, which works at once.
+Each user authorizes their own connection and can revoke it from the admin page. Agents choose their own names, so the approval page tells you when a name can't be verified. Connections require HTTPS except on localhost.
 
-Only apps from claude.ai can connect. To let others in, add their host to `TRUSTED` in
-`src/auth/apps.ts`; they need to have a Client ID Metadata Document there. Apps need https,
-except on your own computer.
-
-## Commands
+## Managing content and backups
 
 ```sh
-pnpm site invite editor --site my-site           # owner, editor or writer; also on the admin page
-pnpm site password me@example.com --site my-site # a link for a new password
-pnpm site export backup --site my-site           # everything as files
-pnpm site import backup --replace --site my-site # and back
+pnpm site invite editor --site my-site
+pnpm site password me@example.com --site my-site
+pnpm site export ../site-export --site my-site
+pnpm site check-backup ../site-export
+pnpm site import ../site-export --replace --site my-site
 ```
 
-These use a site that is online. On Railway and your own server, export and import only work
-inside the container. Write `--local` in place of `--site` for the site on your computer,
-or run them in the container, without either: `docker compose exec site node cli/site.ts invite editor`.
+`import --replace` moves existing entries to the trash before importing. Review file visibility before restoring an export.
 
-## Files
+For local data use `--local` instead of `--site` on invite, password, export and import commands. On Railway and a VPS, export and import must run inside the container.
 
-Texts are [Portable Text](https://www.portabletext.org), in the database and in files. An export
-is a plain folder that can be imported again: `idea.note.json` is the note `idea`, `.folder.json`
-describes the folder it is in, and other files are as they are. A note has `attributes`
-and `content`. The attributes `summary` and `date` appear in the list, and anything else is shown
-inside the note. `"published": false` marks a draft. `media/` at the top holds the images and
-videos that belong to texts: they have no place in the tree.
+Note content is stored as Portable Text; ordinary uploaded files retain their original formats. The export is a directory of ordinary files, with `*.note.json` for notes, `.folder.json` for folder metadata and `media/` for files embedded in notes. You can import it into another site.
 
-## Code
+There is an important difference between exporting content and backing up a site: exports don't include accounts, history, trash or unpublished changes to already published notes. They also don't preserve the visibility metadata of ordinary uploaded files. To recover the entire site, preserve the database, file storage, deployment configuration and secrets. See [operations](docs/operations.md) for the backup and restore procedure.
 
-| Folder | What it does | Uses |
-|---|---|---|
-| `src/ui`, `src/routes` | the pages; all colors and sizes are at the top of `styles/base.css` | `server`, and types and rules from `content` and `auth` |
-| `src/server` | what pages and browsers can ask for | everything below |
-| `src/mcp` | what Claude can do here | `search`, `content`, `auth` |
-| `src/search` | search by meaning | `content` |
-| `src/content` | notes, files, history and who may change them | `auth`, `db` |
-| `src/auth` | accounts, sessions, invitations and connected apps | `db` |
-| `src/db` | the tables | |
-| `src/platform` | database, files and AI model of each host | `db` |
+## Customize and develop
 
-A test checks these borders. Only `src/platform` knows where the site runs, so another host
-means another file there.
+[Customization guide](docs/customization.md) covers appearance, navigation, metadata, keyboard shortcuts, localization and extending the template.
 
-`pnpm test` runs the tests on libSQL and on D1. After changing `src/db/schema.ts`, run
-`pnpm exec drizzle-kit generate`.
+The main division in the code is between site behavior and the infrastructure it runs on. Content, permissions and search are shared; database, file and AI model access depend on the host.
 
-## Features
+| Directory | Responsibility |
+| --- | --- |
+| `src/ui`, `src/routes` | Pages, editing and navigation |
+| `src/server` | Server operations and request handling |
+| `src/mcp` | MCP tools |
+| `src/search` | Search |
+| `src/content` | Notes, files, history, publication and content permissions |
+| `src/auth` | Accounts, sessions, invitations and connected apps |
+| `src/db` | Database schema |
+| `src/platform` | Host-specific database, storage and AI adapters |
 
-Owners turn parts of the site on and off on the admin page, without a deploy: off, on, or only for
-the team, which is everyone who is logged in. They are listed in `src/content/features.ts`. A new
-one needs a line there, and `features.name` where the page decides whether to show it. The code of
-a feature that is off still reaches browsers, so this is not a way to keep secrets.
+Dependency boundaries are checked by a test. If you change `src/db/schema.ts`, generate a migration:
 
-## Good to know
+```sh
+pnpm exec drizzle-kit generate
+```
 
-- Every page includes the listing. Visitors load individual branches on opening and a plain text index on search. Large trees still produce large HTML documents.
-- Passwords are stretched in the browser (PBKDF2, 600,000 rounds, with a random salt for each
-  site), because Cloudflare's free plan allows 10 ms of processor time per request. The server
-  stores a salted hash of the result.
-- Videos are played as they were uploaded. MP4 with H.264 works in every browser.
-- HTML in notes is shown as text, so nobody can add scripts to the site.
-- HTML files run where they are shown, with their scripts, in a frame that is shut off from the
-  site: no cookies, no `localStorage`, no forms, and no requests except for libraries from jsDelivr
-  and cdnjs. Everything else has to be inside the file. In a text, `demo.html#height=30` makes one
-  30 lines tall. Owners choose on the admin page who gets this; at first it is only the team.
-  For everyone else the files are downloads.
-- Links in notes keep working when the note or what it links to moves: the database keeps what they
-  point to, and exported files have addresses. Links to nothing are underlined with dots.
+Run the verification suite before deploying:
 
-## Browser tests
+```sh
+pnpm exec playwright install chromium firefox webkit
+pnpm verify
+```
 
-Run `pnpm exec playwright install chromium firefox webkit` once, then `pnpm test:browser`.
-This builds the Node target and runs Chromium, Firefox and WebKit against a temporary database on
-an automatically assigned loopback port. Tests use the notes in `test/fixtures/content/` and discard their edits.
+This checks types, lint, formatting, libSQL, D1, host integration and browser behavior. Use `pnpm format` to apply formatting.
 
-## Cache lifecycle
+A few implementation details worth knowing when extending it:
 
-Structural and public writes use `content/store.ts` to bump the database revision in the same batch.
-Draft saves advance a separate `draftRevision`, retaining the public tree and anonymous HTML. On the next read, `content/tree.ts` checks that revision and replaces the snapshot
-and its public, preview and draft views if needed. The anonymous HTML cache in
-`server/handler.ts` follows the same revision. Each server instance checks independently.
+- Public changes invalidate the public tree and cached HTML. Draft saves have a separate revision, so editing a note doesn't invalidate what anonymous visitors see.
+- Links refer to entries rather than only their paths, so moving notes doesn't break links.
+- Uploaded HTML can run in a sandboxed frame, separate from the site's cookies and storage. By default this feature is available only to logged-in users.
+- Feature switches control visibility, not whether the corresponding client code is shipped. Don't use them to hide secrets.
+- Large trees still produce large HTML documents. `pnpm benchmark` measures local tree loading and draft saves for 100, 500 and 2,000 synthetic notes; it doesn't measure browser rendering or network performance.
 
-The editor uses a separate version derived from the rendered draft tree.
-`content/site-diff.ts` caches that calculation by tree identity and compares the
-views before and after a mutation. The browser serializes mutations and applies
-their patches. A missing version triggers a full read. If that fails, the editor
-keeps the saved change visible and offers a retry until a full read succeeds.
-
-## Measuring tree size
-
-Run `pnpm benchmark` for 100, 500 and 2,000 synthetic notes on temporary local
-libSQL databases. Each row shows the first public tree load, median of nine
-cached loads, median of five single-note draft saves including patch generation,
-and the full uncompressed public JSON size. Compare runs on the same machine.
-Network, browser layout, HTML page rendering and host limits are outside this test.
+For upgrades, deployment checks and rollback, see [the operations guide](docs/operations.md).
