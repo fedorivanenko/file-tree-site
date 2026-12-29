@@ -47,12 +47,16 @@
   object-fit: contain;
 }
 
-/* HTML files that run. Most expect a white page. */
+/* HTML files that run. */
 iframe {
   display: none;
   border: 0;
-  background: #fff;
   color-scheme: light;
+}
+
+/* Most expect a white page. Before they are there, it would flash. */
+iframe[data-loaded] {
+  background: #fff;
 }
 
 [data-features~="live"] iframe {

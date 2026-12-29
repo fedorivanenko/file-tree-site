@@ -3,6 +3,7 @@ import { createRootRouteWithContext, HeadContent, Scripts, useRouter } from "@ta
 import type { ReactNode } from "react";
 import { template } from "../ui/template.ts";
 import { applyTheme } from "../ui/theme.tsx";
+import { markFrames } from "../ui/frames.ts";
 import styles from "../ui/style.css?url";
 
 export const Route = createRootRouteWithContext<{ cache: QueryClient }>()({
@@ -25,10 +26,10 @@ function Document({ children }: { children: ReactNode }) {
     <html lang={template.locale} data-palette={template.palette} suppressHydrationWarning>
       <head>
         {/* Browsers hide the nonce from React. */}
-        <script nonce={ssr?.nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: applyTheme }} />
+        <script nonce={ssr?.nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: applyTheme + markFrames }} />
         <HeadContent />
         <noscript>
-          <style>{".search, .theme { display: none; }"}</style>
+          <style>{".search, .theme { display: none; } iframe { background: #fff; }"}</style>
         </noscript>
       </head>
       <body>
