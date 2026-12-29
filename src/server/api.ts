@@ -15,7 +15,7 @@ import { Problem } from "../db/problem.ts";
 import { canManage, type Person, type Role } from "../auth/roles.ts";
 import { updateIndex } from "../search/index.ts";
 import { loadDraft, withPatch } from "../content/site-diff.ts";
-import { loadSite, getSettings } from "../content/tree.ts";
+import { findEntryByPath, loadSite, getSettings } from "../content/tree.ts";
 import { readMode } from "./mode.ts";
 
 /** Problems are answers, not crashes: the page shows them next to the button. */
@@ -124,6 +124,9 @@ export const moveEntry = post
 export const removeEntry = post.validator(fields({ id: "string" })).handler(({ data }) => asEditor((person) => content.remove(platform, person, data.id)));
 
 /** Adds a file that fits in one request. Larger ones come in pieces; see handler.ts. */
+export const existingFile = post
+  .validator(fields({ path: "string" }))
+  .handler(({ data }) => asPerson(async () => Boolean(await findEntryByPath(platform.db, data.path))));
 export const addFile = post
   .validator((data: FormData) => {
     const [folder, file, width, height] = ["folder", "file", "width", "height"].map((name) => data.get(name));

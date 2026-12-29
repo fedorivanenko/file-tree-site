@@ -1,5 +1,6 @@
 // Sends files to the site. Large ones go in pieces, with progress.
-import { addFile, cancelUpload, finishUpload, type Result, startUpload } from "../server/api.ts";
+import { MEDIA } from "../content/paths.ts";
+import { existingFile, addFile, cancelUpload, finishUpload, type Result, startUpload } from "../server/api.ts";
 
 const VIDEO = /^video\//;
 /** What most phones and screens can show; tried in turn until the file is small enough. */
@@ -84,6 +85,12 @@ export async function sendFile(
   onProgress: (percent: number) => void,
 ): Promise<Result<string>> {
   const file = await shrink(original, largest).catch(() => original);
+  if (folder !== MEDIA) {
+    const exists = await existingFile({ data: { path: folder + file.name }, signal });
+    if (!exists.ok) return exists;
+    if (exists.value && !window.confirm("Replace " + file.name + "? The previous file will go to trash. A published replacement is immediately public."))
+      return { ok: false, problem: "Replacement cancelled." };
+  }
   const size = await measure(file);
   signal.throwIfAborted();
   if (file.size <= WHOLE) {
