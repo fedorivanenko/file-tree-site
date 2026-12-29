@@ -65,6 +65,7 @@ export async function createPlatform() {
     addressHeader: "x-address",
     https: true,
     allowSearch: async () => true,
+    fetchPublic: (input, init) => fetch(input, init),
     after: (promise) => void work.push(promise),
   };
   return { platform, directory, settled: () => Promise.all(work) };

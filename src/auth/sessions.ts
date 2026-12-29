@@ -1,7 +1,7 @@
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { requireMcpAuth } from "@better-auth/mcp";
-import { appPlugins, canConnect, resourceOf, SCOPE, whoLets } from "./apps.ts";
+import { type Agent, appPlugins, canConnect, forgetUnused, resourceOf, SCOPE, whoLets } from "./apps.ts";
 import { countFailure, isBlocked, isKnown, knownCookie } from "./attempts.ts";
 import { hashPassword, normalizeEmail, verifyPassword } from "./password.ts";
 import type { Platform } from "../platform/types.ts";
@@ -43,7 +43,7 @@ const createForApps = (platform: Platform, origin: string) =>
     ...settings(platform, origin),
     disabledPaths: ["/token"],
     onAPIError: { errorURL: "/connect" },
-    plugins: appPlugins(origin),
+    plugins: appPlugins(platform, origin),
   });
 
 /** One for each domain, made when it is first needed. */
@@ -63,6 +63,7 @@ const appAuthFor = perOrigin(createForApps);
 
 /** The only parts of Better Auth that are open to the outside. */
 const OPEN = new Set(["POST /api/auth/sign-in/email", "POST /api/auth/sign-out"]);
+const REGISTER = "POST /api/auth/oauth2/register";
 const OPEN_FOR_APPS = new Set([
   "GET /.well-known/oauth-protected-resource",
   "GET /.well-known/oauth-protected-resource/mcp",
@@ -70,6 +71,7 @@ const OPEN_FOR_APPS = new Set([
   "GET /api/auth/oauth2/authorize",
   "POST /api/auth/oauth2/consent",
   "POST /api/auth/oauth2/token",
+  REGISTER,
 ]);
 
 /** Who someone wants to log in as. What can't be read is left to Better Auth, which refuses it. */
@@ -97,6 +99,13 @@ export async function handleAuth(platform: Platform, request: Request) {
   return new Response(response.body, { status: response.status, headers });
 }
 
+/** Apps register for nobody in particular, also if a browser sends along who is logged in. */
+async function withoutCookies(request: Request) {
+  const headers = new Headers(request.headers);
+  headers.delete("cookie");
+  return new Request(request.url, { method: request.method, headers, body: await request.text() });
+}
+
 async function answerAuth(platform: Platform, request: Request) {
   const { origin, pathname } = new URL(request.url);
   const asked = `${request.method} ${pathname}`;
@@ -104,7 +113,8 @@ async function answerAuth(platform: Platform, request: Request) {
   if (!isForApps && !OPEN.has(asked)) return new Response("Not found", { status: 404 });
   // A login can be a step on the way to connecting an app, and then goes on to that.
   const auth = isForApps || (asked.endsWith("/sign-in/email") && canConnect(origin)) ? appAuthFor(platform, request) : authFor(platform, request);
-  const response = await auth.handler(request);
+  const response = await auth.handler(asked === REGISTER ? await withoutCookies(request) : request);
+  if (asked === REGISTER && response.ok) platform.after(forgetUnused(platform));
   const target = response.headers.get("location");
   if (!target) return response;
   const headers = new Headers(response.headers);
@@ -113,7 +123,7 @@ async function answerAuth(platform: Platform, request: Request) {
 }
 
 /** Lets an app in that someone has connected, and tells any other how to ask for that. */
-export async function asApp(platform: Platform, request: Request, work: (person: Person) => Promise<Response>) {
+export async function asApp(platform: Platform, request: Request, work: (agent: Agent) => Promise<Response>) {
   const { origin } = new URL(request.url);
   if (!canConnect(origin)) return new Response("Apps can only connect with https", { status: 403 });
   const refused = { error: "This app was disconnected. Connect it again." };
