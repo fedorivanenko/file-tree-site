@@ -263,6 +263,7 @@ form.new-attribute input {
 
 /* In the space that the tree leaves before the names. */
 .metadata dt {
+  overflow-wrap: anywhere;
   position: relative;
 }
 
@@ -465,3 +466,7 @@ select {
 @media (max-width: 640px) {
   .writer .content[contenteditable] { margin-left: min(calc(var(--depth) * var(--indent)), 22vw); }
 }
+
+.metadata .own { color: var(--muted); }
+.metadata .own:focus-within { color: var(--strong); }
+.metadata .own dd:hover { color: var(--strong); }

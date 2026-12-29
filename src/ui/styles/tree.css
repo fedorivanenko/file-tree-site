@@ -180,7 +180,7 @@ a.name {
 
 .metadata {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: fit-content(38%) minmax(0, 1fr);
   gap: 0 2ch;
 }
 
@@ -206,7 +206,7 @@ a.name {
     position: absolute;
     top: 0;
     bottom: 0;
-    left: calc((var(--depth) - 1) * var(--indent) + 1ch);
+    left: calc(min((var(--depth) - 1) * var(--indent), var(--tree-limit, 100%)) + 1ch);
     border-left: 1px solid var(--line);
     pointer-events: none;
     content: "";
@@ -220,7 +220,7 @@ a.name {
 
   li:has(> .branch[data-open] > div > ul) > .branch > .row::after {
     top: calc(var(--middle) + var(--row) / 2);
-    left: calc(var(--depth) * var(--indent) + 1ch);
+    left: calc(min(var(--depth) * var(--indent), var(--tree-limit, 100%)) + 1ch);
   }
 
   .branch > div > ul > li:last-child::after {
@@ -233,8 +233,8 @@ a.name {
   .branch > div > ul > li > .branch > .row::before {
     position: absolute;
     top: var(--middle);
-    left: calc((var(--depth) - 1) * var(--indent) + 1ch);
-    width: calc(var(--indent) - 1.5ch);
+    left: calc(min((var(--depth) - 1) * var(--indent), var(--tree-limit, 100%)) + 1ch);
+    width: clamp(0px, var(--tree-limit, 100%) - (var(--depth) - 1) * var(--indent) - 1.5ch, var(--indent) - 1.5ch);
     border-top: 1px solid var(--line);
     pointer-events: none;
     content: "";
@@ -309,7 +309,8 @@ a.name {
 .row > *, .entry > *, .metadata dd, .prose { min-width:0; overflow-wrap:anywhere; }
 .entry, .content, .metadata, .original, .match { max-width:100%; }
 @media (max-width: 640px) {
-  .entry,.content,.metadata,.original,.match { padding-left:min(calc(var(--depth) * var(--indent)), 22vw); }
+  .entry, .content, .metadata, .original { padding-left: min(calc(var(--depth) * var(--indent)), 22vw); }
+  .match { padding-left: calc(min(var(--depth) * var(--indent), 22vw) + 3ch); }
 }
 
 .entry-skeleton {
