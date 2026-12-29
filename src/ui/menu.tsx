@@ -27,8 +27,8 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
     next();
   };
   const tool = (name: string, onClick: () => void) => (
-    <button type="button" disabled={busy} onClick={onClick}>
-      {name}
+    <button type="button" disabled={busy} onClick={onClick} aria-label={name} data-danger={/delete|discard|hide/.test(name) || undefined}>
+      [{name}]
     </button>
   );
   const remove = () => act(() => desk.commands.remove(node));
@@ -68,9 +68,7 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
               </button>
             </form>
           )}
-          {shown === "actions" && node.state.published && can.move && (
-            <span className="immediate">Renaming, moving, hiding or deleting changes the public site immediately.</span>
-          )}
+          {shown === "actions" && node.state.published && can.move && <span className="immediate">Rename, move, hide and delete take effect immediately.</span>}
           {shown === "actions" && (
             <>
               {can.move &&
@@ -94,7 +92,6 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
                   "history",
                   leave(() => desk.commands.openHistory(node)),
                 )}
-              {/* Only editors can take things out of the trash again, so the others are asked first. */}
               {isAsking && (
                 <span role="alert">
                   Move {node.name}

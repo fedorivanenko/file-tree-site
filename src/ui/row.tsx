@@ -134,13 +134,12 @@ export function Row({ node }: { node: Node }) {
   const isCurrent = result.url === node.url;
   const full = fullOf(node);
   const onFill = full && canFill(view.features, full) ? () => view.fill(full) : undefined;
-  const isPublic = !node.state || (node.state.published && !node.state.edited);
   const cells = (
     <>
       <span data-search-title="" className="summary">
         {node.summary}
       </span>
-      <span className="detail">{!desk || isPublic || !node.state ? node.detail : <Status node={node} desk={desk} />}</span>
+      <span className="detail">{desk && node.state ? <Status node={node} desk={desk} fallback={node.detail} /> : node.detail}</span>
       {desk && node.state ? <Menu node={node} desk={desk} onFill={onFill} /> : <Tools node={node} onFill={onFill} canCopy={view.features.copyLink} />}
       {isCurrent && result.line !== null && (
         <span data-search-match="" className="match">
