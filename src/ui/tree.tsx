@@ -1,3 +1,4 @@
+import { DraftList } from "./draft-list.tsx";
 import { useTreeKeys } from "./tree-keys.ts";
 import { useEffect, useMemo, useRef } from "react";
 import { useTreeNavigation } from "./tree-navigation.ts";
@@ -97,6 +98,15 @@ export function Tree({ loaded }: { loaded: SiteData }) {
               [retry sync]
             </button>
           </p>
+        )}
+        {desk && (
+          <DraftList
+            site={site}
+            show={(url) => {
+              if (url === "/") window.scrollTo(0, 0);
+              else void place.show(url).then(() => showRow(url));
+            }}
+          />
         )}
         <div className="root">
           {desk && root.state && <Status node={root} desk={desk} />}
