@@ -14,9 +14,7 @@ export function NewRow({ folder, desk }: { folder: Node; desk: Desk }) {
   const [kind, setKind] = useState<"file" | "folder">("file");
   const field = useRef<HTMLInputElement>(null);
   const files = useRef<HTMLInputElement>(null);
-  const hint = canPublish(desk.viewer.role)
-    ? "New files go live immediately. A matching name sends the old file to trash and keeps its visibility."
-    : "A matching name sends the old file to trash.";
+  const hint = canPublish(desk.viewer.role) ? "New uploads go live immediately." : "Matching files are replaced.";
   const uploads = useUploads(folder.path, desk.viewer.largest, desk.commands.showFiles);
   const isNaming = name !== null;
   useEffect(() => {
