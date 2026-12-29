@@ -1,4 +1,4 @@
-import { siteMetadata, type Metadata } from "./metadata.ts";
+import { visibleAttribute, siteMetadata, type Metadata } from "./metadata.ts";
 // Reads the entries from the database and turns them into what a page shows.
 import { type Attribute, type Block, type Document, readDocument, splitTitle, textOf } from "./document.ts";
 import { createFind, type Find, open, rawOf } from "./links.ts";
@@ -45,6 +45,7 @@ type Common = {
   name: string;
   title: string;
   summary: string;
+  pageMeta?: Pick<Metadata, "title" | "description">;
   /** What the last column shows: a date or a size. */
   detail: string;
   /** Label and HTML. */
@@ -286,7 +287,12 @@ function buildSite<N extends Node>(
 
   const toNode = (item: Entry, depth: number): N => {
     const { title, attributes, content } = described.get(item) ?? describe(item);
-    const { summary = "", date } = Object.fromEntries(attributes.map(([key, value]) => [key, textOf(value)]));
+    const {
+      summary = "",
+      date,
+      "meta.title": pageTitle = "",
+      "meta.description": description = "",
+    } = Object.fromEntries(attributes.map(([key, value]) => [key, textOf(value)]));
     const media = item.kind !== "file" ? null : IMAGE.test(item.path) ? "image" : VIDEO.test(item.path) ? "video" : PAGE.test(item.path) ? "page" : null;
     const render = createRenderer(resolver(item.path));
     const html = media
@@ -304,16 +310,17 @@ function buildSite<N extends Node>(
       name: nameOf(item.path),
       title,
       summary,
+      ...(pageTitle || description ? { pageMeta: { title: pageTitle, description } } : {}),
       detail: date ?? (item.kind === "folder" ? "" : formatSize(item.size)),
-      metadata: attributes.filter(([key]) => key && key !== "summary").map(([key, value]) => [labelOf(key), render.line(value)]),
+      metadata: attributes.filter(visibleAttribute).map(([key, value]) => [labelOf(key), render.line(value)]),
       html,
     };
     const completed = finish(node, () => ({ published: item.published, edited: item.draft !== null, edits: item.edits, text: openSafely(find, item) }));
     if (!withDrafts)
       plain.set(
         completed,
-        [...attributes.filter(([key]) => key && key !== "summary").map(([key, value]) => labelOf(key) + " " + textOf(value)), ...content.map(textOf)].filter(
-          (line) => line.trim(),
+        [...attributes.filter(visibleAttribute).map(([key, value]) => labelOf(key) + " " + textOf(value)), ...content.map(textOf)].filter((line) =>
+          line.trim(),
         ),
       );
     return completed;

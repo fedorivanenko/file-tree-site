@@ -88,8 +88,8 @@ export function useTreeNavigation(
     }
     const row = target.closest("[data-toggle]");
     if (row) {
-      event.preventDefault();
       if (target.closest("[data-tool]")) return;
+      event.preventDefault();
       // Keys have no clicks to count. Selecting something in a row doesn't open it.
       if (event.detail > 0 && !isPlainClick(event)) return;
       const url = (row.closest("li") as HTMLElement).dataset.url as string;

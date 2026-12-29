@@ -3,6 +3,7 @@ import { dragSource, dropFolder } from "./organize.ts";
 import { Outline } from "./outline.tsx";
 // One entry of the tree: its row, and what is inside once it is open.
 import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { visibleAttribute } from "../content/metadata.ts";
 import { toBlock } from "../content/document.ts";
 import type { Features } from "../content/features.ts";
 import type { EditorNode, Node } from "../content/tree.ts";
@@ -308,7 +309,7 @@ function Attributes({ node, desk, isOpen }: { node: EditorNode; desk: Desk; isOp
   // Only notes and folders have more than a name.
   const isDocument = node.kind === "folder" || node.kind === "note";
   const { text } = node.state;
-  const written = (text?.attributes ?? []).filter(([key]) => key && key !== "summary");
+  const written = (text?.attributes ?? []).filter(visibleAttribute);
   return (
     <dl className="metadata">
       <div className="own">

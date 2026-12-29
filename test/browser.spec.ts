@@ -269,6 +269,12 @@ test("save and publish an inline edit", async ({ page, browser }) => {
     expect(fits, `Menu trigger at ${width}px`).toBe(true);
   }
   await page.setViewportSize(viewport);
+  await actions.click();
+  await page.getByRole("button", { name: "metadata", exact: true }).click();
+  await page.getByLabel("Page title").fill("Reading guide");
+  await page.getByLabel("Description", { exact: true }).fill("Page description");
+  await page.getByRole("button", { name: "[save draft]" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await search.fill("restored");
   await expect(row.locator(".match")).toContainText("restored");
   await search.press("Escape");
@@ -289,6 +295,10 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await expect(row.locator(".draft")).toHaveCount(0);
   await visitor.reload();
   await expect(visitor.locator("main")).toContainText("Browser test summary");
+  await visitor.goto(origin + "/notes/how-it-works/");
+  await expect(visitor).toHaveTitle(/^Reading guide — /);
+  await expect(visitor.locator("meta[name=description]")).toHaveAttribute("content", "Page description");
+  await expect(visitor.locator("main")).not.toContainText("Page description");
   await visitor.close();
 
   await page.getByLabel("New folder in /", { exact: true }).click();

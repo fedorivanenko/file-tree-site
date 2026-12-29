@@ -62,10 +62,11 @@ export function previewLines({ name, root, nodes, meta }: Site, url: string): Li
       detail: each === node ? each.detail : "",
     }),
   );
-  const isNamed = node.title !== node.name.replace(/\/$/, "");
-  const title = isNamed ? wrap(node.title, 2).map((text) => ({ text })) : [];
+  const heading = node.pageMeta?.title || node.title;
+  const isNamed = heading !== node.name.replace(/\/$/, "");
+  const title = isNamed ? wrap(heading, 2).map((text) => ({ text })) : [];
   const above = [...head, ...path, {}, ...title];
-  return [...above, ...summary(node.summary, Math.min(3, ROWS - above.length))];
+  return [...above, ...summary(node.pageMeta?.description || node.summary, Math.min(3, ROWS - above.length))];
 }
 
 async function transform(data: Uint8Array<ArrayBuffer>, stream: CompressionStream | DecompressionStream) {

@@ -106,6 +106,10 @@ export const saveBody = post
   })
   .handler(({ data }) => asEditor((person) => content.saveBody(platform, person, data)));
 
+export const setPageMetadata = post
+  .validator(fields({ id: "string", edits: "number", title: "string", description: "string" }))
+  .handler(({ data }) => asEditor((person) => content.setPageMetadata(platform, person, data)));
+
 export const setAttribute = post
   .validator((data: { id: string; name: string; value: Block }) => {
     if (typeof data?.id !== "string" || typeof data.name !== "string" || !isBlock(data.value)) throw new Error("id, name and value are needed");

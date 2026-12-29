@@ -8,8 +8,8 @@ export function pageHead(site: SiteData | undefined, pathname: string) {
   const url = canonical(pathname);
   const node = site.nodes.find((node) => node.url === url);
   const siteTitle = site.meta?.title || site.name;
-  const summary = (node ? node.summary : site.meta?.description || site.root.summary) || template.description;
-  const title = node ? node.title : siteTitle;
+  const summary = (node ? node.pageMeta?.description || node.summary : site.meta?.description || site.root.summary) || template.description;
+  const title = node ? node.pageMeta?.title || node.title : siteTitle;
   const origin = site.domain ? `https://${site.domain}` : site.origin;
   const date = node?.kind === "note" && /^\d{4}-\d{2}-\d{2}$/.test(node.detail) ? node.detail : null;
   const website = { "@type": "WebSite", name: siteTitle, url: `${origin}/` };
