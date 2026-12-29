@@ -63,9 +63,13 @@ iframe[data-loaded] {
   display: block;
 }
 
+/* It has one of these. The other property then has no effect. */
 .prose iframe {
   width: 100%;
   height: calc(var(--row) * var(--lines));
+  min-height: calc(var(--row) * 4);
+  max-height: calc(var(--row) * 100);
+  aspect-ratio: var(--ratio);
 }
 
 .writer iframe {

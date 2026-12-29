@@ -6,7 +6,7 @@ import path from "node:path";
 import { after, test } from "node:test";
 import { saveBody, setFeature } from "../src/content/changes.ts";
 import { toBlock } from "../src/content/document.ts";
-import { linesOf } from "../src/content/paths.ts";
+import { linesOf, sizeOfPage, withRatio } from "../src/content/paths.ts";
 import { addFile, addPiece, cancelUpload, finishUpload, startUpload } from "../src/content/uploads.ts";
 import { blob } from "../src/db/schema.ts";
 import { loadSite } from "../src/content/tree.ts";
@@ -223,6 +223,8 @@ test("an HTML file runs shut off from the site, for whoever has the feature", as
   assert.match(html("/demo/"), /^<iframe src="\/demo.html" title="demo.html" sandbox="allow-scripts" loading="lazy" style="--lines:24"><\/iframe>$/);
   assert.match(html("/note/"), /<iframe src="\/demo.html"[^>]*--lines:30"><\/iframe><a class="live" href="\/demo.html">demo.html<\/a>/);
   assert.equal(linesOf("/a.html#height=9999"), 100);
+  assert.deepEqual(sizeOfPage(withRatio("/a.html#height=30", "16:9")), ["--ratio", "16/9"]);
+  for (const wrong of ["0:9", "16:0", "16", "1:2;color:red", "100:1"]) assert.deepEqual(sizeOfPage(`/a.html#ratio=${wrong}`), ["--lines", "24"]);
 });
 
 test("host adapters expose expected upload limits and parts", async () => {
