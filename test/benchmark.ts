@@ -56,3 +56,9 @@ async function measure(notes: number) {
 const results = [];
 for (const size of [100, 500, 2000]) results.push(await measure(size));
 console.table(results);
+
+for (const row of results) {
+  assert.ok(row.publicKiB < row.notes, "Public tree exceeds 1 KiB per synthetic note");
+  assert.ok(row.editMs < 100 + row.notes * 0.2, "Draft save exceeded its budget");
+  assert.ok(row.coldMs < 100 + row.notes * 0.2, "Cold render exceeded its budget");
+}

@@ -88,3 +88,15 @@ code {
   background: var(--panel);
   color: var(--strong);
 }
+
+.outline { margin-bottom:var(--row); }
+.outline button { text-align:left; }
+.prose :is(h1,h2,h3,h4) { scroll-margin-top:calc(4 * var(--row)); }
+@media print {
+  .theme,.search,.results,.outline,.draft-list,.actions,.new,.status,.notice,.save-status { display:none !important; }
+  body { max-width:none; color:black; background:white; padding:0; }
+  .prose { font: 11pt/1.5 serif; orphans:3; widows:3; }
+  .prose :is(h1,h2,h3) { break-after:avoid; }
+  .prose img { max-height:75vh; break-inside:avoid; }
+  .prose a[href^="https://"]::after {content:" (" attr(href) ")"; overflow-wrap:anywhere; }
+}

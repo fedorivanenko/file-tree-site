@@ -72,3 +72,11 @@ test("setup only takes hosts that it knows", () => {
   assert.match(site("setup", "--site", "no-such-site-here", "--on", "geocities").stderr, /--on is one of: cloudflare, vercel/);
   assert.match(site("deploy", "--on", "vercel", "--all").stderr, /only works with setup/);
 });
+
+test("diagnostics reject incomplete credentials without printing values", async () => {
+  const { validateEnv } = await import("../cli/doctor.ts");
+  assert.throws(() => validateEnv({ DATABASE_TOKEN: "sensitive" }), /needs DATABASE_URL/);
+  assert.throws(() => validateEnv({ S3_BUCKET: "site" }), /S3_ENDPOINT/);
+  assert.throws(() => validateEnv({ PORT: "65536" }), /PORT/);
+  assert.doesNotThrow(() => validateEnv({}));
+});

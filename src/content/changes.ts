@@ -5,6 +5,8 @@ import { Problem } from "../db/problem.ts";
 import { entry, moved as movedTable, passage, revision, setting } from "../db/schema.ts";
 import type { Db, Platform } from "../platform/types.ts";
 import { type Attribute, type Block, checkText, type Document, isBlank, mustBeWhole, readDocument, toBlock, toDocument } from "./document.ts";
+import { toMarkdown } from "./markdown.ts";
+import { isPageMetadata } from "./metadata.ts";
 import { isFeature, isState, keyOf } from "./features.ts";
 import { type Find, open, store } from "./links.ts";
 import { baseOf, checkPath, type Kind, kindOf, nameOf, parentOf, urlOf } from "./paths.ts";
@@ -21,12 +23,12 @@ async function find(db: Db, id: string) {
     .select()
     .from(entry)
     .where(and(eq(entry.id, id), isLive));
-  if (!item) throw new Problem("This no longer exists. Reload the page.");
+  if (!item) throw new Problem("This no longer exists. Reload the page.", "missing");
   return item;
 }
 
 export function mustChange(person: Person, item: Entry) {
-  if (!canChange(person.role, item)) throw new Problem("Writers can only change drafts. Ask an editor.");
+  if (!canChange(person.role, item)) throw new Problem("Writers can only change drafts. Ask an editor.", "access");
 }
 
 /** Moving or deleting a folder affects everything in it. */
@@ -142,7 +144,9 @@ async function save(db: Db, person: Person, item: Entry, { edits, next, keep }: 
     })
     .where(isAt(id, edits))
     .returning({ id: entry.id });
-  const written = (await write(db, [...(isKept ? [keepDraft(db, id, edits, { by: item.draftBy ?? "", isDraft: true })] : []), update])).at(-1) ?? [];
+  const written =
+    (await write(db, [...(isKept ? [keepDraft(db, id, edits, { by: item.draftBy ?? "", isDraft: true })] : []), update], undefined, "draftRevision")).at(-1) ??
+    [];
   if (written.length) return { saved: true, edits: edits + 1 };
   const theirs = await find(db, id);
   const other = theirs.draft ?? theirs.source;
@@ -174,6 +178,16 @@ export async function setAttribute(platform: Platform, person: Person, { id, nam
     if ((await saveDraft(platform, person, { id, edits, text: document })).saved) return;
   }
   throw new Problem("Someone is changing this right now. Try again.");
+}
+
+export async function setPageMetadata(platform: Platform, person: Person, data: { id: string; edits: number; title: string; description: string }) {
+  const { id, edits, title, description } = data;
+  if (title.length > 200 || description.length > 1000) throw new Problem("Shorten the metadata fields.");
+  const { text } = await read(platform, id);
+  const attributes = text.attributes.filter(([key]) => !isPageMetadata(key));
+  if (title.trim()) attributes.push(["meta.title", toBlock(title.trim())]);
+  if (description.trim()) attributes.push(["meta.description", toBlock(description.trim())]);
+  if (!(await saveDraft(platform, person, { id, edits, text: { ...text, attributes } })).saved) throw new Problem(LATE);
 }
 
 const LATE = "Someone changed this a moment ago. Look at it again first.";
@@ -418,5 +432,31 @@ export async function setFeature({ db }: Platform, person: Person, name: string,
       .insert(setting)
       .values({ key: keyOf(name), value: state })
       .onConflictDoUpdate({ target: setting.key, set: { value: state } }),
+  ]);
+}
+
+/** Compare a saved revision or the published copy against the latest draft. */
+export async function compareText({ db }: Platform, id: string, version: number) {
+  const item = await find(db, id);
+  if (!isText(item.kind)) throw new Problem("Choose a note or folder.");
+  const lookup = await finder(db);
+  const lines = (source: string) => {
+    const { attributes, content } = open(lookup, item.path, source);
+    return [...attributes.map(([key, value]) => key + " = " + toMarkdown([value])), toMarkdown(content)].join("\n");
+  };
+  return { before: version ? lines(await findVersion(db, id, version)) : item.published ? lines(item.source) : "", after: lines(item.draft ?? item.source) };
+}
+
+export async function setSiteMetadata({ db }: Platform, person: Person, data: import("./metadata.ts").Metadata) {
+  if (!canManage(person.role)) throw new Problem("Only owners can do this.");
+  const { title, description, image } = data;
+  if (title.length > 200 || description.length > 1000 || image.length > 2048) throw new Problem("Shorten the metadata fields.");
+  if (image.trim() && !/^\/(?!\/)[^\\\s]+$/.test(image.trim())) throw new Problem("Use a path on this site, like /cover.png.");
+  const rows = Object.entries({ title, description, image }).map(([field, text]) => ({ key: "meta." + field, value: text.trim() }));
+  await write(db, [
+    db
+      .insert(setting)
+      .values(rows)
+      .onConflictDoUpdate({ target: setting.key, set: { value: sql`excluded.value` } }),
   ]);
 }
