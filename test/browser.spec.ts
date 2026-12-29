@@ -5,7 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { expect, test } from "@playwright/test";
+import { type Page, expect, test } from "@playwright/test";
 
 let origin: string;
 let server: ChildProcess;
@@ -77,63 +77,6 @@ test("a visitor without scripts can follow links", async ({ browser }) => {
   await page.close();
 });
 
-test("save and publish an inline edit", async ({ page, browser }) => {
-  await page.goto(origin + invite);
-  await page.getByLabel("Name").fill("Editor");
-  await page.getByLabel("Email").fill("editor@example.com");
-  await page.getByLabel("Password").fill("sample test password for local use");
-  await page.getByRole("button", { name: /join/ }).click();
-  await page.getByRole("button", { name: "edit", exact: true }).click();
-  await page.locator(notes).first().click();
-  await page.locator(note).first().click();
-  const row = page.locator('li[data-url="/notes/how-it-works/"]');
-  const search = page.getByLabel("Search", { exact: true });
-  await expect(row.locator("[data-search-editor] [data-search-body][contenteditable]")).toBeAttached();
-  await search.fill("restored");
-  await expect(row.locator(".match")).toContainText("restored");
-  await search.press("Escape");
-  await row.getByLabel("name", { exact: true }).focus();
-  await expect(row.getByText(/public address immediately/)).toBeVisible();
-  const summary = row.getByLabel("summary", { exact: true });
-  await summary.fill("Browser test summary");
-  await summary.press("Escape");
-  await row.getByRole("button", { name: "edited" }).click();
-  await row.getByRole("button", { name: /compare/ }).click();
-  const diff = page.getByRole("dialog", { name: "Compare saved text" });
-  await expect(diff).toContainText("Browser test summary");
-  await diff.getByRole("button", { name: /close/ }).click();
-  const visitor = await browser.newPage();
-  await visitor.goto(origin + "/notes/");
-  await expect(visitor.locator("main")).not.toContainText("Browser test summary");
-  await row.getByRole("button", { name: "publish" }).click();
-  await expect(row.locator(".draft")).toHaveCount(0);
-  await visitor.reload();
-  await expect(visitor.locator("main")).toContainText("Browser test summary");
-  await visitor.close();
-
-  // A second tab misses a creation, then saves its own edit while refresh is offline.
-  const other = await page.context().newPage();
-  await other.goto(origin + "/notes/how-it-works/");
-  const second = other.locator('li[data-url="/notes/how-it-works/"]').getByLabel("summary", { exact: true });
-  await expect(second).toBeVisible();
-  await page.getByLabel("New file or folder in /", { exact: true }).click();
-  const name = page.getByLabel("Name of the new file or folder in /", { exact: true });
-  await name.fill("another");
-  await name.press("Enter");
-  const created = 'li[data-url="/another/"]';
-  await expect(page.locator(created)).toBeVisible();
-  await other.route("**/_serverFn/**", (route) => (route.request().method() === "GET" ? route.abort() : route.continue()));
-  await second.fill("Saved offline refresh");
-  await second.press("Escape");
-  const retry = other.getByRole("button", { name: /retry sync/ });
-  await expect(retry).toBeVisible();
-  await other.unrouteAll();
-  await retry.click();
-  await expect(other.locator(created)).toBeVisible();
-  await expect(retry).toBeHidden();
-  await expect(second).toHaveText("Saved offline refresh");
-});
-
 test("search keeps caret keys and cycles through results", async ({ page }) => {
   await page.goto(origin + "/");
   const field = page.getByLabel("Search", { exact: true });
@@ -202,4 +145,90 @@ test("pointer movement does not fetch the full site", async ({ page }) => {
   await page.locator(notes).click();
   await expect(page.locator(note)).toBeVisible();
   expect(calls).toHaveLength(1);
+});
+
+async function visual(page: Page, name: string) {
+  await page.route("**/fixture.woff2", (route) =>
+    route.fulfill({
+      path: join(import.meta.dirname, "../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2"),
+      contentType: "font/woff2",
+    }),
+  );
+  await page.addStyleTag({
+    content: '@font-face{font-family:Fixture;src:url("/fixture.woff2")}body,input,button,kbd{font-family:Fixture,monospace!important}',
+  });
+  await page.evaluate(() => document.fonts.ready);
+  await page.mouse.move(0, 0);
+  await expect(page).toHaveScreenshot(name + ".png", { animations: "disabled", maxDiffPixelRatio: 0.015 });
+}
+for (const [name, width] of [
+  ["desktop", 1100],
+  ["mobile", 375],
+  ["dark", 960],
+] as const) {
+  test("visual " + name, async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "Compare one fixed renderer across releases");
+    await page.setViewportSize({ width, height: 800 });
+    await page.emulateMedia({ colorScheme: name === "dark" ? "dark" : "light" });
+    await page.goto(origin + "/notes/how-it-works/", { waitUntil: "networkidle" });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await visual(page, name);
+  });
+}
+test("save and publish an inline edit", async ({ page, browser }) => {
+  await page.goto(origin + invite);
+  await page.getByLabel("Name").fill("Editor");
+  await page.getByLabel("Email").fill("editor@example.com");
+  await page.getByLabel("Password").fill("sample test password for local use");
+  await page.getByRole("button", { name: /join/ }).click();
+  await page.getByRole("button", { name: "edit", exact: true }).click();
+  await page.locator(notes).first().click();
+  await page.locator(note).first().click();
+  const row = page.locator('li[data-url="/notes/how-it-works/"]');
+  const search = page.getByLabel("Search", { exact: true });
+  await expect(row.locator("[data-search-editor] [data-search-body][contenteditable]")).toBeAttached();
+  if (test.info().project.name === "chromium") await visual(page, "editor");
+  await search.fill("restored");
+  await expect(row.locator(".match")).toContainText("restored");
+  await search.press("Escape");
+  await row.getByLabel("name", { exact: true }).focus();
+  await expect(row.getByText(/public address immediately/)).toBeVisible();
+  const summary = row.getByLabel("summary", { exact: true });
+  await summary.fill("Browser test summary");
+  await summary.press("Escape");
+  await row.getByRole("button", { name: "edited" }).click();
+  await row.getByRole("button", { name: /compare/ }).click();
+  const diff = page.getByRole("dialog", { name: "Compare saved text" });
+  await expect(diff).toContainText("Browser test summary");
+  await diff.getByRole("button", { name: /close/ }).click();
+  const visitor = await browser.newPage();
+  await visitor.goto(origin + "/notes/");
+  await expect(visitor.locator("main")).not.toContainText("Browser test summary");
+  await row.getByRole("button", { name: "publish" }).click();
+  await expect(row.locator(".draft")).toHaveCount(0);
+  await visitor.reload();
+  await expect(visitor.locator("main")).toContainText("Browser test summary");
+  await visitor.close();
+
+  // A second tab misses a creation, then saves its own edit while refresh is offline.
+  const other = await page.context().newPage();
+  await other.goto(origin + "/notes/how-it-works/");
+  const second = other.locator('li[data-url="/notes/how-it-works/"]').getByLabel("summary", { exact: true });
+  await expect(second).toBeVisible();
+  await page.getByLabel("New file or folder in /", { exact: true }).click();
+  const name = page.getByLabel("Name of the new file or folder in /", { exact: true });
+  await name.fill("another");
+  await name.press("Enter");
+  const created = 'li[data-url="/another/"]';
+  await expect(page.locator(created)).toBeVisible();
+  await other.route("**/_serverFn/**", (route) => (route.request().method() === "GET" ? route.abort() : route.continue()));
+  await second.fill("Saved offline refresh");
+  await second.press("Escape");
+  const retry = other.getByRole("button", { name: /retry sync/ });
+  await expect(retry).toBeVisible();
+  await other.unrouteAll();
+  await retry.click();
+  await expect(other.locator(created)).toBeVisible();
+  await expect(retry).toBeHidden();
+  await expect(second).toHaveText("Saved offline refresh");
 });

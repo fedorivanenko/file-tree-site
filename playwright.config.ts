@@ -3,6 +3,7 @@ export default defineConfig({
   testDir: "./test",
   testMatch: "browser.spec.ts",
   workers: 1,
+  snapshotPathTemplate: "{testDir}/visual/{arg}{ext}",
   use: { actionTimeout: 8000 },
   projects: [
     { name: "chromium", use: { browserName: "chromium" } },
