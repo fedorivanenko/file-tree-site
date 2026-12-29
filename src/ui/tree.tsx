@@ -32,7 +32,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
   // What is turned off also does nothing in an old address.
   const query = features.search ? place.query : "";
   const full = place.full && canFill(features, place.full) ? place.full : null;
-  const { load: loadRest, failed, retry } = useRest(site, store, query.trim() !== "");
+  const { load: loadRest, failed, retry } = useRest(site, store, query.trim().length >= 2);
   const search = useSearch(site, query, place.result, listing);
   const children = useMemo(() => Map.groupBy(site.nodes, ({ parent }) => parent), [site]);
 
@@ -69,7 +69,9 @@ export function Tree({ loaded }: { loaded: SiteData }) {
     fill,
   };
   const status = !search.searching
-    ? null
+    ? query.trim()
+      ? "2+ characters"
+      : null
     : search.count
       ? `${search.index + 1}/${search.count}`
       : search.isComplete && !site.isPartial
@@ -161,6 +163,10 @@ export function Tree({ loaded }: { loaded: SiteData }) {
               [retry search]
             </button>
           </p>
+        )}
+        {search.searching && !search.count && search.isComplete && !site.isPartial && <p>Try fewer words or the beginning of a name.</p>}
+        {!site.nodes.length && (
+          <p>{desk ? "Use [+ file] to create your first note. End a name with / to create a folder." : "Nothing has been published here yet."}</p>
         )}
         <View value={view}>
           <ul ref={listing} className="listing" aria-label="Contents of /" data-searching={search.searching || undefined}>

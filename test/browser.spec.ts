@@ -133,6 +133,8 @@ test("save and publish an inline edit", async ({ page, browser }) => {
 test("search keeps caret keys and cycles through results", async ({ page }) => {
   await page.goto(origin + "/");
   const field = page.getByLabel("Search", { exact: true });
+  await field.fill("n");
+  await expect(page.locator("output")).toContainText("2+");
   await field.fill("note");
   await expect(page.locator("output")).toContainText("1/");
   await field.press("ArrowLeft");

@@ -258,6 +258,7 @@ function Details({ node, view, children: summary }: { node: Node; view: View; ch
             <a href={node.raw}>Original</a>
           </p>
         )}
+        {isFolder && !inside?.length && !node.html && <p className="content">{desk ? "Add a note or upload a file below." : "This folder is empty."}</p>}
         {(inside || (isFolder && desk)) && (
           <ul aria-label={`Contents of ${node.url}`}>
             {inside?.map((child) => (
