@@ -121,3 +121,11 @@
     display: block;
   }
 }
+
+@media (pointer:coarse) {
+  .writer [contenteditable], .field-value, .link-field { font-size:1rem; scroll-margin-block:4rem 35dvh; }
+  .writer button, .draft-list button, .outline button { min-height:var(--tap); }
+  body:has([contenteditable]:focus, input:focus) .toolbar { display:none; }
+  .sheet { max-height:60dvh; overflow:auto; overscroll-behavior:contain; }
+  .upload-hint { white-space:normal; }
+}
