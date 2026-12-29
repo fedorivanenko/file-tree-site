@@ -1,3 +1,4 @@
+import { Bookmark } from "./bookmark.tsx";
 import { useState } from "react";
 import { pathTo } from "./address.ts";
 import type { Place } from "./navigation.ts";
@@ -33,6 +34,7 @@ export function TreeTools({ site, store, place }: { site: SiteData; store: Store
           [collapse all]
         </button>
       )}
+      {!site.viewer && <Bookmark />}
       {progress && <span role="status">{progress}</span>}
       {trail.length > 1 && (
         <div aria-label="Path">
