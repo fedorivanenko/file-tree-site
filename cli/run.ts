@@ -24,8 +24,18 @@ export function run(tool: string, args: string[], { quiet = false, input, env }:
   });
 }
 
-/** Always names the settings. Otherwise Wrangler could take those of the site that was built last. */
+/** For the account, the database and files. Always names the settings, so it can't take those of another site. */
 export const wrangler = (...args: string[]) => run("wrangler", [...args, "--config", wranglerConfig()], { quiet: true });
+
+/** Cloudflare's newer tool, which uploads what Vite built. It gets Wrangler's login, so one is enough. */
+export async function cf(settings: Record<string, string>, ...args: string[]) {
+  const { CLOUDFLARE_API_TOKEN, CLOUDFLARE_API_KEY } = process.env;
+  const env = { ...settings };
+  if (!CLOUDFLARE_API_TOKEN && !CLOUDFLARE_API_KEY) {
+    env.CLOUDFLARE_API_TOKEN = parseJson<{ token: string }>(await wrangler("auth", "token", "--json")).token;
+  }
+  return run("cf", args, { quiet: true, env });
+}
 
 /** Wrangler can print notes before its JSON. */
 export const parseJson = <T>(output: string) => JSON.parse(output.slice(output.search(/^[[{]/m))) as T;

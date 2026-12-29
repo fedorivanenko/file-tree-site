@@ -8,7 +8,7 @@ import { ROLES, type Role } from "../src/auth/roles.ts";
 import { user } from "../src/db/schema.ts";
 import { exportTo, importFrom } from "./transfer.ts";
 import { ask, choose } from "./ask.ts";
-import { checkName, describeSites, ensureLocalSecret, type HostName, listSites, readSite, useSite, writeSite } from "./config.ts";
+import { checkName, describeSites, ensureLocalSecret, type HostName, listSites, LOCAL_STATE, readSite, useSite, writeSite } from "./config.ts";
 import { isServer, withData } from "./data.ts";
 import { firstRun } from "./first-run.ts";
 import { run, wrangler } from "./run.ts";
@@ -115,7 +115,7 @@ function mustReachData() {
 
 async function dev() {
   ensureLocalSecret();
-  await wrangler("d1", "migrations", "apply", "DB", "--local");
+  await wrangler("d1", "migrations", "apply", "DB", "--local", "--persist-to", LOCAL_STATE);
   const token = await withData(true, firstRun);
   if (token) console.log(`\nTo edit, become the owner of this local site:\n${localUrl}/invite#${token}\n`);
   await run("vite", ["dev", "--port", values.port, "--strictPort"], { env: values.ai ? { SITE_AI: "1" } : {} });

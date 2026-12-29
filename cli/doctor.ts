@@ -30,7 +30,7 @@ export async function doctor(local: boolean) {
   validateEnv(env);
   if (config?.host === "vercel" || config?.host === "netlify") {
     for (const key of ["DATABASE_URL", "BETTER_AUTH_SECRET"]) if (!env[key]) throw new Error("Missing " + key + ". Run site setup.");
-  } else if (config && !readConfig().d1_databases[0].database_id) throw new Error("Missing D1 binding. Run site setup.");
+  } else if (config && !readConfig().database_id) throw new Error("Missing D1 binding. Run site setup.");
   console.log("Configuration OK");
   try {
     await withData(local, async ({ db, files }) => {
