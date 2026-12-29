@@ -510,6 +510,8 @@ test("an export can be imported again without changes", async () => {
   await assert.rejects(importFrom(platform, source, true), problem(/long: This text is too long/));
   const target = path.join(directory, "out");
   await exportTo(platform, target);
+  const { checkBackup } = await import("../cli/check-backup.ts");
+  await checkBackup(target);
   for (const [name, data] of Object.entries(files)) {
     assert.deepEqual(readFileSync(path.join(target, name)), Buffer.from(data), name);
   }

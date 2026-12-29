@@ -18,6 +18,7 @@ import { checkDomain, findToken } from "./hosts/text.ts";
 const HELP = `pnpm site <command>
 
   dev                   run the site on this computer
+  check-backup <folder> restore an export in temporary storage and compare bytes
   doctor                check configuration and database (--local or --site)
   verify                check the deployed public page (--site)
   sites                 list your online sites
@@ -162,6 +163,10 @@ async function deployAll() {
 
 const commands: Record<string, () => Promise<unknown>> = {
   dev,
+  "check-backup": async () => {
+    const { checkBackup } = await import("./check-backup.ts");
+    await checkBackup(folder());
+  },
   doctor: async () => {
     if (values.site) {
       const host = hostOf();
