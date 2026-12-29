@@ -1,6 +1,7 @@
 // What people who edit can do with entries. Every command answers with a Result,
 // and the page shows what it did by then. Nobody else has to save first, count
 // edits or read the tree again.
+import { announce } from "./feedback.tsx";
 import type { Block } from "../content/document.ts";
 import type { Patch } from "../content/patch.ts";
 import type { EditorNode, Node } from "../content/tree.ts";
@@ -82,7 +83,10 @@ export function createCommands({ store, place, panels, saveAll, jump, showRow }:
     setAttribute: (node: Node, name: string, value: Block) => store.change(() => api.setAttribute({ data: { id: node.id, name, value } })),
     rename: async (node: Node, name: string) => {
       const result = await store.change(() => api.renameEntry({ data: { id: node.id, name } }));
-      if (result.ok) await place.follow(result.value.url);
+      if (result.ok) {
+        await place.follow(result.value.url);
+        announce("Renamed to " + name);
+      }
       return result;
     },
     move: async (node: EditorNode, folder: Node) => {
@@ -91,9 +95,14 @@ export function createCommands({ store, place, panels, saveAll, jump, showRow }:
       jump();
       await place.follow(result.value.url);
       showRow(result.value.url);
+      announce("Moved to " + folder.url);
       return result;
     },
-    publish: (node: EditorNode) => after(node, ({ id, state }) => api.publishEntry({ data: { id, edits: state.edits } })),
+    publish: async (node: EditorNode) => {
+      const result = await after(node, ({ id, state }) => api.publishEntry({ data: { id, edits: state.edits } }));
+      if (result.ok) announce("Published " + node.url);
+      return result;
+    },
     hide: (node: EditorNode) => after(node, ({ id }) => api.hideEntry({ data: { id } })),
     discard: (node: EditorNode) => after(node, ({ id, state }) => api.discardDraft({ data: { id, edits: state.edits } })),
     reuse: (node: EditorNode, version: number) => after(node, ({ id, state }) => api.reuseVersion({ data: { id, version, edits: state.edits } })),

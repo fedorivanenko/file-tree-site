@@ -1,6 +1,7 @@
 import { SyncNotice } from "./sync-notice.tsx";
 import { DraftList } from "./draft-list.tsx";
 import { TreeTools } from "./tree-tools.tsx";
+import { Feedback } from "./feedback.tsx";
 import { useTreeKeys } from "./tree-keys.ts";
 import { useEffect, useMemo, useRef } from "react";
 import { useTreeNavigation } from "./tree-navigation.ts";
@@ -216,6 +217,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
         </View>
         {full && <Full key={full} url={full} node={site.nodes.find(({ url, raw }) => full === url || full === raw)} onClose={place.leaveFull} />}
       </main>
+      <Feedback />
       {desk?.panels.removed && <Undo key={desk.panels.removed.id} name={desk.panels.removed.name} desk={desk} />}
       {viewer && <Toolbar viewer={viewer} isPreview={!site.isEditing} busy={mode.busy} problem={mode.problem} onSwitch={mode.toggle} />}
     </>

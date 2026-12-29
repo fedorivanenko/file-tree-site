@@ -1,4 +1,5 @@
 // Small helpers for clicks, taps and cursors.
+import { announce } from "./feedback.tsx";
 import type { MouseEvent } from "react";
 
 /** A plain click, and not the end of selecting something to copy. */
@@ -10,8 +11,14 @@ export const copyLink = (url: string) =>
   Promise.resolve()
     .then(() => navigator.clipboard.writeText(new URL(url, window.location.origin).href))
     .then(
-      () => true,
-      () => false,
+      () => {
+        announce("Link copied");
+        return true;
+      },
+      () => {
+        announce("Copy failed. Open the entry and copy its address.");
+        return false;
+      },
     );
 
 /** What the last press on the page was made with. */
