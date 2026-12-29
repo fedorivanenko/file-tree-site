@@ -10,6 +10,7 @@
   "scripts": {
     "site": "node cli/site.ts",
     "dev": "node cli/site.ts dev",
+    "demo": "SITE_TARGET=node vite build && node cli/demo.ts",
     "build": "vite build",
     "check": "tsc --noEmit",
     "test": "pnpm test:libsql && pnpm test:d1 && pnpm test:hosts",
