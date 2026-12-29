@@ -198,8 +198,8 @@ an automatically assigned loopback port. Tests use the notes in `test/fixtures/c
 
 ## Cache lifecycle
 
-Tree writes use `content/store.ts` to bump the database revision in the same batch.
-On the next read, `content/tree.ts` checks that revision and replaces the snapshot
+Structural and public writes use `content/store.ts` to bump the database revision in the same batch.
+Draft saves advance a separate `draftRevision`, retaining the public tree and anonymous HTML. On the next read, `content/tree.ts` checks that revision and replaces the snapshot
 and its public, preview and draft views if needed. The anonymous HTML cache in
 `server/handler.ts` follows the same revision. Each server instance checks independently.
 

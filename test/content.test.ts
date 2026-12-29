@@ -679,3 +679,22 @@ test("other sites learn what a page is about, and nothing about drafts", async (
     ["Untitled", undefined, "work/", "one", undefined, "First & <best>", "The </script> first"].map((line, at) => (at === 0 ? site.name : line)),
   );
 });
+
+test("two server caches retain public trees during draft saves and invalidate on publish", async () => {
+  const { platform } = await createPlatform();
+  const other = new Proxy(platform.db, {});
+  const editor = person("editor");
+  const note = await create(platform, editor, "cached");
+  const before = await Promise.all([platform.db, other].map(async (db) => ({ db, site: await loadSite(db, "public"), draft: await loadSite(db, "drafts") })));
+  await content.saveDraft(platform, editor, { id: note.id, edits: 0, text: text("next version") });
+  for (const { db, site, draft } of before) {
+    assert.equal(await loadSite(db, "public"), site);
+    assert.notEqual(await loadSite(db, "drafts"), draft);
+  }
+  await content.publish(platform, editor, note.id, 1);
+  for (const { db, site } of before) {
+    const updated = await loadSite(db, "public");
+    assert.notEqual(updated, site);
+    assert.match(updated.nodes[0].html, /next version/);
+  }
+});

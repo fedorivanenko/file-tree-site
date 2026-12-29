@@ -90,7 +90,7 @@ type Moved = typeof moved.$inferSelect;
 /** What visitors get, the same with all drafts, or what they would get if every edit was published. */
 type Sites = { public: Built<PublicNode>; drafts: Built<EditorNode>; preview: Built<PublicNode> };
 export type Version = keyof Sites;
-type Snapshot = { revision: string; entries: Entry[]; moved: Moved[]; settings: Map<string, string>; sites: Partial<Sites> };
+type Snapshot = { draftRevision: string; revision: string; entries: Entry[]; moved: Moved[]; settings: Map<string, string>; sites: Partial<Sites> };
 const snapshots = new WeakMap<Db, Snapshot>();
 
 /** All entries and settings, read again only after something was written. */
@@ -98,9 +98,18 @@ async function snapshot(db: Db): Promise<Snapshot> {
   const settings = await readSettings(db);
   const revision = settings.get("revision") ?? "0";
   const known = snapshots.get(db);
-  if (known?.revision === revision) return known;
+  const draftRevision = settings.get("draftRevision") ?? "0";
+  if (known?.revision === revision && known.draftRevision === draftRevision) return known;
   const entries = await db.select().from(entry).where(isLive);
-  const fresh = { revision, entries, moved: await db.select().from(moved), settings, sites: {} };
+  const reusable = known?.revision === revision ? known : null;
+  const fresh: Snapshot = {
+    draftRevision,
+    revision,
+    entries,
+    moved: reusable?.moved ?? (await db.select().from(moved)),
+    settings,
+    sites: { public: reusable?.sites.public },
+  };
   snapshots.set(db, fresh);
   return fresh;
 }

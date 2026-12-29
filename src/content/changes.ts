@@ -143,7 +143,9 @@ async function save(db: Db, person: Person, item: Entry, { edits, next, keep }: 
     })
     .where(isAt(id, edits))
     .returning({ id: entry.id });
-  const written = (await write(db, [...(isKept ? [keepDraft(db, id, edits, { by: item.draftBy ?? "", isDraft: true })] : []), update])).at(-1) ?? [];
+  const written =
+    (await write(db, [...(isKept ? [keepDraft(db, id, edits, { by: item.draftBy ?? "", isDraft: true })] : []), update], undefined, "draftRevision")).at(-1) ??
+    [];
   if (written.length) return { saved: true, edits: edits + 1 };
   const theirs = await find(db, id);
   const other = theirs.draft ?? theirs.source;
