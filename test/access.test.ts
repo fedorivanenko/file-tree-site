@@ -152,3 +152,15 @@ test("owners decide which parts of the site are there, and for whom", async () =
   // What nobody has set, or what an older version wrote, is as it was described.
   assert.equal(featuresFor(new Map([["feature:search", "maybe"]]), false).search, true);
 });
+
+test("request identifiers are unique even for reused HTML and timing is optional", async () => {
+  const { platform } = await createPlatform();
+  const read = () => handle(platform, new Request("https://site.example/"), async () => new Response("test", { headers: { "content-type": "text/html" } }));
+  const first = await read();
+  assert.ok(first.headers.get("x-request-id"));
+  assert.equal(first.headers.get("server-timing"), null);
+  platform.metrics = true;
+  const second = await read();
+  assert.notEqual(first.headers.get("x-request-id"), second.headers.get("x-request-id"));
+  assert.match(second.headers.get("server-timing") ?? "", /^app;dur=/);
+});
