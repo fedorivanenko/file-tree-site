@@ -232,10 +232,19 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   const search = page.getByLabel("Search", { exact: true });
   await expect(row.locator("[data-search-editor] [data-search-body][contenteditable]")).toBeAttached();
   if (test.info().project.name === "chromium") await visual(page, "editor");
+  const toolbar = page.getByRole("complementary", { name: "Site tools" });
+  await expect(toolbar.getByRole("button", { name: "preview", exact: true })).toBeVisible();
+  await toolbar.getByRole("button", { name: "Account" }).click();
+  await expect(toolbar.getByText("[log out]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(toolbar.getByText("[log out]")).toBeHidden();
   const viewport = page.viewportSize()!;
   const actions = row.getByRole("button", { name: /Actions for how-it-works/ });
   for (const width of [375, 641, 1100]) {
     await page.setViewportSize({ width, height: 800 });
+    const panel = await toolbar.boundingBox();
+    expect(panel!.x).toBeLessThan(30);
+    expect(panel!.y + panel!.height).toBeGreaterThan(770);
     await expect(actions).toBeAttached();
     const fits = await actions.evaluate((button) => {
       const range = document.createRange();

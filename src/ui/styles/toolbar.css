@@ -1,11 +1,12 @@
 /* Floats over the page, for people who are logged in */
 
-.toolbar {
+.toolbar,
+#account-tools {
+  --bottom: max(1ch, env(safe-area-inset-bottom));
   position: fixed;
   z-index: 2;
-  bottom: max(var(--row), env(safe-area-inset-bottom));
-  left: 50%;
-  translate: -50%;
+  inset: auto auto var(--bottom) max(1ch, env(safe-area-inset-left));
+  margin: 0;
   max-width: calc(100vw - 2ch);
   padding: calc(var(--row) / 4) 1ch;
   border: 1px solid var(--dim);
@@ -19,7 +20,7 @@
 
 .toolbar div {
   display: flex;
-  gap: 2ch;
+  gap: 1ch;
   white-space: nowrap;
 }
 
@@ -27,14 +28,14 @@
   text-decoration: none;
 }
 
-.switch button {
-  padding: 0 1ch;
-  color: var(--muted);
+#account-tools {
+  bottom: calc(var(--bottom) + 2 * var(--row));
+  font: inherit;
+  overflow-wrap: anywhere;
 }
 
-.switch button[aria-pressed="true"] {
-  background: var(--strong);
-  color: var(--page);
+.toolbar button:first-child {
+  color: var(--strong);
 }
 
 /* The end of the page can be scrolled out from under it. tree.tsx keeps the place when the mode changes. */
@@ -44,10 +45,6 @@ body:has(.toolbar) {
 }
 
 @media (max-width: 640px) {
-  .person {
-    display: none;
-  }
-
   .version {
     grid-template-columns: 1fr 9ch;
   }
@@ -58,6 +55,8 @@ body:has(.toolbar) {
 }
 
 @media (pointer: coarse) {
+  #account-tools { bottom: calc(var(--bottom) + 3 * var(--row)); }
+
   .toolbar :is(a, button) {
     padding-block: calc(var(--row) / 2);
   }
