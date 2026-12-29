@@ -156,6 +156,29 @@ export function Tree({ loaded }: { loaded: SiteData }) {
             <Shortcuts search editor={Boolean(viewer)} />
           </search>
         )}
+        {search.searching && site.isPartial && !site.indexed && !failed && <span role="status">Loading searchable text…</span>}
+        {search.count > 1 && (
+          <details className="results">
+            <summary>All matches ({search.count})</summary>
+            <ol>
+              {search.overview.map(({ url, sample }, i) => (
+                <li key={url}>
+                  <button
+                    type="button"
+                    aria-current={i === search.index ? "true" : undefined}
+                    onClick={(event) => {
+                      event.currentTarget.closest("details")?.removeAttribute("open");
+                      step(i - search.index);
+                      input.current?.focus({ preventScroll: true });
+                    }}
+                  >
+                    {url} — {sample}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </details>
+        )}
         {failed && search.searching && (
           <p role="alert">
             Some text couldn’t load. Results may be incomplete.{" "}

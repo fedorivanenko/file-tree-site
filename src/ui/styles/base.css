@@ -9,7 +9,7 @@
   --strong: light-dark(#0c0c0c, #fafafa); /* names, icons, headings, links */
   --text: light-dark(#4a4a4a, #aeaeae);
   --muted: light-dark(#666666, #8f8f8f); /* summaries, descriptions, labels */
-  --dim: light-dark(#8f8f8f, #6a6a6a); /* underlines */
+  --dim: light-dark(#686868, #989898); /* underlines */
   --line: light-dark(#c4c4c4, #3f3f3f); /* between folders and what is in them */
   --row: 1.25rem;
   --middle: calc(var(--row) / 2); /* of the first line of an entry */

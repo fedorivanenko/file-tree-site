@@ -82,5 +82,13 @@ export function useSearch(site: Site, query: string, result: number, listing: Re
   const line = item && match.passage !== -1 ? excerpt(item.passages[match.passage] ?? "", match.words) : null;
 
   useHighlight(listing, item, match);
-  return { searching, isComplete, count: results.length, index, current: match?.url, line };
+  const overview = useMemo(() => {
+    const byUrl = new Map(items.map((item) => [item.url, item]));
+    return results.map(({ url, passage, words }) => {
+      const item = byUrl.get(url);
+      const sample = item?.passages[passage] ?? item?.title ?? "";
+      return { url, sample: excerpt(sample, words).slice(0, 120) };
+    });
+  }, [items, results]);
+  return { overview, searching, isComplete, count: results.length, index, current: match?.url, line };
 }
