@@ -1,5 +1,9 @@
+import { labels as copyLabels } from "./labels.ts";
+import { dragSource, dropFolder } from "./organize.ts";
+import { Outline } from "./outline.tsx";
 // One entry of the tree: its row, and what is inside once it is open.
 import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { visibleAttribute } from "../content/metadata.ts";
 import { toBlock } from "../content/document.ts";
 import type { Features } from "../content/features.ts";
 import type { EditorNode, Node } from "../content/tree.ts";
@@ -12,7 +16,7 @@ import { copyLink } from "./input.ts";
 import { Menu } from "./menu.tsx";
 import { isMotionReduced, play } from "./motion.ts";
 import { NewRow } from "./new-row.tsx";
-import { Status } from "./status.tsx";
+import { SaveScope, Status } from "./status.tsx";
 
 /** Large, and only for people who write. */
 export const loadWriter = () => import("./writer.tsx");
@@ -25,6 +29,7 @@ export type View = {
   /** By the address of the folder around them. */
   children: Map<string, Node[]>;
   open: Set<string>;
+  pending: string[];
   /** Folders that are only open because the current result is inside. */
   revealed: Set<string>;
   /** The search result that is shown now, with the line that matched. */
@@ -51,9 +56,22 @@ export function Text({ node, desk, isOpen, className }: { node: Node; desk: Desk
   if (desk && own && desk.panels.isOpen("history", node)) return <History node={own} desk={desk} />;
   if (!node.html && text === null) return null;
   const rendered = (
-    <div data-search-body="" className={className} data-placeholder={node.html ? undefined : "text"} dangerouslySetInnerHTML={{ __html: node.html }} />
+    <div
+      data-search-body=""
+      className={className}
+      data-placeholder={node.html ? undefined : node.kind === "folder" ? "[+ description]" : "text"}
+      dangerouslySetInnerHTML={{ __html: node.html }}
+    />
   );
-  if (!desk || !own || text === null || !isLive) return rendered;
+  if (!desk || !own || text === null || !isLive)
+    return !desk && isOpen && node.kind === "note" ? (
+      <>
+        <Outline key={node.html} />
+        {rendered}
+      </>
+    ) : (
+      rendered
+    );
   return (
     <Suspense fallback={rendered}>
       <Writer node={own} text={text} desk={desk} className={className}>
@@ -138,11 +156,11 @@ export function Row({ node }: { node: Node }) {
   );
   // The row does the same for a plain click. The link is for new tabs, crawlers and pages without scripts.
   const link = (
-    <a data-search-title="" className="name" href={node.url} aria-expanded={view.open.has(node.url) || view.revealed.has(node.url)} draggable={false}>
+    <a data-search-title="" className="name" href={node.url} aria-expanded={view.open.has(node.url) || view.revealed.has(node.url)} {...dragSource(desk, node)}>
       {node.name}
     </a>
   );
-  return (
+  const item = (
     <li data-url={node.url} data-current={isCurrent || undefined} style={{ "--depth": node.depth } as React.CSSProperties}>
       {node.kind === "file" ? (
         <div data-search-row="" className="row">
@@ -152,7 +170,7 @@ export function Row({ node }: { node: Node }) {
               <NameField node={node} desk={desk} isStarted />
             </span>
           ) : (
-            <a className="entry" href={node.url}>
+            <a className="entry" href={node.url} {...dragSource(desk, node)}>
               <Icon name={iconOf(node)} />
               {name}
             </a>
@@ -161,7 +179,7 @@ export function Row({ node }: { node: Node }) {
         </div>
       ) : (
         <Details node={node} view={view}>
-          <span data-toggle="" data-search-row="" className="row">
+          <span {...dropFolder(desk, node)} data-toggle="" data-search-row="" className="row">
             <span className="entry">
               {node.kind === "folder" ? (
                 <>
@@ -183,6 +201,7 @@ export function Row({ node }: { node: Node }) {
       )}
     </li>
   );
+  return desk ? <SaveScope>{item}</SaveScope> : item;
 }
 
 /** Changes a frame outside of the page. Inside, a new address would be one more step for the back button. */
@@ -249,6 +268,7 @@ function Details({ node, view, children: summary }: { node: Node; view: View; ch
   return (
     <div className="branch" ref={details} data-open={isShown || undefined} data-closing={isClosing || undefined} data-revealed={isRevealed || undefined}>
       {summary}
+      {view.pending.includes(node.url) && <span className="entry-skeleton" role="status" aria-label={copyLabels.opening + " " + node.name} />}
       <div style={{ "--depth": node.depth + 1 } as React.CSSProperties}>
         {isFolder && content}
         {metadata}
@@ -258,7 +278,7 @@ function Details({ node, view, children: summary }: { node: Node; view: View; ch
             <a href={node.raw}>Original</a>
           </p>
         )}
-        {isFolder && !inside?.length && !node.html && <p className="content">{desk ? "Add a note or upload a file below." : "This folder is empty."}</p>}
+        {isFolder && !inside?.length && !node.html && <p className="content">{desk ? "Add a note or upload a file below." : copyLabels.empty}</p>}
         {(inside || (isFolder && desk)) && (
           <ul aria-label={`Contents of ${node.url}`}>
             {inside?.map((child) => (
@@ -289,7 +309,7 @@ function Attributes({ node, desk, isOpen }: { node: EditorNode; desk: Desk; isOp
   // Only notes and folders have more than a name.
   const isDocument = node.kind === "folder" || node.kind === "note";
   const { text } = node.state;
-  const written = (text?.attributes ?? []).filter(([key]) => key && key !== "summary");
+  const written = (text?.attributes ?? []).filter(visibleAttribute);
   return (
     <dl className="metadata">
       <div className="own">

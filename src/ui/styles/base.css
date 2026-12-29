@@ -9,7 +9,7 @@
   --strong: light-dark(#0c0c0c, #fafafa); /* names, icons, headings, links */
   --text: light-dark(#4a4a4a, #aeaeae);
   --muted: light-dark(#666666, #8f8f8f); /* summaries, descriptions, labels */
-  --dim: light-dark(#8f8f8f, #6a6a6a); /* underlines */
+  --dim: light-dark(#686868, #989898); /* underlines */
   --line: light-dark(#c4c4c4, #3f3f3f); /* between folders and what is in them */
   --row: 1.25rem;
   --middle: calc(var(--row) / 2); /* of the first line of an entry */
@@ -96,4 +96,17 @@ button:disabled {
 
 [data-theme-name="dark"] {
   color: light-dark(var(--muted), var(--strong));
+}
+
+:root[data-palette="paper"] {
+  --page: light-dark(#fff9ee,#1c1914);
+  --panel: light-dark(#efe6d4,#322a20);
+  --strong: light-dark(#552c17,#ffdbad);
+  --muted: light-dark(#675844,#c2ad96);
+}
+:root[data-palette="ocean"] {
+  --page: light-dark(#f2faff,#071821);
+  --panel: light-dark(#dceff7,#153548);
+  --strong: light-dark(#00445e,#98e7ff);
+  --muted: light-dark(#425f6a,#9ec5d4);
 }

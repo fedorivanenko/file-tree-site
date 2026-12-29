@@ -41,7 +41,8 @@ export function LinkField() {
       className="link-field"
       style={place}
       defaultValue={link.href}
-      placeholder="address"
+      list="internal-links"
+      placeholder="address or site path"
       aria-label="Address of the link"
       autoComplete="off"
       autoCapitalize="off"
