@@ -6,21 +6,24 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { expect, test } from "@playwright/test";
 
-const origin = "http://127.0.0.1:4179";
+let origin: string;
 let server: ChildProcess;
 let directory: string;
 let invite: string;
-test.use({ actionTimeout: 4000, baseURL: origin, reducedMotion: "reduce" });
+test.use({ actionTimeout: 4000, reducedMotion: "reduce" });
 
 test.beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), "tree-browser-"));
   server = spawn(process.execPath, ["cli/serve.ts"], {
-    env: { DATA_DIR: directory, HOST: "127.0.0.1", PORT: "4179", SITE_TARGET: "node" },
+    env: { DATA_DIR: directory, HOST: "127.0.0.1", PORT: "0", SEED_DIRECTORY: join(import.meta.dirname, "fixtures/content"), SITE_TARGET: "node" },
     stdio: ["ignore", "pipe", "inherit"],
   });
   for await (const line of createInterface({ input: server.stdout! })) {
     if (line.startsWith("/invite#")) invite = line;
-    if (line.includes("running on port")) return;
+    if (line.startsWith("Listening ")) {
+      origin = new URL(line.slice(10)).origin;
+      return;
+    }
   }
   throw new Error("Test server stopped before startup");
 });
@@ -37,7 +40,7 @@ test.afterAll(async () => {
 const notes = 'summary a[href="/notes/"]';
 const note = 'summary a[href="/notes/how-it-works/"]';
 test("nested navigation survives history and reload", async ({ page }) => {
-  await page.goto("/");
+  await page.goto(origin + "/");
   await page.locator(notes).first().click();
   await page.locator(note).first().click();
   await expect(page).toHaveURL(/how-it-works\/$/);
@@ -51,7 +54,7 @@ test("nested navigation survives history and reload", async ({ page }) => {
 });
 
 test("exact search reveals a matching passage", async ({ page }) => {
-  await page.goto("/");
+  await page.goto(origin + "/");
   await page.getByLabel("Search", { exact: true }).fill("restored");
   await expect(page.locator(".match")).toContainText("restored");
 });
@@ -74,7 +77,7 @@ test("a visitor without scripts can follow links", async ({ browser }) => {
 });
 
 test("save and publish an inline edit", async ({ page, browser }) => {
-  await page.goto(invite);
+  await page.goto(origin + invite);
   await page.getByLabel("Name").fill("Editor");
   await page.getByLabel("Email").fill("editor@example.com");
   await page.getByLabel("Password").fill("sample test password for local use");
@@ -127,7 +130,7 @@ test("save and publish an inline edit", async ({ page, browser }) => {
 });
 
 test("search keeps caret keys and cycles through results", async ({ page }) => {
-  await page.goto("/");
+  await page.goto(origin + "/");
   const field = page.getByLabel("Search", { exact: true });
   await field.fill("note");
   await expect(page.locator("output")).toContainText("1/");
@@ -143,7 +146,7 @@ test("search keeps caret keys and cycles through results", async ({ page }) => {
 
 test("retry a failed search without losing the query", async ({ page }) => {
   await page.route("**/_serverFn/**", (route) => route.abort());
-  await page.goto("/?q=restored");
+  await page.goto(origin + "/?q=restored");
   const retry = page.getByRole("button", { name: /retry search/ });
   await expect(retry).toBeVisible();
   await page.unrouteAll();
@@ -153,7 +156,7 @@ test("retry a failed search without losing the query", async ({ page }) => {
 });
 
 test("visitor shortcuts explain search and omit editor commands", async ({ page }) => {
-  await page.goto("/");
+  await page.goto(origin + "/");
   await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
   const panel = page.locator("#shortcuts");
   await expect(panel).toContainText("focuses search");

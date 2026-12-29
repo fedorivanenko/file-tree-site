@@ -1,0 +1,37 @@
+{
+  "attributes": [
+    [
+      "summary",
+      {
+        "_key": "4de0cb63",
+        "_type": "block",
+        "children": [
+          {
+            "_key": "7d850e71",
+            "_type": "span",
+            "marks": [],
+            "text": "Short texts"
+          }
+        ],
+        "markDefs": [],
+        "style": "normal"
+      }
+    ]
+  ],
+  "content": [
+    {
+      "_key": "m0",
+      "_type": "block",
+      "children": [
+        {
+          "_key": "m1",
+          "_type": "span",
+          "marks": [],
+          "text": "Notes"
+        }
+      ],
+      "markDefs": [],
+      "style": "h1"
+    }
+  ]
+}

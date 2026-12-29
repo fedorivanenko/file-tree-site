@@ -194,7 +194,7 @@ a feature that is off still reaches browsers, so this is not a way to keep secre
 
 Run `pnpm exec playwright install chromium --only-shell` once, then `pnpm test:browser`.
 This builds the Node target and runs Chromium against a temporary database on
-127.0.0.1 port 4179. Tests use the sample notes in `content/` and discard their edits.
+an automatically assigned loopback port. Tests use the notes in `test/fixtures/content/` and discard their edits.
 
 ## Cache lifecycle
 
