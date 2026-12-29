@@ -200,7 +200,7 @@ const ofClient = () =>
     .references(() => oauthClient.clientId, { onDelete: "cascade" });
 const ofSession = () => text().references(() => session.id, { onDelete: "set null" });
 
-/** Apps that asked to connect, like Claude. Lists are JSON in all of these tables. */
+/** Agents and other apps that asked to connect. Lists are JSON in all of these tables. */
 export const oauthClient = sqliteTable("oauthClient", {
   id: text().primaryKey(),
   clientId: text().notNull().unique(),

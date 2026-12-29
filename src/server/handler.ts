@@ -145,7 +145,7 @@ function isForeign(request: Request, { origin }: URL) {
 }
 
 /** What apps call from their own servers. A cookie does nothing here, so other pages gain nothing from it. */
-const FOR_APPS = new Set(["/mcp", "/api/auth/oauth2/token"]);
+const FOR_APPS = new Set(["/mcp", "/api/auth/oauth2/token", "/api/auth/oauth2/register"]);
 
 /** Answers a request, or returns null if a page should. */
 async function answer(platform: Platform, request: Request, url: URL): Promise<Response | null> {
