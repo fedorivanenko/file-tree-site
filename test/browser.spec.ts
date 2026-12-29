@@ -171,3 +171,16 @@ test("accessible navigation and reading", async ({ page }) => {
   const audit = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(audit.violations.map((v) => [v.id, v.nodes.slice(0, 2).map((n) => n.target)])).toEqual([]);
 });
+
+test("keyboard opens a folder, enters it and returns", async ({ page }) => {
+  await page.goto(origin, { waitUntil: "networkidle" });
+  const folder = page.locator(notes);
+  await folder.press("ArrowRight");
+  await expect(folder).toHaveAttribute("aria-expanded", "true");
+  await folder.press("ArrowRight");
+  await expect(page.locator('li[data-url="/notes/"] ul a:focus')).toHaveCount(1);
+  await page.keyboard.press("ArrowLeft");
+  await expect(folder).toBeFocused();
+  await folder.press("ArrowLeft");
+  await expect(folder).toHaveAttribute("aria-expanded", "false");
+});
