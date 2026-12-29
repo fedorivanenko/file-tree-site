@@ -1,3 +1,4 @@
+import { template } from "./template.ts";
 import { useEffect, type RefObject } from "react";
 import type { useSearch } from "./search.ts";
 
@@ -50,7 +51,7 @@ export function useTreeKeys(
   // On every render, so that the keys always see what is on the page now.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (canEdit && (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key === "e") {
+      if (canEdit && (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === template.keys.edit) {
         event.preventDefault();
         toggleMode();
         return;
@@ -59,7 +60,7 @@ export function useTreeKeys(
       const target = event.target as HTMLElement;
       if (listing.current) moveFocus(event, target, listing.current);
       if (target !== input.current) {
-        if (event.key !== "/" || !input.current || target.isContentEditable || target.closest("input, textarea, select")) return;
+        if (event.key !== template.keys.search || !input.current || target.isContentEditable || target.closest("input, textarea, select")) return;
         event.preventDefault();
         input.current.select();
       } else if (search.count > 1 && !event.shiftKey && (event.key === "ArrowDown" || event.key === "ArrowUp")) {

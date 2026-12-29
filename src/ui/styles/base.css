@@ -97,3 +97,16 @@ button:disabled {
 [data-theme-name="dark"] {
   color: light-dark(var(--muted), var(--strong));
 }
+
+:root[data-palette="paper"] {
+  --page: light-dark(#fff9ee,#1c1914);
+  --panel: light-dark(#efe6d4,#322a20);
+  --strong: light-dark(#552c17,#ffdbad);
+  --muted: light-dark(#675844,#c2ad96);
+}
+:root[data-palette="ocean"] {
+  --page: light-dark(#f2faff,#071821);
+  --panel: light-dark(#dceff7,#153548);
+  --strong: light-dark(#00445e,#98e7ff);
+  --muted: light-dark(#425f6a,#9ec5d4);
+}

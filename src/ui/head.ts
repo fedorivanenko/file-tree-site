@@ -1,3 +1,4 @@
+import { template } from "./template.ts";
 import type { SiteData } from "../server/api.ts";
 import { canonical, previewOf } from "../content/paths.ts";
 
@@ -6,16 +7,17 @@ export function pageHead(site: SiteData | undefined, pathname: string) {
   if (!site) return { meta: [{ title: "Not found" }], links: [] };
   const url = canonical(pathname);
   const node = site.nodes.find((node) => node.url === url);
-  const { summary } = node ?? site.root;
-  const title = node ? node.title : site.name;
+  const siteTitle = site.meta?.title || site.name;
+  const summary = (node ? node.pageMeta?.description || node.summary : site.meta?.description || site.root.summary) || template.description;
+  const title = node ? node.pageMeta?.title || node.title : siteTitle;
   const origin = site.domain ? `https://${site.domain}` : site.origin;
   const date = node?.kind === "note" && /^\d{4}-\d{2}-\d{2}$/.test(node.detail) ? node.detail : null;
-  const website = { "@type": "WebSite", name: site.name, url: `${origin}/` };
+  const website = { "@type": "WebSite", name: siteTitle, url: `${origin}/` };
   const about = { ...(summary ? { description: summary } : {}) };
   const folders = node ? site.nodes.filter((each) => each !== node && each.kind === "folder" && url.startsWith(each.url)) : [];
   return {
     meta: [
-      { title: node ? `${title} — ${site.name}` : site.name },
+      { title: node ? `${title} — ${siteTitle}` : siteTitle },
       ...(summary
         ? [
             { name: "description", content: summary },
@@ -23,10 +25,10 @@ export function pageHead(site: SiteData | undefined, pathname: string) {
           ]
         : []),
       { property: "og:title", content: title },
-      { property: "og:site_name", content: site.name },
+      { property: "og:site_name", content: siteTitle },
       { property: "og:type", content: date ? "article" : "website" },
       { property: "og:url", content: origin + url },
-      { property: "og:image", content: origin + previewOf(url) },
+      { property: "og:image", content: origin + (site.meta?.image || template.socialImage || previewOf(url)) },
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
       { property: "og:image:alt", content: summary ? `${title}: ${summary}` : title },
@@ -43,7 +45,7 @@ export function pageHead(site: SiteData | undefined, pathname: string) {
                 ...about,
                 datePublished: date,
                 url: origin + url,
-                image: origin + previewOf(url),
+                image: origin + (site.meta?.image || template.socialImage || previewOf(url)),
                 isPartOf: website,
               },
             },

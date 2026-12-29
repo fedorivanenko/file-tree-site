@@ -15,7 +15,7 @@ export function useAction() {
     try {
       const result = await request();
       if (result.ok) return { value: result.value };
-      setProblem(result.problem);
+      setProblem(result.code === "session" ? "Session expired. Open /login in another tab, then retry here." : result.problem);
     } catch {
       setProblem("The site can't be reached. Check your connection and try again.");
     } finally {
