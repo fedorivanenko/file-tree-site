@@ -133,7 +133,7 @@ Keep a private copy of `sites/` so you can deploy from another computer. The sit
 
 ## Edit with Agents
 
-The site exposes an MCP server at `/mcp`. Add it to your agent as a remote MCP server:
+The site exposes an MCP server at `/mcp`. Any agent that supports remote MCP servers with OAuth can connect. Add this address to it:
 
 ```text
 https://your-site/mcp
@@ -141,9 +141,9 @@ https://your-site/mcp
 
 Your agent then sends you to the site to log in and approve the connection.
 
-Agents read and write Markdown. The site converts it to Portable Text and preserves blocks that haven't changed. An agent can search and read content, including drafts, and write drafts, but it can't publish, or move or delete public content. Its edits are attributed to your account and marked in the history as made through an agent.
+Agents read and write Markdown. The site converts it to Portable Text and preserves blocks that haven't changed. An agent can search and read content, including drafts, and write drafts, but it can't publish, or move or delete public content. Its edits appear in the history as `Your name [agent name]`.
 
-Each user authorizes their own connection and can revoke it from the admin page. Only client metadata hosts listed in `TRUSTED` in `src/auth/apps.ts` can connect, so add your agent's host there if it isn't included. The agent must support Client ID Metadata Documents. Connections require HTTPS except on localhost.
+Each user authorizes their own connection and can revoke it from the admin page. Agents choose their own names, so the approval page tells you when a name can't be verified. Connections require HTTPS except on localhost.
 
 ## Managing content and backups
 
