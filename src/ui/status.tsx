@@ -43,8 +43,8 @@ export function Status({ node, desk }: { node: EditorNode; desk: Desk }) {
     if (await run(() => command(node))) close();
   };
   const tool = (name: string, onClick: () => void) => (
-    <button type="button" disabled={busy} onClick={onClick}>
-      {name}
+    <button type="button" disabled={busy} onClick={onClick} aria-label={name} data-danger={/delete|discard|hide/.test(name) || undefined}>
+      [{name}]
     </button>
   );
   return (

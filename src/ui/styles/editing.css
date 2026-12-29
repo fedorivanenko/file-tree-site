@@ -137,9 +137,8 @@
 .link-field,
 .sheet,
 .notice {
-  box-shadow:
-    0 0 0 1px var(--strong),
-    3px 3px 0 1px var(--strong);
+  border: 1px solid var(--dim);
+  overflow-wrap: anywhere;
 }
 
 .sheet,
@@ -452,11 +451,11 @@ select {
 
 .save-status { color: var(--muted); font: inherit; }
 
-.comparison { max-width: min(75ch, 92vw); max-height: 80dvh; color:var(--text); background:var(--page); border:1px solid var(--dim); text-align:left; white-space:normal; }
+dialog.comparison { width: min(75ch, 90vw); }
 .comparison pre { white-space:pre-wrap; overflow-wrap:anywhere; }
 .comparison del { background:light-dark(#ffdedb,#572222); }
 .comparison ins { background:light-dark(#defadb,#20411e); }
-.comparison::backdrop { background:#0006; }
+
 
 /* The editor positions its placeholder at the left edge of the editable box. */
 .writer .content[contenteditable] {

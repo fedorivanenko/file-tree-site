@@ -245,7 +245,7 @@ a.name {
   min-width: 0;
 }
 
-#shortcuts, #account-tools, dialog.menu {
+#shortcuts, #account-tools, dialog.menu, dialog.comparison {
   position: fixed;
   inset: 0;
   max-height: 85dvh;
@@ -262,7 +262,7 @@ a.name {
   color: var(--text);
 }
 
-#shortcuts::backdrop, #account-tools::backdrop, dialog.menu::backdrop {
+#shortcuts::backdrop, #account-tools::backdrop, dialog.menu::backdrop, dialog.comparison::backdrop {
   background: rgb(0 0 0 / 55%);
 }
 
@@ -331,4 +331,13 @@ a.name {
 @media (prefers-reduced-motion: no-preference) {
   .entry-skeleton { animation: loading-entry 900ms ease-in-out 120ms infinite alternate; }
   @keyframes loading-entry { from { opacity: 0.25; } to { opacity: 0.12; } }
+}
+
+.menu > button, #account-tools > button { min-height: calc(1.5 * var(--row)); }
+.menu > button[data-danger], .menu > [role="alert"] { color: var(--alert); }
+.menu > [role="alert"] { margin-top: var(--row); }
+.menu > button:hover:not(:disabled), #account-tools button:hover, .toolbar a:hover { background: var(--panel); }
+.menu > button:active:not(:disabled), .toolbar :is(button, a):active { background: var(--strong); color: var(--page); }
+@media (pointer: coarse) {
+  .menu > button, .site-meta button, #account-tools > button { min-height: var(--tap); }
 }
