@@ -164,3 +164,17 @@ test("request identifiers are unique even for reused HTML and timing is optional
   assert.notEqual(first.headers.get("x-request-id"), second.headers.get("x-request-id"));
   assert.match(second.headers.get("server-timing") ?? "", /^app;dur=/);
 });
+
+test("every flag combination preserves public, team and disabled states", async () => {
+  const { FEATURE_NAMES, STATES, keyOf } = await import("../src/content/features.ts");
+  for (let i = 0; i < STATES.length ** FEATURE_NAMES.length; i++) {
+    const settings = new Map(FEATURE_NAMES.map((name, j) => [keyOf(name), STATES[Math.floor(i / STATES.length ** j) % STATES.length]]));
+    for (const loggedIn of [false, true]) {
+      const flags = featuresFor(settings, loggedIn);
+      for (const name of FEATURE_NAMES) {
+        const state = settings.get(keyOf(name));
+        assert.equal(flags[name], state === "on" || (loggedIn && state === "team"));
+      }
+    }
+  }
+});
