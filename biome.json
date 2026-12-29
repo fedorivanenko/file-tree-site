@@ -31,5 +31,13 @@
         "useSemanticElements": "error"
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["src/auth/password.ts"],
+      "formatter": {
+        "lineWidth": 125
+      }
+    }
+  ]
 }
