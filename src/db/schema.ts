@@ -121,7 +121,9 @@ export const user = sqliteTable("user", {
   image: text(),
   createdAt: date().notNull(),
   updatedAt: date().notNull(),
-  role: text({ enum: ["owner", "editor", "writer"] }).notNull().default("writer"),
+  role: text({ enum: ["owner", "editor", "writer"] })
+    .notNull()
+    .default("writer"),
 });
 
 export const session = sqliteTable(
@@ -134,7 +136,9 @@ export const session = sqliteTable(
     updatedAt: date().notNull(),
     ipAddress: text(),
     userAgent: text(),
-    userId: text().notNull().references(() => user.id, { onDelete: "cascade" }),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
   },
   (table) => [index("session_user").on(table.userId)],
 );
@@ -145,7 +149,9 @@ export const account = sqliteTable(
     id: text().primaryKey(),
     accountId: text().notNull(),
     providerId: text().notNull(),
-    userId: text().notNull().references(() => user.id, { onDelete: "cascade" }),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
     accessToken: text(),
     refreshToken: text(),
     idToken: text(),
@@ -188,7 +194,10 @@ export const jwks = sqliteTable("jwks", {
 
 const flag = () => integer({ mode: "boolean" });
 const ofUser = () => text().references(() => user.id, { onDelete: "cascade" });
-const ofClient = () => text().notNull().references(() => oauthClient.clientId, { onDelete: "cascade" });
+const ofClient = () =>
+  text()
+    .notNull()
+    .references(() => oauthClient.clientId, { onDelete: "cascade" });
 const ofSession = () => text().references(() => session.id, { onDelete: "set null" });
 
 /** Apps that asked to connect, like Claude. Lists are JSON in all of these tables. */
@@ -255,7 +264,9 @@ export const oauthClientResource = sqliteTable(
   {
     id: text().primaryKey(),
     clientId: ofClient(),
-    resourceId: text().notNull().references(() => oauthResource.identifier, { onDelete: "cascade" }),
+    resourceId: text()
+      .notNull()
+      .references(() => oauthResource.identifier, { onDelete: "cascade" }),
     metadata: text(),
     createdAt: date(),
   },

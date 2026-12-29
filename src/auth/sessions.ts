@@ -74,7 +74,10 @@ const OPEN_FOR_APPS = new Set([
 
 /** Who someone wants to log in as. What can't be read is left to Better Auth, which refuses it. */
 async function emailOf(request: Request) {
-  const body: unknown = await request.clone().json().catch(() => null);
+  const body: unknown = await request
+    .clone()
+    .json()
+    .catch(() => null);
   const { email } = (body ?? {}) as { email?: unknown };
   return typeof email === "string" ? normalizeEmail(email) : null;
 }
@@ -121,7 +124,9 @@ export async function asApp(platform: Platform, request: Request, work: (person:
       if (person) return work(person);
       return Response.json(refused, {
         status: 401,
-        headers: { "www-authenticate": `Bearer error="invalid_token", resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp", scope="${SCOPE}"` },
+        headers: {
+          "www-authenticate": `Bearer error="invalid_token", resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp", scope="${SCOPE}"`,
+        },
       });
     },
     { resource: resourceOf(origin), requiredScopes: [SCOPE] },

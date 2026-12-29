@@ -30,8 +30,7 @@ export async function createInvite(db: Db, role: Role, userId: string | null = n
   return token;
 }
 
-const valid = async (token: string) =>
-  and(eq(invite.tokenHash, await sha256(token)), gt(invite.expiresAt, Date.now()));
+const valid = async (token: string) => and(eq(invite.tokenHash, await sha256(token)), gt(invite.expiresAt, Date.now()));
 
 const EXPIRED = "This link was already used or has expired. Ask for a new one.";
 
@@ -46,17 +45,17 @@ export async function readInvite({ db }: Platform, token: string) {
   return { ...found, salt: await readSalt(db) };
 }
 
-export async function acceptInvite(
-  { db }: Platform,
-  input: { token: string; name: string; email: string; password: string },
-) {
+export async function acceptInvite({ db }: Platform, input: { token: string; name: string; email: string; password: string }) {
   const name = input.name.trim();
   const email = normalizeEmail(input.email);
   if (!name || name.length > 100) throw new Problem("Enter your name.");
   if (!/^\S+@\S+$/.test(email) || email.length > 200) throw new Problem("Enter your email address.");
   const password = await hashPassword(input.password);
   // Taking the link first means that only one request can use it.
-  const [found] = await db.delete(invite).where(await valid(input.token)).returning();
+  const [found] = await db
+    .delete(invite)
+    .where(await valid(input.token))
+    .returning();
   if (!found) throw new Problem(EXPIRED);
   const now = new Date();
   try {
@@ -98,10 +97,7 @@ export async function acceptInvite(
 
 export async function listPeople({ db }: Platform, person: Person) {
   mustManage(person);
-  return db
-    .select({ id: user.id, name: user.name, email: user.email, role: user.role })
-    .from(user)
-    .orderBy(asc(user.createdAt));
+  return db.select({ id: user.id, name: user.name, email: user.email, role: user.role }).from(user).orderBy(asc(user.createdAt));
 }
 
 export async function invitePerson({ db }: Platform, person: Person, role: Role) {
@@ -142,7 +138,10 @@ export async function setRole({ db }: Platform, person: Person, userId: string, 
   mustBeSomeoneElse(person, userId);
   if (!ROLES.includes(role)) throw new Problem("Choose owner, editor or writer.");
   await db.batch([
-    db.update(user).set({ role }).where(and(eq(user.id, userId), ne(user.id, person.id))),
+    db
+      .update(user)
+      .set({ role })
+      .where(and(eq(user.id, userId), ne(user.id, person.id))),
     // Or they could let themselves in again as an owner.
     ...(canManage(role) ? [] : [db.delete(invite).where(eq(invite.createdBy, userId))]),
   ]);

@@ -1,42 +1,21 @@
-// What can be done with an entry as a whole: a menu beside its row, or a sheet at the bottom of a phone.
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { EditorNode } from "../content/tree.ts";
 import type { Result } from "../server/api.ts";
 import { useAction } from "./action.ts";
 import type { Desk } from "./editor-session.ts";
-import { useDismiss } from "./dismiss.ts";
+import { MenuDialog } from "./menu-dialog.tsx";
 import { copyLink, summonKeyboard } from "./input.ts";
 import { Problem } from "./problem.tsx";
 
-/** The toolbar covers the end of the window. */
-const COVERED = 60;
-
 export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onFill?: () => void }) {
   const { busy, problem, setProblem, run } = useAction();
-  const [shown, setShown] = useState<"actions" | "folders" | null>(null);
+  const [shown, setShown] = useState<"actions" | "folders" | "metadata" | null>(null);
   const [isAsking, setAsking] = useState(false);
-  const [isAbove, setAbove] = useState(false);
-  const box = useRef<HTMLSpanElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const list = useRef<HTMLSpanElement>(null);
-
   const close = () => {
-    // The focus would be lost with the button that has it.
-    if (list.current?.contains(document.activeElement)) button.current?.focus({ preventScroll: true });
     setShown(null);
     setAsking(false);
     setProblem(null);
   };
-  useDismiss(shown !== null, box, close);
-
-  useLayoutEffect(() => {
-    if (!shown || !list.current || !button.current) return;
-    const { height } = list.current.getBoundingClientRect();
-    const { top, bottom } = button.current.getBoundingClientRect();
-    setAbove(bottom + height > innerHeight - COVERED && top > height);
-    if (shown === "folders") list.current.focus({ preventScroll: true });
-  }, [shown]);
-
   const can = desk.can(node);
   if (!can.move && !can.publish && !can.history) return null;
 
@@ -55,16 +34,41 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
   const remove = () => act(() => desk.commands.remove(node));
 
   return (
-    // The keyboard has Esc and the buttons.
-    // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: see above
-    <span className="actions" data-tool="" ref={box} data-open={shown !== null || undefined} onClick={(event) => event.target === event.currentTarget && close()}>
-      <button ref={button} type="button" aria-expanded={shown !== null} aria-label={`Actions for ${node.name || "the front page"}`} onClick={() => (shown ? close() : setShown("actions"))}>
+    <span className="actions" data-tool="" data-open={shown !== null || undefined}>
+      <button
+        aria-haspopup="dialog"
+        type="button"
+        aria-expanded={shown !== null}
+        aria-label={`Actions for ${node.name || "the front page"}`}
+        onClick={() => (shown ? close() : setShown("actions"))}
+      >
         […]
       </button>
       {shown && (
-        <span className="menu" ref={list} tabIndex={-1} data-above={isAbove || undefined}>
-          <strong>{shown === "folders" ? `move ${node.name} to` : node.name || "front page"}</strong>
-          {node.state.published && can.move && (
+        <MenuDialog key={shown} title={shown === "folders" ? `move ${node.name} to` : node.name || "front page"} close={close}>
+          {shown === "metadata" && (
+            <form
+              className="site-meta"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const form = new FormData(event.currentTarget);
+                void act(() => desk.commands.setPageMetadata(node.id, node.state.edits, String(form.get("title")), String(form.get("description"))));
+              }}
+            >
+              <label>
+                Page title
+                <input name="title" maxLength={200} defaultValue={node.pageMeta?.title} placeholder={node.title} />
+              </label>
+              <label>
+                Description
+                <textarea name="description" rows={3} maxLength={1000} defaultValue={node.pageMeta?.description} placeholder={node.summary} />
+              </label>
+              <button type="submit" disabled={busy}>
+                [save draft]
+              </button>
+            </form>
+          )}
+          {shown === "actions" && node.state.published && can.move && (
             <span className="immediate">Renaming, moving, hiding or deleting changes the public site immediately.</span>
           )}
           {shown === "actions" && (
@@ -74,6 +78,7 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
                   summonKeyboard();
                   leave(() => desk.commands.startNaming(node))();
                 })}
+              {can.write && node.url !== "/" && tool("metadata", () => setShown("metadata"))}
               {can.move && tool("move", () => setShown("folders"))}
               {node.state.published
                 ? can.hide && tool("hide", () => act(() => desk.commands.hide(node)))
@@ -84,9 +89,19 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
                   if (await copyLink(node.url)) close();
                   else setProblem("The browser did not allow copying.");
                 })}
-              {can.history && tool("history", leave(() => desk.commands.openHistory(node)))}
+              {can.history &&
+                tool(
+                  "history",
+                  leave(() => desk.commands.openHistory(node)),
+                )}
               {/* Only editors can take things out of the trash again, so the others are asked first. */}
-              {can.move && tool(isAsking ? "really delete?" : "delete", desk.canUndo || isAsking ? remove : () => setAsking(true))}
+              {isAsking && (
+                <span role="alert">
+                  Move {node.name}
+                  {node.kind === "folder" ? " and everything inside it" : ""} to trash? Published content disappears immediately.
+                </span>
+              )}
+              {can.move && tool(isAsking ? "really delete?" : "delete", isAsking ? remove : () => setAsking(true))}
             </>
           )}
           {shown === "folders" &&
@@ -103,7 +118,7 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
               </button>
             ))}
           {problem && <Problem text={problem} />}
-        </span>
+        </MenuDialog>
       )}
     </span>
   );

@@ -13,7 +13,7 @@ const { env } = process;
 
 const db = await createDb(env);
 await migrate(db, { migrationsFolder: path.join(ROOT, "migrations") });
-const token = await firstRun({ db: db as unknown as Db, files: createFiles(env) });
+const token = await firstRun({ db: db as unknown as Db, files: createFiles(env) }, env.SEED_DIRECTORY);
 if (token) console.log(`\nNobody has access yet. Open this on your site to become its owner:\n/invite#${token}\n`);
 
 const built = path.join(ROOT, "dist/server/server.js");
@@ -26,7 +26,13 @@ const hasProxy = env.TRUST_PROXY === "1";
 function addressOf(request: ServerRequest) {
   if (!hasProxy) return request.ip;
   // Visitors can send this header too. The last address is the one the proxy added.
-  return request.headers.get(env.ADDRESS_HEADER || "x-forwarded-for")?.split(",").at(-1)?.trim() ?? request.ip;
+  return (
+    request.headers
+      .get(env.ADDRESS_HEADER || "x-forwarded-for")
+      ?.split(",")
+      .at(-1)
+      ?.trim() ?? request.ip
+  );
 }
 
 const server = serve({
@@ -50,4 +56,5 @@ const server = serve({
   },
 });
 await server.ready();
-console.log(`The site is running on port ${env.PORT || 3000}`);
+if (env.PORT === "0") console.log("Listening " + server.url);
+else console.log(`The site is running on port ${env.PORT || 3000}`);

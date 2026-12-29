@@ -26,7 +26,8 @@ async function measure(notes: number) {
     const site = await loadSite(db, "public");
     const cold = performance.now() - start;
     assert.equal(site.nodes.length, notes);
-    const reads = [], edits = [];
+    const reads = [],
+      edits = [];
     for (let i = 0; i < 9; i++) {
       const start = performance.now();
       await loadSite(db, "public");
@@ -40,8 +41,13 @@ async function measure(notes: number) {
       edits.push(performance.now() - start);
       assert.equal(patch.changed.length, 1);
     }
-    return { notes, coldMs: Number(cold.toFixed(2)), cachedMs: median(reads), editMs: median(edits),
-      publicKiB: Math.round(Buffer.byteLength(JSON.stringify(site)) / 1024) };
+    return {
+      notes,
+      coldMs: Number(cold.toFixed(2)),
+      cachedMs: median(reads),
+      editMs: median(edits),
+      publicKiB: Math.round(Buffer.byteLength(JSON.stringify(site)) / 1024),
+    };
   } finally {
     await rm(directory, { recursive: true });
   }
@@ -50,3 +56,9 @@ async function measure(notes: number) {
 const results = [];
 for (const size of [100, 500, 2000]) results.push(await measure(size));
 console.table(results);
+
+for (const row of results) {
+  assert.ok(row.publicKiB < row.notes, "Public tree exceeds 1 KiB per synthetic note");
+  assert.ok(row.editMs < 100 + row.notes * 0.2, "Draft save exceeded its budget");
+  assert.ok(row.coldMs < 100 + row.notes * 0.2, "Cold render exceeded its budget");
+}

@@ -33,7 +33,11 @@ export function applyPatch(site: Draft, { from, to, changed, removed, order }: P
     }
     const old = nodes.get(node.id);
     // Contents move with their folder, and one line for that is enough.
-    if (old && old.url !== node.url && !moves.some(({ from, to }) => from.endsWith("/") && old.url.startsWith(from) && to + old.url.slice(from.length) === node.url)) {
+    if (
+      old &&
+      old.url !== node.url &&
+      !moves.some(({ from, to }) => from.endsWith("/") && old.url.startsWith(from) && to + old.url.slice(from.length) === node.url)
+    ) {
       moves.push({ from: old.url, to: node.url });
     }
     nodes.set(node.id, node);
@@ -41,7 +45,5 @@ export function applyPatch(site: Draft, { from, to, changed, removed, order }: P
   for (const id of removed) nodes.delete(id);
   const rows = order ? order.flatMap((id) => nodes.get(id) ?? []) : [...nodes.values()];
   const next = { ...site, name: root.title, root, nodes: rows, moves };
-  return site.outOfSync || site.version !== from
-    ? { ...next, outOfSync: true }
-    : { ...next, version: to };
+  return site.outOfSync || site.version !== from ? { ...next, outOfSync: true } : { ...next, version: to };
 }

@@ -1,3 +1,4 @@
+import { doctor, verify } from "./doctor.ts";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { eq } from "drizzle-orm";
@@ -17,6 +18,9 @@ import { checkDomain, findToken } from "./hosts/text.ts";
 const HELP = `pnpm site <command>
 
   dev                   run the site on this computer
+  check-backup <folder> restore an export in temporary storage and compare bytes
+  doctor                check configuration and database (--local or --site)
+  verify                check the deployed public page (--site)
   sites                 list your online sites
   setup                 put a site online, or repair an unfinished setup
   deploy                update an online site
@@ -124,8 +128,8 @@ function folder() {
 
 /** Commands for an online site never guess which one. */
 function chooseSite() {
-  const isOnline = ["deploy", "domain"].includes(command);
-  const canBeLocal = ["invite", "password", "export", "import"].includes(command);
+  const isOnline = ["deploy", "domain", "verify"].includes(command);
+  const canBeLocal = ["invite", "password", "export", "import", "doctor"].includes(command);
   if (values.on !== undefined && command !== "setup") throw new Error("--on only works with setup.");
   if (values.all && command !== "deploy") throw new Error("--all only works with deploy.");
   if (values.local && !canBeLocal) throw new Error(`--local does not work with ${command}.`);
@@ -152,15 +156,33 @@ async function deployAll() {
       done.push(name);
     } catch (error) {
       const left = names.slice(done.length + 1);
-      throw new Error(
-        `${(error as Error).message}\n\n${name} failed. Updated: ${done.join(", ") || "none"}. Not tried: ${left.join(", ") || "none"}.`,
-      );
+      throw new Error(`${(error as Error).message}\n\n${name} failed. Updated: ${done.join(", ") || "none"}. Not tried: ${left.join(", ") || "none"}.`);
     }
   }
 }
 
 const commands: Record<string, () => Promise<unknown>> = {
   dev,
+  "check-backup": async () => {
+    const { checkBackup } = await import("./check-backup.ts");
+    await checkBackup(folder());
+  },
+  doctor: async () => {
+    if (values.site) {
+      const host = hostOf();
+      if ("remote" in host && host.remote) {
+        console.log(await host.remote(values.site, ["doctor"]));
+        return;
+      }
+    }
+    await doctor(values.local);
+  },
+  verify: async () => {
+    const site = readSite();
+    const address = site.domains?.[0] ? "https://" + site.domains[0] : site.address;
+    if (!address) throw new Error("No address configured. Run site setup.");
+    await verify(address);
+  },
   sites: async () => console.log(describeSites()),
   setup,
   deploy: async () => {
@@ -180,11 +202,15 @@ const commands: Record<string, () => Promise<unknown>> = {
     await makeLink(["invite", role], () => withData(values.local, ({ db }) => createInvite(db, role)));
   },
   password: async () => {
-    const find = () => withData(values.local, async ({ db }) => {
-      const [person] = await db.select().from(user).where(eq(user.email, normalizeEmail(args[0] ?? "")));
-      if (!person) throw new Error("Nobody has this email address.");
-      return createInvite(db, person.role, person.id);
-    });
+    const find = () =>
+      withData(values.local, async ({ db }) => {
+        const [person] = await db
+          .select()
+          .from(user)
+          .where(eq(user.email, normalizeEmail(args[0] ?? "")));
+        if (!person) throw new Error("Nobody has this email address.");
+        return createInvite(db, person.role, person.id);
+      });
     await makeLink(["password", args[0] ?? ""], find);
   },
   export: async () => {

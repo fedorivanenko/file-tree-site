@@ -14,13 +14,17 @@ const MUTED = 0.55;
 
 type Line = { icon?: (typeof ICONS)[number]; indent?: number; text?: string; detail?: string; muted?: boolean };
 
-const iconOf = ({ kind }: Node): Line["icon"] => (({ folder: "folder", note: "document", image: "image", video: "movie", page: undefined, file: undefined }) as const)[kind];
+const iconOf = ({ kind }: Node): Line["icon"] =>
+  (({ folder: "folder", note: "document", image: "image", video: "movie", page: undefined, file: undefined }) as const)[kind];
 
 const places = new Map([...CHARS].map((char, at) => [char, at]));
 
 /** Only what the font can show. */
 const known = (text: string) =>
-  [...text.normalize("NFC").replace(/\s+/g, " ")].filter((char) => char === " " || places.has(char)).join("").trim();
+  [...text.normalize("NFC").replace(/\s+/g, " ")]
+    .filter((char) => char === " " || places.has(char))
+    .join("")
+    .trim();
 
 const cut = (text: string, length: number) => (text.length > length ? `${text.slice(0, length - 1).trimEnd()}…` : text);
 
@@ -38,11 +42,11 @@ function wrap(text: string, most: number) {
 }
 
 /** Null if there is no page at `url`. */
-export function previewLines({ name, root, nodes }: Site, url: string): Line[] | null {
+export function previewLines({ name, root, nodes, meta }: Site, url: string): Line[] | null {
   const summary = (text: string, most: number) => wrap(text, most).map((text) => ({ text, muted: true }));
-  const head: Line[] = [{ text: known(name) }, {}];
+  const head: Line[] = [{ text: known(meta?.title || name) }, {}];
   if (url === "/") {
-    const about = summary(root.summary, 3);
+    const about = summary(meta?.description || root.summary, 3);
     const top = nodes.filter(({ depth, kind }) => depth === 0 && kind !== "file");
     const room = ROWS - head.length - about.length - 1;
     return [...head, ...about, {}, ...top.slice(0, room).map((node): Line => ({ icon: iconOf(node), text: node.name, detail: node.detail }))];
@@ -50,16 +54,19 @@ export function previewLines({ name, root, nodes }: Site, url: string): Line[] |
   const node = nodes.find((each) => each.url === url);
   if (!node || node.kind === "file") return null;
   const around = nodes.filter((each) => each.kind === "folder" && each !== node && url.startsWith(each.url)).slice(-3);
-  const path = [...around, node].map((each, indent): Line => ({
-    icon: each.kind === "folder" ? "folderOpen" : iconOf(each),
-    indent,
-    text: each.name,
-    detail: each === node ? each.detail : "",
-  }));
-  const isNamed = node.title !== node.name.replace(/\/$/, "");
-  const title = isNamed ? wrap(node.title, 2).map((text) => ({ text })) : [];
+  const path = [...around, node].map(
+    (each, indent): Line => ({
+      icon: each.kind === "folder" ? "folderOpen" : iconOf(each),
+      indent,
+      text: each.name,
+      detail: each === node ? each.detail : "",
+    }),
+  );
+  const heading = node.pageMeta?.title || node.title;
+  const isNamed = heading !== node.name.replace(/\/$/, "");
+  const title = isNamed ? wrap(heading, 2).map((text) => ({ text })) : [];
   const above = [...head, ...path, {}, ...title];
-  return [...above, ...summary(node.summary, Math.min(3, ROWS - above.length))];
+  return [...above, ...summary(node.pageMeta?.description || node.summary, Math.min(3, ROWS - above.length))];
 }
 
 async function transform(data: Uint8Array<ArrayBuffer>, stream: CompressionStream | DecompressionStream) {
@@ -68,7 +75,10 @@ async function transform(data: Uint8Array<ArrayBuffer>, stream: CompressionStrea
 
 let pictures: Promise<Uint8Array> | undefined;
 const loadPictures = () =>
-  (pictures ??= transform(Uint8Array.from(atob(PICTURES), (char) => char.charCodeAt(0)), new DecompressionStream("deflate-raw")));
+  (pictures ??= transform(
+    Uint8Array.from(atob(PICTURES), (char) => char.charCodeAt(0)),
+    new DecompressionStream("deflate-raw"),
+  ));
 
 const CRC = Uint32Array.from({ length: 256 }, (_, value) => {
   for (let bit = 0; bit < 8; bit++) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;

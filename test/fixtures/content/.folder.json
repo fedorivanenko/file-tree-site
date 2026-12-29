@@ -1,0 +1,85 @@
+{
+  "attributes": [
+    [
+      "summary",
+      {
+        "_key": "00fad646",
+        "_type": "block",
+        "children": [
+          {
+            "_key": "1699a548",
+            "_type": "span",
+            "marks": [],
+            "text": "A small site that works like a file browser"
+          }
+        ],
+        "markDefs": [],
+        "style": "normal"
+      }
+    ]
+  ],
+  "content": [
+    {
+      "_key": "m0",
+      "_type": "block",
+      "children": [
+        {
+          "_key": "m1",
+          "_type": "span",
+          "marks": [],
+          "text": "My site"
+        }
+      ],
+      "markDefs": [],
+      "style": "h1"
+    },
+    {
+      "_key": "m2",
+      "_type": "block",
+      "children": [
+        {
+          "_key": "m3",
+          "_type": "span",
+          "marks": [],
+          "text": "Folders and files, open in place. Everything on this page is a note you can edit after logging in."
+        }
+      ],
+      "markDefs": [],
+      "style": "normal"
+    },
+    {
+      "_key": "m4",
+      "_type": "block",
+      "children": [
+        {
+          "_key": "m5",
+          "_type": "span",
+          "marks": [],
+          "text": "Start with "
+        },
+        {
+          "_key": "m7",
+          "_type": "span",
+          "marks": [
+            "m6"
+          ],
+          "text": "how it works"
+        },
+        {
+          "_key": "m8",
+          "_type": "span",
+          "marks": [],
+          "text": "."
+        }
+      ],
+      "markDefs": [
+        {
+          "_key": "m6",
+          "_type": "link",
+          "href": "notes/how-it-works"
+        }
+      ],
+      "style": "normal"
+    }
+  ]
+}

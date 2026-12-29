@@ -16,9 +16,7 @@ export function call(program: string, args: string[], { cwd = ROOT, input, show 
     // A program that ends early closes its input. Its exit code says why.
     child.stdin?.on("error", () => {});
     child.stdin?.end(input);
-    child.on("error", (error: NodeJS.ErrnoException) =>
-      reject(error.code === "ENOENT" ? new Error(`${program} is not installed on this computer.`) : error),
-    );
+    child.on("error", (error: NodeJS.ErrnoException) => reject(error.code === "ENOENT" ? new Error(`${program} is not installed on this computer.`) : error));
     child.on("close", (code) => {
       if (code === 0) resolve(output);
       else reject(new Error(`${notes}\n${output}`.trim() || `${program} failed`));

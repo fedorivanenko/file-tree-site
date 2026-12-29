@@ -22,7 +22,7 @@ export function settle() {
 }
 
 /** Plays inside an entry that is open now. `onFinish` always runs, once. */
-export function play(entry: HTMLDetailsElement, opening: boolean, onFinish: () => void) {
+export function play(entry: HTMLDivElement, opening: boolean, onFinish: () => void) {
   settle();
   const body = entry.querySelector<HTMLElement>(":scope > div");
   if (!body) return onFinish();

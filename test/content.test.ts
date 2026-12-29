@@ -57,7 +57,10 @@ test("a preview is the visitors' site with the drafts of what they can see", asy
   await content.publish(platform, editor, id, 0);
   await content.saveDraft(platform, editor, { id, edits: 0, text: text(block([{ text: "new", marks: ["strong"] }, link("other", "other")])) });
   const { nodes } = await loadSite(db, "preview");
-  assert.deepEqual(nodes.map(({ path }) => path), ["open"]);
+  assert.deepEqual(
+    nodes.map(({ path }) => path),
+    ["open"],
+  );
   assert.match(nodes[0].html, /<strong>new<\/strong>/);
   assert.doesNotMatch(nodes[0].html, /href/, "visitors can't follow links to drafts");
 });
@@ -67,7 +70,8 @@ test("visitors get the published text until the draft is published", async () =>
   const { db } = platform;
   const { id } = await create(platform, editor, "note");
   const save = (edits: number, source: string) => content.saveDraft(platform, editor, { id, edits, text: text(source) });
-  const show = async (drafts: boolean) => (await loadSite(db, drafts ? "drafts" : "public")).nodes.map(({ html, state }) => `${html.trim()} ${state?.edited ?? false}`);
+  const show = async (drafts: boolean) =>
+    (await loadSite(db, drafts ? "drafts" : "public")).nodes.map(({ html, state }) => `${html.trim()} ${state?.edited ?? false}`);
   assert.deepEqual(await save(0, "first"), { saved: true, edits: 1 });
   await content.publish(platform, editor, id, 1);
   assert.deepEqual(await show(false), ["<p>first</p> false"]);
@@ -81,7 +85,14 @@ test("visitors get the published text until the draft is published", async () =>
   await content.discard(platform, editor, id, 2);
   assert.deepEqual(await show(true), ["<p>first</p> false"]);
   const history = await content.history(platform, id);
-  assert.deepEqual(history.map(({ version, isDraft }) => [version, isDraft]), [[3, true], [2, false], [1, false]]);
+  assert.deepEqual(
+    history.map(({ version, isDraft }) => [version, isDraft]),
+    [
+      [3, true],
+      [2, false],
+      [1, false],
+    ],
+  );
   assert.equal(await content.readVersion(platform, id, 3), "<p>second</p>", "a discarded draft can be found again");
   await content.hide(platform, editor, id);
   assert.deepEqual(await show(false), []);
@@ -106,8 +117,7 @@ test("a draft based on an old one writes nothing, and replaced drafts are kept",
   const { id } = await create(platform, editor, "note");
   const save = (edits: number, source: string, by = editor, keep = false) =>
     content.saveDraft(platform, by, { id, edits, text: text(source ? source : []), keep });
-  const texts = async () =>
-    Promise.all((await content.history(platform, id)).map(({ version }) => content.readVersion(platform, id, version)));
+  const texts = async () => Promise.all((await content.history(platform, id)).map(({ version }) => content.readVersion(platform, id, version)));
   await save(0, "one");
   const late = await save(0, "late");
   assert.deepEqual(late.saved ? null : [late.html, late.edits, late.draftBy], ["<p>one</p>", 1, "editor"]);
@@ -149,7 +159,8 @@ test("names and metadata are checked", async () => {
   await assert.rejects(make("idea.md"), problem(/Leave out \.md/));
   await assert.rejects(content.rename(platform, editor, id, "a.txt"), problem(/no extension/));
   assert.equal((await make("v1.2")).url, "/v1.2/");
-  const set = (name: string, value: string | Block) => content.setAttribute(platform, editor, { id, name, value: typeof value === "string" ? toBlock(value) : value });
+  const set = (name: string, value: string | Block) =>
+    content.setAttribute(platform, editor, { id, name, value: typeof value === "string" ? toBlock(value) : value });
   await assert.rejects(set("date", "later"), problem(/YYYY/));
   await assert.rejects(set("published", "no"), problem(/published/));
   assert.deepEqual((await loadSite(platform.db, "public")).nodes, []);
@@ -159,12 +170,19 @@ test("attributes change one by one", async () => {
   const { platform } = await createPlatform();
   const { id } = await create(platform, editor, "note");
   await content.saveDraft(platform, editor, { id, edits: 0, text: text("Text", { summary: "Old", stack: "Liquid" }) });
-  const set = (name: string, value: string | Block) => content.setAttribute(platform, editor, { id, name, value: typeof value === "string" ? toBlock(value) : value });
+  const set = (name: string, value: string | Block) =>
+    content.setAttribute(platform, editor, { id, name, value: typeof value === "string" ? toBlock(value) : value });
   await Promise.all([set("summary", "New one"), set("With", block(link("Me", "https://ok.example"))), set("date", "2026-12-23")]);
   await set("stack", "");
   const [node] = (await loadSite(platform.db, "drafts")).nodes;
   assert.deepEqual([node.summary, node.detail], ["New one", "2026-12-23"]);
-  assert.deepEqual(new Map(node.metadata), new Map([["With", '<a href="https://ok.example">Me</a>'], ["Date", "2026-12-23"]]));
+  assert.deepEqual(
+    new Map(node.metadata),
+    new Map([
+      ["With", '<a href="https://ok.example">Me</a>'],
+      ["Date", "2026-12-23"],
+    ]),
+  );
   assert.equal(node.html, "<p>Text</p>");
 });
 
@@ -210,12 +228,19 @@ test("folders move, go to the trash and come back with their contents", async ()
   assert.deepEqual(await paths(), ["z/ /z/", "z/b/ /z/b/", "z/b/c /z/b/c/", "ab /ab/"]);
   await assert.rejects(content.move(platform, editor, a.id, b.id), problem(/into itself/));
   await assert.rejects(content.rename(platform, editor, a.id, "ab"), problem(/already taken/));
-  for (const [name, why] of [["c.png", /extension/], ["b/c", /can't have a \//], ["", /Write a name/]] as const) {
+  for (const [name, why] of [
+    ["c.png", /extension/],
+    ["b/c", /can't have a \//],
+    ["", /Write a name/],
+  ] as const) {
     await assert.rejects(content.rename(platform, editor, c.id, name), problem(why));
   }
   await content.remove(platform, editor, a.id);
   assert.deepEqual(await paths(), ["ab /ab/"]);
-  assert.deepEqual((await content.trash(platform)).map(({ path }) => path), ["z/"]);
+  assert.deepEqual(
+    (await content.trash(platform)).map(({ path }) => path),
+    ["z/"],
+  );
   await content.restore(platform, editor, a.id);
   assert.equal((await paths()).length, 4);
   await content.remove(platform, editor, a.id);
@@ -237,7 +262,10 @@ test("old addresses and links lead to what was renamed", async () => {
   await content.rename(platform, editor, folder.id, "b");
   const html = async () => (await loadSite(db, "drafts")).nodes.find(({ id }) => id === other.id)?.html;
   assert.equal(await html(), '<p><a href="/b/two/">one</a></p>');
-  assert.deepEqual([await findMoved(db, "drafts", "/a/one/"), await findMoved(db, "drafts", "/a/two/"), await findMoved(db, "drafts", "/a/")], ["/b/two/", "/b/two/", "/b/"]);
+  assert.deepEqual(
+    [await findMoved(db, "drafts", "/a/one/"), await findMoved(db, "drafts", "/a/two/"), await findMoved(db, "drafts", "/a/")],
+    ["/b/two/", "/b/two/", "/b/"],
+  );
   assert.equal(await findMoved(db, "public", "/a/one/"), undefined, "drafts stay a secret");
   await create(platform, editor, "a/");
   await create(platform, editor, "a/one");
@@ -256,7 +284,9 @@ test("links and images in a text keep working when it moves", async () => {
   await upload("pic.png");
   const { id } = await create(platform, editor, "a/note");
   await create(platform, editor, "a/other");
-  const source = text([image("pic.png"), block([link("one", "other#part"), link("two", "later"), link("web", "https://ok.example/?a=1#b")])], { see: block(link("three", "other")) });
+  const source = text([image("pic.png"), block([link("one", "other#part"), link("two", "later"), link("web", "https://ok.example/?a=1#b")])], {
+    see: block(link("three", "other")),
+  });
   await content.saveDraft(platform, editor, { id, edits: 0, text: source });
   // Not there when the text was saved.
   await create(platform, editor, "a/later");
@@ -266,7 +296,11 @@ test("links and images in a text keep working when it moves", async () => {
     const found = [...(node?.html ?? "").matchAll(/(?:src|<a href)="([^"]+)"/g)].map(([, href]) => href);
     assert.deepEqual(found, [picture, picture, `${other}/#part`, "/a/later/", "https://ok.example/?a=1#b"], why);
     const source = JSON.stringify((await content.read(platform, id)).text);
-    assert.deepEqual([...source.matchAll(/"(?:href|src)":"([^"]+)"/g)].map(([, href]) => href), [other, picture, `${other}#part`, "/a/later", "https://ok.example/?a=1#b"], why);
+    assert.deepEqual(
+      [...source.matchAll(/"(?:href|src)":"([^"]+)"/g)].map(([, href]) => href),
+      [other, picture, `${other}#part`, "/a/later", "https://ok.example/?a=1#b"],
+      why,
+    );
     assert.doesNotMatch(source + JSON.stringify(node), /entry:/, "ids stay in the database");
   };
   await check("/a/pic.png", "/a/other", "as written");
@@ -287,7 +321,10 @@ test("links and images in a text keep working when it moves", async () => {
   assert.equal(saved.saved, true);
   assert.equal((await all()).find((each) => each.id === id)?.state?.edited, false, "nothing was changed");
 
-  await db.update(entry).set({ source: writeDocument(text("x")) }).where(eq(entry.path, ""));
+  await db
+    .update(entry)
+    .set({ source: writeDocument(text("x")) })
+    .where(eq(entry.path, ""));
   const target = path.join(directory, "links");
   await exportTo(platform, target);
   assert.doesNotMatch(readFileSync(path.join(target, "b/note.note.json"), "utf8"), /entry:/);
@@ -307,7 +344,11 @@ test("nothing in a note can run code", async () => {
     text: text(
       [
         block('T <script>alert(1)</script> <b onclick="x">b</b>', { style: "h1" }),
-        block(["javascript:alert(1)", "JaVaScRiPt:alert(1)", " javascript:alert(1)", "java\tscript:alert(1)", "data:text/html,x", "//evil.example"].map((href) => link("a", href))),
+        block(
+          ["javascript:alert(1)", "JaVaScRiPt:alert(1)", " javascript:alert(1)", "java\tscript:alert(1)", "data:text/html,x", "//evil.example"].map((href) =>
+            link("a", href),
+          ),
+        ),
         block(link("ok", "https://ok.example")),
         block("x", { style: '"><script>', listItem: '"><script>' }),
         image("javascript:alert(1)", '"><script>'),
@@ -381,7 +422,10 @@ test("media belong to texts and are not in the tree", async () => {
   assert.equal(await add(writer, "image.png"), "/media/image.png");
   assert.equal(await add(writer, "image.png"), "/media/image-2.png");
   await assert.rejects(add(owner, "slides.pdf"), problem(/can't be shown/));
-  assert.deepEqual((await loadSite(db, "drafts")).nodes.map(({ path }) => path), ["note"]);
+  assert.deepEqual(
+    (await loadSite(db, "drafts")).nodes.map(({ path }) => path),
+    ["note"],
+  );
 
   await content.saveDraft(platform, writer, { id, edits: 0, text: text([image(shot, "Shot")]) });
   assert.match((await loadSite(db, "drafts")).nodes[0].html, /<img src="\/media\/Screenshot[^"]+" alt="Shot" width="1" height="1"/);
@@ -437,7 +481,8 @@ test("search by meaning follows edits and never shows drafts", async () => {
 test("an export can be imported again without changes", async () => {
   const { platform, directory } = await createPlatform();
   const source = path.join(directory, "in");
-  const file = (blocks: (string | Block)[], attributes = {}, more = {}) => `${JSON.stringify({ ...more, ...JSON.parse(writeDocument(text(blocks, attributes))) }, null, 2)}\n`;
+  const file = (blocks: (string | Block)[], attributes = {}, more = {}) =>
+    `${JSON.stringify({ ...more, ...JSON.parse(writeDocument(text(blocks, attributes))) }, null, 2)}\n`;
   const files: Record<string, string | Buffer> = {
     ".folder.json": file([block("My site", { style: "h1" }), "Hello."], { summary: "All of it" }),
     "log/.folder.json": file([block("Log", { style: "h1" })]),
@@ -456,12 +501,17 @@ test("an export can be imported again without changes", async () => {
   assert.equal(await importFrom(platform, source, true), 7);
   const site = await loadSite(platform.db, "public");
   assert.equal(site.name, "My site");
-  assert.deepEqual(site.nodes.map(({ path }) => path), ["log/", "log/2026-01-03-next", "log/2026-01-02-first", "log/dot.png", "plain.txt", "feed.xml"]);
+  assert.deepEqual(
+    site.nodes.map(({ path }) => path),
+    ["log/", "log/2026-01-03-next", "log/2026-01-02-first", "log/dot.png", "plain.txt", "feed.xml"],
+  );
   assert.match(renderFeed(site, "https://x.example"), /<link>https:\/\/x\.example\/log\/2026-01-02-first\/<\/link>/);
   writeFileSync(path.join(source, "long.note.json"), file(["x".repeat(1_000_001)]));
   await assert.rejects(importFrom(platform, source, true), problem(/long: This text is too long/));
   const target = path.join(directory, "out");
   await exportTo(platform, target);
+  const { checkBackup } = await import("../cli/check-backup.ts");
+  await checkBackup(target);
   for (const [name, data] of Object.entries(files)) {
     assert.deepEqual(readFileSync(path.join(target, name)), Buffer.from(data), name);
   }
@@ -483,7 +533,11 @@ test("a patch updates a page to what a fresh one shows", async () => {
     assert.deepEqual({ ...page, moves: [] }, await loadDraft(db));
     return { value, ids: patch.changed.map(({ id }) => id) };
   };
-  const link: Block = { ...toBlock("see"), children: [{ _type: "span", _key: "s", text: "see", marks: ["m"] }], markDefs: [{ _type: "link", _key: "m", href: "/a/note/" }] };
+  const link: Block = {
+    ...toBlock("see"),
+    children: [{ _type: "span", _key: "s", text: "see", marks: ["m"] }],
+    markDefs: [{ _type: "link", _key: "m", href: "/a/note/" }],
+  };
   assert.deepEqual((await run(() => content.saveDraft(platform, editor, { id: user.id, edits: 0, text: text(link) }))).ids, [user.id]);
   assert.deepEqual((await run(() => content.setAttribute(platform, editor, { id: note.id, name: "summary", value: toBlock("Short") }))).ids, [note.id]);
   // The text with the link shows the new address.
@@ -506,7 +560,7 @@ test("a patch updates a page to what a fresh one shows", async () => {
 test("texts that were .txt files become notes", async () => {
   const { platform } = await createPlatform();
   const { db } = platform;
-  const words = "  /\\\n /  \\ \"é\"";
+  const words = '  /\\\n /  \\ "é"';
   const old = { url: "/a/sine/", kind: "note" as const, updatedAt: 0, updatedBy: "test", published: true };
   await db.insert(entry).values([
     { ...old, id: "a", path: "a/", url: "/a/", kind: "folder", source: JSON.stringify({ attributes: [], content: [] }) },
@@ -519,7 +573,10 @@ test("texts that were .txt files become notes", async () => {
   assert.deepEqual([node?.path, node?.url, node?.title], ["a/sine", "/a/sine/", "sine"]);
   assert.equal(node?.html, "<pre><code>  /\\\n /  \\ &quot;é&quot;</code></pre>");
   assert.match(await content.readVersion(platform, "old", 1), /é/);
-  assert.deepEqual((await content.read(platform, "old")).text.content.map(({ code }) => code), ["new"]);
+  assert.deepEqual(
+    (await content.read(platform, "old")).text.content.map(({ code }) => code),
+    ["new"],
+  );
   const response = await handle(platform, new Request("https://site.example/a/sine.txt"), async () => new Response("page"));
   assert.deepEqual([response.status, response.headers.get("location")], [301, "/a/sine/"]);
 });
@@ -541,24 +598,39 @@ async function createSample() {
 
 test("a page only has the texts that are open at its address", async () => {
   const platform = await createSample();
-  const site = { ...(await loadSite(platform.db, "public")), origin: "https://site.example", features: featuresFor(new Map(), false), isEditing: false as const, viewer: null };
+  const site = {
+    ...(await loadSite(platform.db, "public")),
+    origin: "https://site.example",
+    features: featuresFor(new Map(), false),
+    isEditing: false as const,
+    viewer: null,
+  };
   const at = (pathname: string, searchStr = "") => withoutRest(site, { pathname, searchStr });
   const shown = (page: ReturnType<typeof at>) => page.nodes.filter(({ html, metadata }) => html || metadata.length).map(({ path }) => path);
   assert.deepEqual(shown(at("/")), []);
   assert.deepEqual(shown(at("/work/one/")), ["work/", "work/one"]);
   assert.deepEqual(shown(at("/", "?open=work/two")), ["work/two"]);
   assert.deepEqual(shown(at("/", "?full=work/two")), ["work/two"]);
-  assert.deepEqual(at("/work/two/").nodes.map(({ name, summary, detail }) => [name, summary, detail]), site.nodes.map(({ name, summary, detail }) => [name, summary, detail]));
+  assert.deepEqual(
+    at("/work/two/").nodes.map(({ name, summary, detail }) => [name, summary, detail]),
+    site.nodes.map(({ name, summary, detail }) => [name, summary, detail]),
+  );
   assert.equal(at("/").root.html, site.root.html);
-  const person = { ...site, viewer: { name: "a", role: "editor" as const, largest: 1 } };
+  const person = { ...site, viewer: { id: "editor", name: "a", role: "editor" as const, largest: 1 } };
   assert.equal(withoutRest(person, { pathname: "/", searchStr: "" }), person);
 });
 
 test("the address says what fills the window", () => {
   const urls = ["/work/", "/work/one/"];
   const full = (value: string, moves = [{ from: "/old/", to: "/work/" }]) => readAddress(urls, "/", { full: value }, moves).full;
-  assert.deepEqual(["work/one", "/work/one/", "old/one", "work/a b.webp", "media/clip.mp4"].map((value) => full(value)), ["/work/one/", "/work/one/", "/work/one/", "/work/a%20b.webp", "/media/clip.mp4"]);
-  assert.deepEqual(["", "nothing", "../work"].map((value) => full(value)), [null, null, null]);
+  assert.deepEqual(
+    ["work/one", "/work/one/", "old/one", "work/a b.webp", "media/clip.mp4"].map((value) => full(value)),
+    ["/work/one/", "/work/one/", "/work/one/", "/work/a%20b.webp", "/media/clip.mp4"],
+  );
+  assert.deepEqual(
+    ["", "nothing", "../work"].map((value) => full(value)),
+    [null, null, null],
+  );
   // Never the picture of another site.
   for (const value of ["//evil.example/a.png", "https://evil.example/a.png", "\\\\evil.example/a.png"]) {
     assert.equal(new URL(full(value) ?? "", "https://site.example").origin, "https://site.example", value);
@@ -574,10 +646,19 @@ test("other sites learn what a page is about, and nothing about drafts", async (
   const platform = await createSample();
   const get = async (path: string) => handle(platform, new Request(`https://site.example${path}`), async () => new Response("page"));
   const sitemap = await (await get("/sitemap.xml")).text();
-  assert.deepEqual([...sitemap.matchAll(/<loc>(.*?)<\/loc><lastmod>\d{4}-\d\d-\d\d</g)].map(([, url]) => url), ["/", "/work/", "/work/one/", "/work/two/"].map((url) => `https://site.example${url}`));
+  assert.deepEqual(
+    [...sitemap.matchAll(/<loc>(.*?)<\/loc><lastmod>\d{4}-\d\d-\d\d</g)].map(([, url]) => url),
+    ["/", "/work/", "/work/one/", "/work/two/"].map((url) => `https://site.example${url}`),
+  );
   assert.match(await (await get("/robots.txt")).text(), /^Sitemap: https:\/\/site\.example\/sitemap\.xml$/m);
 
-  const site = { ...(await loadSite(platform.db, "public")), origin: "https://site.example", features: featuresFor(new Map(), false), isEditing: false as const, viewer: null };
+  const site = {
+    ...(await loadSite(platform.db, "public")),
+    origin: "https://site.example",
+    features: featuresFor(new Map(), false),
+    isEditing: false as const,
+    viewer: null,
+  };
   const { meta, links } = pageHead(site, "/work/one/");
   const property = (name: string) => meta.flatMap((each) => ("property" in each && each.property === name ? [each.content] : []));
   assert.deepEqual([property("og:title"), property("og:type"), property("og:url")], [["First & <best>"], ["article"], ["https://site.example/work/one/"]]);
@@ -588,8 +669,34 @@ test("other sites learn what a page is about, and nothing about drafts", async (
   assert.equal(image, "https://site.example/api/preview/work/one.png");
   const response = await get(new URL(image as string).pathname);
   const png = Buffer.from(await response.arrayBuffer());
-  assert.deepEqual([response.headers.get("content-type"), png.toString("latin1", 1, 4), png.readUInt32BE(16), png.readUInt32BE(20)], ["image/png", "PNG", 1200, 630]);
+  assert.deepEqual(
+    [response.headers.get("content-type"), png.toString("latin1", 1, 4), png.readUInt32BE(16), png.readUInt32BE(20)],
+    ["image/png", "PNG", 1200, 630],
+  );
   assert.equal((await get("/api/preview.png")).status, 200);
-  for (const path of ["/api/preview/work/secret.png", "/api/preview/nothing.png", "/api/preview/feed.xml.png"]) assert.equal((await get(path)).status, 404, path);
-  assert.deepEqual(previewLines(site, "/work/one/")?.map(({ text }) => text), ["Untitled", undefined, "work/", "one", undefined, "First & <best>", "The </script> first"].map((line, at) => (at === 0 ? site.name : line)));
+  for (const path of ["/api/preview/work/secret.png", "/api/preview/nothing.png", "/api/preview/feed.xml.png"])
+    assert.equal((await get(path)).status, 404, path);
+  assert.deepEqual(
+    previewLines(site, "/work/one/")?.map(({ text }) => text),
+    ["Untitled", undefined, "work/", "one", undefined, "First & <best>", "The </script> first"].map((line, at) => (at === 0 ? site.name : line)),
+  );
+});
+
+test("two server caches retain public trees during draft saves and invalidate on publish", async () => {
+  const { platform } = await createPlatform();
+  const other = new Proxy(platform.db, {});
+  const editor = person("editor");
+  const note = await create(platform, editor, "cached");
+  const before = await Promise.all([platform.db, other].map(async (db) => ({ db, site: await loadSite(db, "public"), draft: await loadSite(db, "drafts") })));
+  await content.saveDraft(platform, editor, { id: note.id, edits: 0, text: text("next version") });
+  for (const { db, site, draft } of before) {
+    assert.equal(await loadSite(db, "public"), site);
+    assert.notEqual(await loadSite(db, "drafts"), draft);
+  }
+  await content.publish(platform, editor, note.id, 1);
+  for (const { db, site } of before) {
+    const updated = await loadSite(db, "public");
+    assert.notEqual(updated, site);
+    assert.match(updated.nodes[0].html, /next version/);
+  }
 });

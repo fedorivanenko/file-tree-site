@@ -1,3 +1,4 @@
+import { Comparison } from "./comparison.tsx";
 import { useEffect, useRef, useState } from "react";
 import type { EditorNode } from "../content/tree.ts";
 import { getHistory, readVersion } from "../server/api.ts";
@@ -24,7 +25,7 @@ export function History({ node, desk }: { node: EditorNode; desk: Desk }) {
 
   // On the document, because a button loses the focus while it is busy.
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => event.key === "Escape" && !event.defaultPrevented && onClose();
+    const onKeyDown = (event: KeyboardEvent) => event.key === "Escape" && !panel.current?.querySelector("dialog[open]") && !event.defaultPrevented && onClose();
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   });
@@ -54,6 +55,7 @@ export function History({ node, desk }: { node: EditorNode; desk: Desk }) {
           </button>
           {open?.version === version && (
             <>
+              <Comparison id={id} version={version} />
               <div className="past prose" dangerouslySetInnerHTML={{ __html: open.html }} />
               {desk.can(node).write && (
                 <button type="button" disabled={busy} onClick={() => reuse(version)} title="Your current draft goes to the history.">

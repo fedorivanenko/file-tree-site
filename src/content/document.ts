@@ -36,7 +36,12 @@ const sorted = (value: unknown): unknown =>
   Array.isArray(value)
     ? value.map(sorted)
     : value && typeof value === "object"
-      ? Object.fromEntries(Object.entries(value).filter(([, each]) => each !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, each]) => [key, sorted(each)]))
+      ? Object.fromEntries(
+          Object.entries(value)
+            .filter(([, each]) => each !== undefined)
+            .sort(([a], [b]) => (a < b ? -1 : 1))
+            .map(([key, each]) => [key, sorted(each)]),
+        )
       : value;
 
 export const writeDocument = ({ attributes, content }: Document) => JSON.stringify({ attributes: sorted(attributes), content: sorted(content) });
@@ -60,7 +65,11 @@ function isWhole(value: unknown): boolean {
   if (!isBlock(value)) return false;
   const { _type, level, markDefs, children, rows } = value;
   if (!isEmpty(level) && !(Number.isInteger(level) && Number(level) > 0 && Number(level) <= DEEPEST_LIST)) return false;
-  if (!isEmpty(markDefs) && !isListOf(markDefs, (each) => isObject(each) && isText(each._key) && [each.href, each.title].every((text) => isEmpty(text) || isText(text)))) return false;
+  if (
+    !isEmpty(markDefs) &&
+    !isListOf(markDefs, (each) => isObject(each) && isText(each._key) && [each.href, each.title].every((text) => isEmpty(text) || isText(text)))
+  )
+    return false;
   if (_type === "table") {
     return isListOf(rows, (row) => isObject(row) && isListOf(row.cells, (cell) => isObject(cell) && isListOf(cell.value, isWhole)));
   }
@@ -120,5 +129,4 @@ export const textOf = ({ children, code }: Block): string =>
   children ? children.map((child) => (child._type === "span" ? (child as Span).text : "")).join("") : String(code ?? "");
 
 /** Whether there is nothing to see in it. */
-export const isBlank = ({ children }: Block) =>
-  children !== undefined && children.every((child) => child._type === "span" && !(child as Span).text.trim());
+export const isBlank = ({ children }: Block) => children !== undefined && children.every((child) => child._type === "span" && !(child as Span).text.trim());

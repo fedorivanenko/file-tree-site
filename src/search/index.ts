@@ -20,8 +20,7 @@ function encode(vector: Float32Array) {
   return btoa(text);
 }
 
-const decode = (text: string) =>
-  new Float32Array(Uint8Array.from(atob(text), (char) => char.charCodeAt(0)).buffer);
+const decode = (text: string) => new Float32Array(Uint8Array.from(atob(text), (char) => char.charCodeAt(0)).buffer);
 
 async function indexEntry({ db }: Platform, embedder: Embedder, item: Entry) {
   const parts = passagesOfEntry(item);
@@ -34,11 +33,12 @@ async function indexEntry({ db }: Platform, embedder: Embedder, item: Entry) {
   await db.batch([
     db.delete(passage).where(eq(passage.entryId, item.id)),
     // One statement, however many passages there are. The columns are in the order of the table.
-    db.insert(passage).select(
-      sql`select ${item.id}, key, ${embedder.model}, value ->> 'text', value ->> 'vector' from json_each(${JSON.stringify(rows)})`,
-    ),
+    db.insert(passage).select(sql`select ${item.id}, key, ${embedder.model}, value ->> 'text', value ->> 'vector' from json_each(${JSON.stringify(rows)})`),
     // Not marked as done if the note was saved again while the model was working.
-    db.update(entry).set({ indexed: item.version }).where(and(eq(entry.id, item.id), eq(entry.version, item.version))),
+    db
+      .update(entry)
+      .set({ indexed: item.version })
+      .where(and(eq(entry.id, item.id), eq(entry.version, item.version))),
   ]);
 }
 

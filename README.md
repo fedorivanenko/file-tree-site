@@ -24,6 +24,10 @@ search highlights results in the tree, and people with a login edit right on the
 Built with TanStack Start, SQLite, Drizzle and Better Auth. It runs on Cloudflare,
 Vercel, Netlify, Railway, or any server with Docker.
 
+[Customize and extend the template](docs/customization.md) · [Upgrade, verify and roll back](docs/operations.md)
+
+Run `pnpm demo` after installation for a disposable local site. Use `pnpm verify` for lint, formatting, types, database, host and browser checks. Use `pnpm format` to apply formatting.
+
 ## On this computer
 
 Needs Node 22.18 or newer and pnpm.
@@ -176,7 +180,7 @@ a feature that is off still reaches browsers, so this is not a way to keep secre
 
 ## Good to know
 
-- The whole tree is on every page. That is quick for hundreds of notes, not for thousands.
+- Every page includes the listing. Visitors load individual branches on opening and a plain text index on search. Large trees still produce large HTML documents.
 - Passwords are stretched in the browser (PBKDF2, 600,000 rounds, with a random salt for each
   site), because Cloudflare's free plan allows 10 ms of processor time per request. The server
   stores a salted hash of the result.
@@ -192,14 +196,14 @@ a feature that is off still reaches browsers, so this is not a way to keep secre
 
 ## Browser tests
 
-Run `pnpm exec playwright install chromium --only-shell` once, then `pnpm test:browser`.
-This builds the Node target and runs Chromium against a temporary database on
-127.0.0.1 port 4179. Tests use the sample notes in `content/` and discard their edits.
+Run `pnpm exec playwright install chromium firefox webkit` once, then `pnpm test:browser`.
+This builds the Node target and runs Chromium, Firefox and WebKit against a temporary database on
+an automatically assigned loopback port. Tests use the notes in `test/fixtures/content/` and discard their edits.
 
 ## Cache lifecycle
 
-Tree writes use `content/store.ts` to bump the database revision in the same batch.
-On the next read, `content/tree.ts` checks that revision and replaces the snapshot
+Structural and public writes use `content/store.ts` to bump the database revision in the same batch.
+Draft saves advance a separate `draftRevision`, retaining the public tree and anonymous HTML. On the next read, `content/tree.ts` checks that revision and replaces the snapshot
 and its public, preview and draft views if needed. The anonymous HTML cache in
 `server/handler.ts` follows the same revision. Each server instance checks independently.
 

@@ -22,7 +22,14 @@ export const definition = defineSchema({
     image,
     { name: "code", fields: [string("language"), string("code")] },
     { name: "horizontal-rule" },
-    { name: "table", fields: [{ name: "headerRows", type: "number" }, { name: "alignment", type: "array" }, { name: "rows", type: "array", of: [row] }] },
+    {
+      name: "table",
+      fields: [
+        { name: "headerRows", type: "number" },
+        { name: "alignment", type: "array" },
+        { name: "rows", type: "array", of: [row] },
+      ],
+    },
   ],
   inlineObjects: [image],
 });

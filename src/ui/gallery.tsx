@@ -64,14 +64,7 @@ export function Gallery({ save, remove: removeMedium, onPick, onFiles }: Props) 
         <button type="button" onClick={() => files.current?.click()}>
           [upload]
         </button>
-        <input
-          ref={files}
-          type="file"
-          accept="image/*,video/*,.html,.htm"
-          multiple
-          hidden
-          onChange={(event) => onFiles([...(event.target.files ?? [])])}
-        />
+        <input ref={files} type="file" accept="image/*,video/*,.html,.htm" multiple hidden onChange={(event) => onFiles([...(event.target.files ?? [])])} />
       </div>
       {problem && <Problem text={problem} />}
       {!media && !problem && <p>loading</p>}

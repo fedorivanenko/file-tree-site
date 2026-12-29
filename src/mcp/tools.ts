@@ -167,7 +167,8 @@ export function createTools(platform: Platform, person: Person, origin: string):
     tool({
       name: "edit_text",
       title: "Change a part of a text",
-      description: "Replaces one passage in the Markdown of a note or folder. Use this for small changes. What visitors see stays the same until a person publishes it.",
+      description:
+        "Replaces one passage in the Markdown of a note or folder. Use this for small changes. What visitors see stays the same until a person publishes it.",
       annotations: changes,
       input: z.object({
         address,
@@ -177,7 +178,12 @@ export function createTools(platform: Platform, person: Person, origin: string):
       run: async ({ address, old, new: next }) => {
         const { node, text } = await findText(address);
         const parts = markdownOf(text).split(old);
-        if (parts.length !== 2) throw new Problem(parts.length < 2 ? "This passage is not in the text. Read it again first." : "This passage is there more than once. Take more of what is around it.");
+        if (parts.length !== 2)
+          throw new Problem(
+            parts.length < 2
+              ? "This passage is not in the text. Read it again first."
+              : "This passage is there more than once. Take more of what is around it.",
+          );
         return writeText(node, text, parts.join(next), node.state.edits);
       },
     }),
@@ -215,7 +221,11 @@ export function createTools(platform: Platform, person: Person, origin: string):
       title: "Move or rename a draft",
       description: "Moves an entry to another folder, gives it another name, or both. Only works for what visitors can't see.",
       annotations: changes,
-      input: z.object({ address, folder: address.optional().describe("Address of the folder to move it to."), name: z.string().optional().describe("The new name.") }),
+      input: z.object({
+        address,
+        folder: address.optional().describe("Address of the folder to move it to."),
+        name: z.string().optional().describe("The new name."),
+      }),
       run: async ({ address, folder, name }) => {
         const node = await find(address);
         await mustBeDraft(node);

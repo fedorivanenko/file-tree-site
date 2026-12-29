@@ -47,14 +47,7 @@ function Invite() {
       <form className="form" method="post" onSubmit={submit}>
         <h1>{isReset ? "New password" : `You are invited as ${found.role}`}</h1>
         <Field label="Name" name="name" defaultValue={found.name ?? ""} readOnly={isReset} autoComplete="name" />
-        <Field
-          label="Email"
-          name="email"
-          type="email"
-          defaultValue={found.email ?? ""}
-          readOnly={isReset}
-          autoComplete="username"
-        />
+        <Field label="Email" name="email" type="email" defaultValue={found.email ?? ""} readOnly={isReset} autoComplete="username" />
         <Field label="Password" name="password" type="password" minLength={SHORTEST_PASSWORD} autoComplete="new-password" />
         <p>
           <button type="submit" disabled={busy}>

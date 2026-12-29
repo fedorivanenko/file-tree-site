@@ -28,10 +28,20 @@ function fromFile(name: string, content: string) {
 }
 
 const TYPES: Record<string, string> = {
-  avif: "image/avif", csv: "text/csv", gif: "image/gif", jpeg: "image/jpeg", jpg: "image/jpeg", json: "application/json",
-  mov: "video/quicktime", mp4: "video/mp4", pdf: "application/pdf", png: "image/png", svg: "image/svg+xml",
+  avif: "image/avif",
+  csv: "text/csv",
+  gif: "image/gif",
+  jpeg: "image/jpeg",
+  jpg: "image/jpeg",
+  json: "application/json",
+  mov: "video/quicktime",
+  mp4: "video/mp4",
+  pdf: "application/pdf",
+  png: "image/png",
+  svg: "image/svg+xml",
   txt: "text/plain",
-  webm: "video/webm", webp: "image/webp",
+  webm: "video/webm",
+  webp: "image/webp",
 };
 
 async function readFolder(directory: string, folder: string): Promise<Item[]> {

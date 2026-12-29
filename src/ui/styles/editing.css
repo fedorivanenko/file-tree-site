@@ -24,8 +24,8 @@
   pointer-events: none;
 }
 
-details > div > .writer:first-child > .content,
-details > div > .writer:first-child > div > .content {
+.branch > div > .writer:first-child > .content,
+.branch > div > .writer:first-child > div > .content {
   margin-top: var(--row);
 }
 
@@ -135,7 +135,6 @@ details > div > .writer:first-child > div > .content {
 }
 
 .link-field,
-.menu,
 .sheet,
 .notice {
   box-shadow:
@@ -187,20 +186,6 @@ details > div > .writer:first-child > div > .content {
   }
 }
 
-.menu {
-  position: absolute;
-  z-index: 2;
-  top: 0;
-  right: calc(100% + 1ch);
-  display: flex;
-  background: var(--page);
-  white-space: nowrap;
-}
-
-.menu > * {
-  padding: 0 1ch;
-}
-
 /* The menu for the entry as a whole. It is beside the row, so nothing moves when the mode changes. */
 .row {
   position: relative;
@@ -227,6 +212,7 @@ details > div > .writer:first-child > div > .content {
 }
 
 .actions > button {
+  white-space: nowrap;
   display: block; /* or the line it sits on makes the row taller */
   color: var(--muted);
 }
@@ -247,43 +233,9 @@ details > div > .writer:first-child > div > .content {
 
 /* Without a pointer to hover with, only for what is open, or every row would have one. */
 @media (hover: none) {
-  details:not([open]) > .row > .copy {
+  .branch:not([data-open]) > .row > .copy {
     display: none;
   }
-}
-
-.actions > .menu {
-  top: 100%;
-  right: 0;
-  flex-direction: column;
-  overflow-y: auto;
-  width: max-content;
-  min-width: 14ch;
-  max-width: 40ch;
-  max-height: calc(var(--row) * 14);
-  outline: none;
-  color: var(--muted);
-}
-
-.actions > .menu[data-above] {
-  top: auto;
-  bottom: 100%;
-}
-
-.actions > .menu > * {
-  flex: none;
-  padding-left: calc(1ch + var(--depth) * 2ch);
-  overflow-wrap: anywhere;
-  text-align: left;
-  white-space: normal;
-}
-
-.actions > .menu > :not([style]) {
-  --depth: 0;
-}
-
-.actions > .menu > strong {
-  font-weight: inherit;
 }
 
 /* What is empty says what could be there. */
@@ -315,6 +267,7 @@ form.new-attribute input {
 }
 
 .remove {
+  white-space: nowrap;
   position: absolute;
   top: 0;
   right: 100%;
@@ -340,7 +293,7 @@ form.new-attribute input {
   pointer-events: none;
 }
 
-details:has(> div > .writer:focus-within) > .row {
+.branch:has(> div > .writer:focus-within) > .row {
   background: var(--panel);
 }
 
@@ -356,7 +309,18 @@ details:has(> div > .writer:focus-within) > .row {
   text-align: left;
 }
 
+.new div.row {
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+}
+.new div.row .entry {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+@media (max-width: 640px) {
+  .new div.row .entry { grid-column: 1 / -1; }
+}
 .new .entry button {
+  white-space: nowrap;
   color: var(--muted);
 }
 
@@ -478,11 +442,6 @@ select {
   outline: 1px solid var(--dim);
 }
 
-.actions .immediate {
-  max-width: 26ch;
-  color: var(--text);
-}
-
 .rename-hint,
 .upload-hint {
   display: none;
@@ -492,4 +451,21 @@ select {
 .new:has(.upload:is(:hover, :focus)) .upload-hint {
   display: block;
   color: var(--muted);
+}
+
+.save-status { color: var(--muted); font: inherit; }
+
+.comparison { max-width: min(75ch, 92vw); max-height: 80dvh; color:var(--text); background:var(--page); border:1px solid var(--dim); text-align:left; white-space:normal; }
+.comparison pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+.comparison del { background:light-dark(#ffdedb,#572222); }
+.comparison ins { background:light-dark(#defadb,#20411e); }
+.comparison::backdrop { background:#0006; }
+
+/* The editor positions its placeholder at the left edge of the editable box. */
+.writer .content[contenteditable] {
+  margin-left: calc(var(--depth) * var(--indent));
+  padding-left: 0;
+}
+@media (max-width: 640px) {
+  .writer .content[contenteditable] { margin-left: min(calc(var(--depth) * var(--indent)), 22vw); }
 }

@@ -13,10 +13,11 @@ export function useTreeNavigation(
   place: Place,
   search: ReturnType<typeof useSearch>,
   listing: RefObject<HTMLUListElement | null>,
-  loadRest: () => Promise<boolean>,
+  loadBranch: (url: string) => Promise<boolean>,
 ) {
   const { features } = site;
   const { urls, open, go } = place;
+  const [pending, setPending] = useState<string[]>([]);
   const clicked = useRef<string | null>(null);
   /** What changes next happens at once, without motion. */
   const jump = () => {
@@ -24,9 +25,7 @@ export function useTreeNavigation(
     clicked.current = null;
   };
   const showRow = (url: string) =>
-    requestAnimationFrame(() =>
-      listing.current?.querySelector(`li[data-url="${CSS.escape(url)}"] .row`)?.scrollIntoView({ block: "nearest" }),
-    );
+    requestAnimationFrame(() => listing.current?.querySelector(`li[data-url="${CSS.escape(url)}"] .row`)?.scrollIntoView({ block: "nearest" }));
   /** Folders around a result that someone has closed again. */
   const [folded, setFolded] = useState<{ result?: string; urls: string[] }>({ urls: [] });
   const revealed = useMemo(() => {
@@ -69,8 +68,13 @@ export function useTreeNavigation(
   latest.current = toggle;
   /** Does what needs the text of an entry. If that can't be loaded, the browser opens the page instead. */
   const withText = (url: string, next: () => void) => {
-    if (!site.isPartial) return next();
-    loadRest().then((isLoaded) => (isLoaded ? next() : window.location.assign(url)));
+    if (!site.isPartial || site.loadedUrls?.includes(url)) return next();
+    if (pending.includes(url)) return;
+    setPending((urls) => [...urls, url]);
+    loadBranch(url)
+      .catch(() => false)
+      .then((isLoaded) => (isLoaded ? next() : window.location.assign(url)))
+      .finally(() => setPending((urls) => urls.filter((entry) => entry !== url)));
   };
 
   const onClick = (event: MouseEvent) => {
@@ -82,10 +86,10 @@ export function useTreeNavigation(
       if (target.closest("a")) event.preventDefault();
       return;
     }
-    const row = target.closest("summary");
+    const row = target.closest("[data-toggle]");
     if (row) {
-      event.preventDefault();
       if (target.closest("[data-tool]")) return;
+      event.preventDefault();
       // Keys have no clicks to count. Selecting something in a row doesn't open it.
       if (event.detail > 0 && !isPlainClick(event)) return;
       const url = (row.closest("li") as HTMLElement).dataset.url as string;
@@ -130,7 +134,13 @@ export function useTreeNavigation(
   }, [search.current, place.result]);
 
   return {
-    type, step, jump, showRow, onClick, revealed,
+    pending,
+    type,
+    step,
+    jump,
+    showRow,
+    onClick,
+    revealed,
     motion: { clicked: clicked.current, closing, finishClosing },
     fill: (url: string) => {
       for (const video of listing.current?.querySelectorAll("video") ?? []) video.pause();

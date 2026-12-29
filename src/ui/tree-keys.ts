@@ -1,6 +1,44 @@
+import { template } from "./template.ts";
 import { useEffect, type RefObject } from "react";
 import type { useSearch } from "./search.ts";
 
+function moveFocus(event: KeyboardEvent, target: HTMLElement, list: HTMLElement) {
+  if (!target.matches("a[data-search-title], a.entry") || event.shiftKey || !list.contains(target)) return;
+  const links = [...list.querySelectorAll<HTMLElement>("a[data-search-title], a.entry")].filter((a) => a.getClientRects().length);
+  const index = links.indexOf(target);
+  const expanded = target.getAttribute("aria-expanded");
+  const parent = target.closest("li")?.parentElement?.closest("li");
+  let next: HTMLElement | null | undefined;
+  switch (event.key) {
+    case "ArrowDown":
+      next = links[index + 1];
+      break;
+    case "ArrowUp":
+      next = links[index - 1];
+      break;
+    case "Home":
+      next = links[0];
+      break;
+    case "End":
+      next = links.at(-1);
+      break;
+    case "ArrowRight":
+      if (expanded === "false") target.click();
+      else if (target.closest("li")?.contains(links[index + 1])) next = links[index + 1];
+      break;
+    case "ArrowLeft":
+      if (expanded === "true") target.click();
+      else next = parent?.querySelector("a[data-search-title]");
+      break;
+    case " ":
+      target.click();
+      break;
+    default:
+      return;
+  }
+  event.preventDefault();
+  next?.focus();
+}
 export function useTreeKeys(
   input: RefObject<HTMLInputElement | null>,
   listing: RefObject<HTMLUListElement | null>,
@@ -13,15 +51,16 @@ export function useTreeKeys(
   // On every render, so that the keys always see what is on the page now.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (canEdit && (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key === "e") {
+      if (canEdit && (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === template.keys.edit) {
         event.preventDefault();
         toggleMode();
         return;
       }
       if (full || event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
       const target = event.target as HTMLElement;
+      if (listing.current) moveFocus(event, target, listing.current);
       if (target !== input.current) {
-        if (event.key !== "/" || !input.current || target.isContentEditable || target.closest("input, textarea, select")) return;
+        if (event.key !== template.keys.search || !input.current || target.isContentEditable || target.closest("input, textarea, select")) return;
         event.preventDefault();
         input.current.select();
       } else if (search.count > 1 && !event.shiftKey && (event.key === "ArrowDown" || event.key === "ArrowUp")) {

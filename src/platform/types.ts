@@ -47,6 +47,7 @@ export type Embedder = {
 };
 
 export type Platform = {
+  metrics?: boolean;
   db: Db;
   files: Files;
   /** Without one, search finds exact words only. */

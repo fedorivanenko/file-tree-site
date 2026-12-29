@@ -22,10 +22,7 @@ async function deploy(name: string) {
   const directory = await bundleForNetlify(name);
   await updateTables();
   step("Uploading");
-  await netlify(
-    ["deploy", "--prod", "--no-build", "--dir", "static", "--functions", "functions", "--site", project(), "--json"],
-    { cwd: directory },
-  );
+  await netlify(["deploy", "--prod", "--no-build", "--dir", "static", "--functions", "functions", "--site", project(), "--json"], { cwd: directory });
   const { ssl_url, url } = await api<Found>("getSite", { site_id: project() });
   return ssl_url ?? url ?? `https://${name}.netlify.app`;
 }

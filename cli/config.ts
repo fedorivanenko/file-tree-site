@@ -64,7 +64,10 @@ const siteFile = (name: string) => path.join(SITES, `${checkName(name)}.jsonc`);
 
 export const listSites = () =>
   existsSync(SITES)
-    ? readdirSync(SITES).filter((file) => file.endsWith(".jsonc")).map((file) => file.slice(0, -".jsonc".length)).sort()
+    ? readdirSync(SITES)
+        .filter((file) => file.endsWith(".jsonc"))
+        .map((file) => file.slice(0, -".jsonc".length))
+        .sort()
     : [];
 
 /** The online site that this command is about. Without one it is the site on this computer. */

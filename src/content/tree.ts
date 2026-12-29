@@ -1,3 +1,4 @@
+import { visibleAttribute, siteMetadata, type Metadata } from "./metadata.ts";
 // Reads the entries from the database and turns them into what a page shows.
 import { type Attribute, type Block, type Document, readDocument, splitTitle, textOf } from "./document.ts";
 import { createFind, type Find, open, rawOf } from "./links.ts";
@@ -8,7 +9,28 @@ import { entry, moved } from "../db/schema.ts";
 import { isLive, sizeOf } from "./store.ts";
 import { readSettings } from "../db/settings.ts";
 
-export type Entry = typeof entry.$inferSelect;
+/** Content contract. Persistence can carry additional columns without changing callers. */
+export type Entry = {
+  id: string;
+  path: string;
+  url: string;
+  kind: import("./paths.ts").Kind;
+  source: string;
+  draft: string | null;
+  draftAt: number | null;
+  draftBy: string | null;
+  edits: number;
+  published: boolean;
+  version: number;
+  indexed: number;
+  size: number;
+  mime: string | null;
+  width: number | null;
+  height: number | null;
+  updatedAt: number;
+  updatedBy: string;
+  deletedAt: number | null;
+};
 
 type Common = {
   id: string;
@@ -23,10 +45,12 @@ type Common = {
   name: string;
   title: string;
   summary: string;
+  pageMeta?: Pick<Metadata, "title" | "description">;
   /** What the last column shows: a date or a size. */
   detail: string;
   /** Label and HTML. */
   metadata: [string, string][];
+  passages?: string[];
   html: string;
 };
 
@@ -46,6 +70,7 @@ export type EditorNode = Common & { state: State };
 export type Node = PublicNode | EditorNode;
 
 export type Site<N extends Node = Node> = {
+  meta?: Metadata;
   name: string;
   /** The domain search engines should use, if one is set. */
   domain: string | null;
@@ -68,7 +93,7 @@ type Moved = typeof moved.$inferSelect;
 /** What visitors get, the same with all drafts, or what they would get if every edit was published. */
 type Sites = { public: Built<PublicNode>; drafts: Built<EditorNode>; preview: Built<PublicNode> };
 export type Version = keyof Sites;
-type Snapshot = { revision: string; entries: Entry[]; moved: Moved[]; settings: Map<string, string>; sites: Partial<Sites> };
+type Snapshot = { draftRevision: string; revision: string; entries: Entry[]; moved: Moved[]; settings: Map<string, string>; sites: Partial<Sites> };
 const snapshots = new WeakMap<Db, Snapshot>();
 
 /** All entries and settings, read again only after something was written. */
@@ -76,20 +101,27 @@ async function snapshot(db: Db): Promise<Snapshot> {
   const settings = await readSettings(db);
   const revision = settings.get("revision") ?? "0";
   const known = snapshots.get(db);
-  if (known?.revision === revision) return known;
+  const draftRevision = settings.get("draftRevision") ?? "0";
+  if (known?.revision === revision && known.draftRevision === draftRevision) return known;
   const entries = await db.select().from(entry).where(isLive);
-  const fresh = { revision, entries, moved: await db.select().from(moved), settings, sites: {} };
+  const reusable = known?.revision === revision ? known : null;
+  const fresh: Snapshot = {
+    draftRevision,
+    revision,
+    entries,
+    moved: reusable?.moved ?? (await db.select().from(moved)),
+    settings,
+    sites: { public: reusable?.sites.public },
+  };
   snapshots.set(db, fresh);
   return fresh;
 }
 
 export const getRevision = async (db: Db) => (await snapshot(db)).revision;
 export const getSettings = async (db: Db): Promise<ReadonlyMap<string, string>> => (await snapshot(db)).settings;
-export const findEntryByPath = async (db: Db, path: string) =>
-  (await snapshot(db)).entries.find(item => item.path === path);
+export const findEntryByPath = async (db: Db, path: string) => (await snapshot(db)).entries.find((item) => item.path === path);
 
-const withText = (item: Entry, text: string | null | undefined): Entry =>
-  text == null ? item : { ...item, source: text, size: sizeOf(text) };
+const withText = (item: Entry, text: string | null | undefined): Entry => (text == null ? item : { ...item, source: text, size: sizeOf(text) });
 
 const withDrafts = (entries: Entry[]) => entries.map((item) => withText(item, item.draft));
 
@@ -174,13 +206,12 @@ export const passagesOfEntry = (row: Entry) => (row.kind === "file" ? [] : passa
 function compare(a: Entry, b: Entry) {
   const dated = (item: Entry) => Number(/^\d{4}-/.test(nameOf(item.path)));
   const order = nameOf(a.path).localeCompare(nameOf(b.path), "en");
-  return (
-    Number(b.kind === "folder") - Number(a.kind === "folder") ||
-    dated(b) - dated(a) ||
-    (dated(a) ? -order : order)
-  );
+  return Number(b.kind === "folder") - Number(a.kind === "folder") || dated(b) - dated(a) || (dated(a) ? -order : order);
 }
 
+// Retain search text for the lifetime of its rendered node, outside page and patch JSON.
+const plain = new WeakMap<Node, string[]>();
+export const searchable = <T extends Node>(node: T) => ({ ...node, passages: plain.get(node) ?? [] });
 const labelOf = (name: string) => name[0].toUpperCase() + name.slice(1).replaceAll("-", " ");
 
 const toTarget = (item: Entry) => ({ ...item, raw: rawOf(item) });
@@ -198,7 +229,12 @@ export async function renderVersion(db: Db, path: string, source: string) {
 }
 
 /** `finish` decides what a node has beyond what visitors may know. */
-function buildSite<N extends Node>({ settings, moved: before }: Snapshot, entries: Entry[], withDrafts: boolean, finish: (node: Common, state: () => State) => N): Built<N> {
+function buildSite<N extends Node>(
+  { settings, moved: before }: Snapshot,
+  entries: Entry[],
+  withDrafts: boolean,
+  finish: (node: Common, state: () => State) => N,
+): Built<N> {
   const contents = new Map<string, Entry[]>();
   for (const item of entries) {
     if (item.path === "" || item.kind === "media" || !(withDrafts || item.published)) continue;
@@ -251,7 +287,12 @@ function buildSite<N extends Node>({ settings, moved: before }: Snapshot, entrie
 
   const toNode = (item: Entry, depth: number): N => {
     const { title, attributes, content } = described.get(item) ?? describe(item);
-    const { summary = "", date } = Object.fromEntries(attributes.map(([key, value]) => [key, textOf(value)]));
+    const {
+      summary = "",
+      date,
+      "meta.title": pageTitle = "",
+      "meta.description": description = "",
+    } = Object.fromEntries(attributes.map(([key, value]) => [key, textOf(value)]));
     const media = item.kind !== "file" ? null : IMAGE.test(item.path) ? "image" : VIDEO.test(item.path) ? "video" : PAGE.test(item.path) ? "page" : null;
     const render = createRenderer(resolver(item.path));
     const html = media
@@ -269,13 +310,20 @@ function buildSite<N extends Node>({ settings, moved: before }: Snapshot, entrie
       name: nameOf(item.path),
       title,
       summary,
+      ...(pageTitle || description ? { pageMeta: { title: pageTitle, description } } : {}),
       detail: date ?? (item.kind === "folder" ? "" : formatSize(item.size)),
-      metadata: attributes
-        .filter(([key]) => key && key !== "summary")
-        .map(([key, value]) => [labelOf(key), render.line(value)]),
+      metadata: attributes.filter(visibleAttribute).map(([key, value]) => [labelOf(key), render.line(value)]),
       html,
     };
-    return finish(node, () => ({ published: item.published, edited: item.draft !== null, edits: item.edits, text: openSafely(find, item) }));
+    const completed = finish(node, () => ({ published: item.published, edited: item.draft !== null, edits: item.edits, text: openSafely(find, item) }));
+    if (!withDrafts)
+      plain.set(
+        completed,
+        [...attributes.filter(visibleAttribute).map(([key, value]) => labelOf(key) + " " + textOf(value)), ...content.map(textOf)].filter((line) =>
+          line.trim(),
+        ),
+      );
+    return completed;
   };
 
   const top = entries.find(({ path }) => path === "");
@@ -302,7 +350,7 @@ function buildSite<N extends Node>({ settings, moved: before }: Snapshot, entrie
   }
   // Visitors can open a picture once a text with it is published, not before.
   if (!withDrafts) for (const { id, url } of media) if (!uses.has(id)) targets.delete(url);
-  return { find, uses, moved, site: { name: root.title, domain: settings.get("domain") ?? null, root, nodes }, targets };
+  return { find, uses, moved, site: { meta: siteMetadata(settings), name: root.title, domain: settings.get("domain") ?? null, root, nodes }, targets };
 }
 
 /**
@@ -330,10 +378,12 @@ const escapeXml = (text: string) => text.replace(/[&<>]/g, (char) => ({ "&": "&a
 export async function renderSitemap(db: Db, origin: string) {
   const { root, nodes } = await loadSite(db, "public");
   const changed = new Map((await snapshot(db)).entries.map(({ id, updatedAt }) => [id, updatedAt]));
-  const pages = [root, ...nodes].filter(({ kind }) => kind === "folder" || kind === "note").map(({ id, url }) => {
-    const date = new Date(changed.get(id) ?? 0).toISOString().slice(0, 10);
-    return `<url><loc>${escapeXml(origin + url)}</loc><lastmod>${date}</lastmod></url>`;
-  });
+  const pages = [root, ...nodes]
+    .filter(({ kind }) => kind === "folder" || kind === "note")
+    .map(({ id, url }) => {
+      const date = new Date(changed.get(id) ?? 0).toISOString().slice(0, 10);
+      return `<url><loc>${escapeXml(origin + url)}</loc><lastmod>${date}</lastmod></url>`;
+    });
   return `<?xml version="1.0" encoding="utf-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${pages.join("\n")}

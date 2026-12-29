@@ -1,7 +1,7 @@
 // A text that saves itself while someone is typing.
 import { useEffect, useLayoutEffect, useState } from "react";
 import type { Saved } from "../content/changes.ts";
-import type { Block, Document } from "../content/document.ts";
+import { isDocument, type Block, type Document } from "../content/document.ts";
 import type { EditorNode } from "../content/tree.ts";
 import type { Commands } from "./commands.ts";
 
@@ -9,12 +9,44 @@ import type { Commands } from "./commands.ts";
 const SAVE_AFTER = 800;
 const RETRY_AFTER = 5000;
 
+export type SaveState = "saving" | "saved" | "offline" | "unsaved" | null;
 type Conflict = Extract<Saved, { saved: false }>;
 const isSame = (a: Block[], b: Block[]) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
-export function useDraft({ id, state }: EditorNode, text: Document, saveBody: Commands["saveBody"]) {
+export function useDraft({ id, state }: EditorNode, text: Document, saveBody: Commands["saveBody"], viewer: string) {
+  // Tab-scoped so independent tabs cannot erase each other's pending changes.
+  const key = JSON.stringify(["draft", viewer, id]);
+  const [recovery, setRecovery] = useState<Block[] | null>(null);
+  const [initial] = useState(text.content);
+  const [storageError, setStorageError] = useState(false);
+  useEffect(() => {
+    try {
+      const value = JSON.parse(sessionStorage.getItem(key) ?? "null");
+      if (isDocument(value)) {
+        if (!isSame(value.content, initial)) setRecovery(value.content);
+        else sessionStorage.removeItem(key);
+      }
+    } catch {
+      setStorageError(true);
+    }
+  }, [key, initial]);
+  const remember = (content: Block[] | null) => {
+    try {
+      if (content) sessionStorage.setItem(key, JSON.stringify({ attributes: [], content }));
+      else sessionStorage.removeItem(key);
+      setStorageError(false);
+    } catch {
+      setStorageError(true);
+    }
+  };
   /** What the editor starts with. It starts again when `round` changes. */
   const [start, setStart] = useState(() => ({ body: text.content, round: 0 }));
+  const [status, setStatus] = useState<SaveState>(null);
+  useEffect(() => {
+    if (status !== "saved") return;
+    const timer = window.setTimeout(() => setStatus(null), 1200);
+    return () => window.clearTimeout(timer);
+  }, [status]);
   const [problem, setProblem] = useState<string | null>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
   /** What the timers and requests need, which outlive a render. */
@@ -37,9 +69,11 @@ export function useDraft({ id, state }: EditorNode, text: Document, saveBody: Co
   };
 
   const send = async (): Promise<boolean> => {
+    setStatus("saving");
     const { body, keep } = work;
     const result = await saveBody(id, work.edits, body, keep).catch(() => null);
     if (!result?.ok) {
+      setStatus(navigator.onLine ? "unsaved" : "offline");
       setProblem(result ? result.problem : "Not saved: the site can't be reached. Trying again.");
       work.timer = window.setTimeout(save, RETRY_AFTER);
       return false;
@@ -53,9 +87,12 @@ export function useDraft({ id, state }: EditorNode, text: Document, saveBody: Co
         return send();
       }
       work.isBlocked = true;
+      setStatus("unsaved");
       setConflict(value);
       return false;
     }
+    if (body === work.body) remember(null);
+    setStatus(body === work.body ? "saved" : "saving");
     Object.assign(work, { saved: body, known: value.text === null ? body : value.text.content, edits: value.edits, keep: false });
     return true;
   };
@@ -74,6 +111,8 @@ export function useDraft({ id, state }: EditorNode, text: Document, saveBody: Co
 
   const write = (next: Block[]) => {
     work.body = next;
+    remember(next);
+    setStatus(navigator.onLine ? "saving" : "offline");
     // Not started again with every key, or it would wait for a pause.
     if (!work.timer) work.timer = window.setTimeout(save, SAVE_AFTER);
   };
@@ -83,7 +122,11 @@ export function useDraft({ id, state }: EditorNode, text: Document, saveBody: Co
     const theirs = conflict.text.content;
     Object.assign(work, { edits: conflict.edits, isBlocked: false });
     setConflict(null);
-    if (choice === "theirs") return restart(theirs);
+    setStatus(null);
+    if (choice === "theirs") {
+      remember(null);
+      return restart(theirs);
+    }
     // The editor starts again after the choice, with what was written.
     Object.assign(work, { known: theirs, saved: theirs, keep: true });
     setStart(({ round }) => ({ body: work.body, round: round + 1 }));
@@ -108,14 +151,25 @@ export function useDraft({ id, state }: EditorNode, text: Document, saveBody: Co
       save();
       event.preventDefault();
     };
+    const retry = () => void save();
+    addEventListener("online", retry);
     document.addEventListener("visibilitychange", onHide);
     addEventListener("beforeunload", onLeave);
     return () => {
+      removeEventListener("online", retry);
       document.removeEventListener("visibilitychange", onHide);
       removeEventListener("beforeunload", onLeave);
       save();
     };
   }, [id]);
 
-  return { start, problem, conflict, write, save, resolve };
+  const recover = (restore: boolean) => {
+    if (restore && recovery) {
+      setStart(({ round }) => ({ body: recovery, round: round + 1 }));
+      work.keep = true;
+      write(recovery);
+    } else remember(null);
+    setRecovery(null);
+  };
+  return { recovery, recover, storageError, start, status, problem, conflict, write, save, resolve };
 }

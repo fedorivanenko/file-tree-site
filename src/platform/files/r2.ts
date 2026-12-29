@@ -16,8 +16,7 @@ export const createR2Files = (bucket: R2Bucket): Files => ({
     for (let at = 0; at < keys.length; at += 1000) await bucket.delete(keys.slice(at, at + 1000));
   },
   pieces: {
-    start: async (key, contentType) =>
-      (await bucket.createMultipartUpload(key, { httpMetadata: { contentType } })).uploadId,
+    start: async (key, contentType) => (await bucket.createMultipartUpload(key, { httpMetadata: { contentType } })).uploadId,
     put: async (key, upload, number, data) => (await bucket.resumeMultipartUpload(key, upload).uploadPart(number, data)).etag,
     async finish(key, upload, tags) {
       const parts = tags.map((etag, at) => ({ partNumber: at + 1, etag }));

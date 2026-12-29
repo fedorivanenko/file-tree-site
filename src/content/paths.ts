@@ -23,12 +23,27 @@ export const MEDIA = "media/";
 const isMedia = (path: string) => /^media\/[^/]+$/.test(path) && isMedium(path);
 
 /** First parts of addresses that the app itself uses. */
-const RESERVED = new Set(["admin", "api", "assets", "connect", "invite", "login", "mcp", "media", "_serverfn", "apple-touch-icon.png", "favicon.ico", "feed.xml", "icon.svg", "robots.txt", "sitemap.xml"]);
+const RESERVED = new Set([
+  "admin",
+  "api",
+  "assets",
+  "connect",
+  "invite",
+  "login",
+  "mcp",
+  "media",
+  "_serverfn",
+  "apple-touch-icon.png",
+  "favicon.ico",
+  "feed.xml",
+  "icon.svg",
+  "robots.txt",
+  "sitemap.xml",
+]);
 
 export type Kind = "folder" | "note" | "file" | "media";
 
-export const kindOf = (path: string): Kind =>
-  path === "" || path.endsWith("/") ? "folder" : isNote(path) ? "note" : isMedia(path) ? "media" : "file";
+export const kindOf = (path: string): Kind => (path === "" || path.endsWith("/") ? "folder" : isNote(path) ? "note" : isMedia(path) ? "media" : "file");
 
 /** The folder that holds an entry: "a/b/c" → "a/b/", "a/" → "". */
 export const parentOf = (path: string) => path.replace(/[^/]+\/?$/, "");
@@ -56,7 +71,10 @@ export const previewOf = (url: string) => `/api/preview${url.replace(/\/$/, "")}
 /** Addresses can be escaped in more than one way; this picks the one urlOf uses. */
 export function canonical(pathname: string) {
   try {
-    return pathname.split("/").map((part) => encodeURIComponent(decodeURIComponent(part))).join("/");
+    return pathname
+      .split("/")
+      .map((part) => encodeURIComponent(decodeURIComponent(part)))
+      .join("/");
   } catch {
     return pathname;
   }

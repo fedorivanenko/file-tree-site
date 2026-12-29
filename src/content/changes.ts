@@ -5,6 +5,8 @@ import { Problem } from "../db/problem.ts";
 import { entry, moved as movedTable, passage, revision, setting } from "../db/schema.ts";
 import type { Db, Platform } from "../platform/types.ts";
 import { type Attribute, type Block, checkText, type Document, isBlank, mustBeWhole, readDocument, toBlock, toDocument } from "./document.ts";
+import { toMarkdown } from "./markdown.ts";
+import { isPageMetadata } from "./metadata.ts";
 import { isFeature, isState, keyOf } from "./features.ts";
 import { type Find, open, store } from "./links.ts";
 import { baseOf, checkPath, type Kind, kindOf, nameOf, parentOf, urlOf } from "./paths.ts";
@@ -12,26 +14,31 @@ import { isLive, mustFit, newEntry, newRevision, sizeOf, write } from "./store.t
 import { type Entry, finder, renderVersion, findEntryByPath } from "./tree.ts";
 
 /** Entries at or below a path. */
-const within = (path: string) =>
-  path.endsWith("/") ? sql`substr(${entry.path}, 1, ${path.length}) = ${path}` : eq(entry.path, path);
+const within = (path: string) => (path.endsWith("/") ? sql`substr(${entry.path}, 1, ${path.length}) = ${path}` : eq(entry.path, path));
 
 const isText = (kind: Kind) => kind === "folder" || kind === "note";
 
 async function find(db: Db, id: string) {
-  const [item] = await db.select().from(entry).where(and(eq(entry.id, id), isLive));
-  if (!item) throw new Problem("This no longer exists. Reload the page.");
+  const [item] = await db
+    .select()
+    .from(entry)
+    .where(and(eq(entry.id, id), isLive));
+  if (!item) throw new Problem("This no longer exists. Reload the page.", "missing");
   return item;
 }
 
 export function mustChange(person: Person, item: Entry) {
-  if (!canChange(person.role, item)) throw new Problem("Writers can only change drafts. Ask an editor.");
+  if (!canChange(person.role, item)) throw new Problem("Writers can only change drafts. Ask an editor.", "access");
 }
 
 /** Moving or deleting a folder affects everything in it. */
 async function mustChangeAll(db: Db, person: Person, item: Entry) {
   mustChange(person, item);
   if (item.path === "") throw new Problem("The top of the site can't be moved, hidden or deleted.");
-  const all = await db.select().from(entry).where(and(within(item.path), isLive));
+  const all = await db
+    .select()
+    .from(entry)
+    .where(and(within(item.path), isLive));
   for (const each of all) mustChange(person, each);
   return all;
 }
@@ -42,7 +49,10 @@ export async function mustHaveParent(db: Db, path: string) {
 }
 
 async function findFolder(db: Db, id: string) {
-  const [folder] = await db.select({ path: entry.path }).from(entry).where(and(eq(entry.id, id), eq(entry.kind, "folder"), isLive));
+  const [folder] = await db
+    .select({ path: entry.path })
+    .from(entry)
+    .where(and(eq(entry.id, id), eq(entry.kind, "folder"), isLive));
   if (!folder) throw new Problem("That folder no longer exists. Reload the page.");
   return folder.path;
 }
@@ -121,8 +131,7 @@ async function save(db: Db, person: Person, item: Entry, { edits, next, keep }: 
   if (!isText(item.kind)) throw new Problem("Only text can be edited here.");
   const links = await finder(db);
   const now = Date.now();
-  const isKept =
-    item.draft !== null && (keep || item.draftBy !== person.name || now - (item.draftAt ?? 0) > KEEP_AFTER);
+  const isKept = item.draft !== null && (keep || item.draftBy !== person.name || now - (item.draftAt ?? 0) > KEEP_AFTER);
   const isSame = next === renew(links, item.path, item.source);
   const update = db
     .update(entry)
@@ -135,11 +144,19 @@ async function save(db: Db, person: Person, item: Entry, { edits, next, keep }: 
     })
     .where(isAt(id, edits))
     .returning({ id: entry.id });
-  const written = (await write(db, [...(isKept ? [keepDraft(db, id, edits, { by: item.draftBy ?? "", isDraft: true })] : []), update])).at(-1) ?? [];
+  const written =
+    (await write(db, [...(isKept ? [keepDraft(db, id, edits, { by: item.draftBy ?? "", isDraft: true })] : []), update], undefined, "draftRevision")).at(-1) ??
+    [];
   if (written.length) return { saved: true, edits: edits + 1 };
   const theirs = await find(db, id);
   const other = theirs.draft ?? theirs.source;
-  return { saved: false, text: open(links, path, other), html: await renderVersion(db, path, other), edits: theirs.edits, draftBy: theirs.draftBy ?? theirs.updatedBy };
+  return {
+    saved: false,
+    text: open(links, path, other),
+    html: await renderVersion(db, path, other),
+    edits: theirs.edits,
+    draftBy: theirs.draftBy ?? theirs.updatedBy,
+  };
 }
 
 /**
@@ -161,6 +178,16 @@ export async function setAttribute(platform: Platform, person: Person, { id, nam
     if ((await saveDraft(platform, person, { id, edits, text: document })).saved) return;
   }
   throw new Problem("Someone is changing this right now. Try again.");
+}
+
+export async function setPageMetadata(platform: Platform, person: Person, data: { id: string; edits: number; title: string; description: string }) {
+  const { id, edits, title, description } = data;
+  if (title.length > 200 || description.length > 1000) throw new Problem("Shorten the metadata fields.");
+  const { text } = await read(platform, id);
+  const attributes = text.attributes.filter(([key]) => !isPageMetadata(key));
+  if (title.trim()) attributes.push(["meta.title", toBlock(title.trim())]);
+  if (description.trim()) attributes.push(["meta.description", toBlock(description.trim())]);
+  if (!(await saveDraft(platform, person, { id, edits, text: { ...text, attributes } })).saved) throw new Problem(LATE);
 }
 
 const LATE = "Someone changed this a moment ago. Look at it again first.";
@@ -246,8 +273,7 @@ async function place({ db }: Platform, person: Person, item: Entry, folder: stri
   const links = await finder(db);
   // One statement, however many entries the folder has.
   const list = sql`json_each(${JSON.stringify(moved)})`;
-  const column = (name: string) =>
-    sql`(select value ->> ${sql.raw(`'${name}'`)} from ${list} where value ->> 'id' = ${entry.id})`;
+  const column = (name: string) => sql`(select value ->> ${sql.raw(`'${name}'`)} from ${list} where value ->> 'id' = ${entry.id})`;
   await write(
     db,
     [
@@ -284,17 +310,26 @@ function pinned(db: Db, find: Find<Entry>, { id, path, kind, source, draft, edit
   const next = { source: renew(find, path, source), draft: draft === null ? null : renew(find, path, draft) };
   if (next.source === source && next.draft === draft) return [];
   // Not if someone has saved it in the meantime.
-  return [db.update(entry).set(next).where(and(isAt(id, edits), eq(entry.version, version)))];
+  return [
+    db
+      .update(entry)
+      .set(next)
+      .where(and(isAt(id, edits), eq(entry.version, version))),
+  ];
 }
 
-const sameExtension = (a: string, b: string) =>
-  a.split(".").at(-1)?.toLowerCase() === b.split(".").at(-1)?.toLowerCase();
+const sameExtension = (a: string, b: string) => a.split(".").at(-1)?.toLowerCase() === b.split(".").at(-1)?.toLowerCase();
 
 /** Moves an entry and everything in it to the trash. */
 export async function remove({ db }: Platform, person: Person, id: string) {
   const item = await find(db, id);
   await mustChangeAll(db, person, item);
-  await write(db, [db.update(entry).set({ deletedAt: Date.now() }).where(and(within(item.path), isLive))]);
+  await write(db, [
+    db
+      .update(entry)
+      .set({ deletedAt: Date.now() })
+      .where(and(within(item.path), isLive)),
+  ]);
 }
 
 /** What was deleted, without the contents of deleted folders. */
@@ -306,18 +341,16 @@ export async function trash({ db }: Platform) {
     .orderBy(desc(entry.deletedAt), entry.path);
   const folders = rows.filter(({ path }) => path.endsWith("/"));
   return rows
-    .filter(
-      (row) =>
-        !folders.some(
-          (folder) => folder.id !== row.id && folder.deletedAt === row.deletedAt && row.path.startsWith(folder.path),
-        ),
-    )
+    .filter((row) => !folders.some((folder) => folder.id !== row.id && folder.deletedAt === row.deletedAt && row.path.startsWith(folder.path)))
     .map(({ id, path, deletedAt }) => ({ id, path, deletedAt: deletedAt as number }));
 }
 
 export async function restore({ db }: Platform, person: Person, id: string) {
   if (!canPublish(person.role)) throw new Problem("Ask an editor to restore this.");
-  const [item] = await db.select().from(entry).where(and(eq(entry.id, id), isNotNull(entry.deletedAt)));
+  const [item] = await db
+    .select()
+    .from(entry)
+    .where(and(eq(entry.id, id), isNotNull(entry.deletedAt)));
   if (!item) throw new Problem("This is no longer in the trash.");
   if (item.kind !== "media") await mustHaveParent(db, item.path);
   await write(
@@ -374,11 +407,18 @@ export async function readVersion({ db }: Platform, id: string, version: number)
 /** The domain that search engines should list when the site has several. */
 export async function setDomain({ db }: Platform, person: Person, input: string) {
   if (!canManage(person.role)) throw new Problem("Only owners can do this.");
-  const domain = input.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/$/, "");
+  const domain = input
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/\/$/, "");
   if (domain && !/^([a-z\d-]+\.)+[a-z\d-]+$/.test(domain)) throw new Problem("Write the domain like example.com");
   await write(db, [
     domain
-      ? db.insert(setting).values({ key: "domain", value: domain }).onConflictDoUpdate({ target: setting.key, set: { value: domain } })
+      ? db
+          .insert(setting)
+          .values({ key: "domain", value: domain })
+          .onConflictDoUpdate({ target: setting.key, set: { value: domain } })
       : db.delete(setting).where(eq(setting.key, "domain")),
   ]);
 }
@@ -387,5 +427,36 @@ export async function setDomain({ db }: Platform, person: Person, input: string)
 export async function setFeature({ db }: Platform, person: Person, name: string, state: string) {
   if (!canManage(person.role)) throw new Problem("Only owners can do this.");
   if (!isFeature(name) || !isState(state)) throw new Problem("This feature no longer exists. Reload the page.");
-  await write(db, [db.insert(setting).values({ key: keyOf(name), value: state }).onConflictDoUpdate({ target: setting.key, set: { value: state } })]);
+  await write(db, [
+    db
+      .insert(setting)
+      .values({ key: keyOf(name), value: state })
+      .onConflictDoUpdate({ target: setting.key, set: { value: state } }),
+  ]);
+}
+
+/** Compare a saved revision or the published copy against the latest draft. */
+export async function compareText({ db }: Platform, id: string, version: number) {
+  const item = await find(db, id);
+  if (!isText(item.kind)) throw new Problem("Choose a note or folder.");
+  const lookup = await finder(db);
+  const lines = (source: string) => {
+    const { attributes, content } = open(lookup, item.path, source);
+    return [...attributes.map(([key, value]) => key + " = " + toMarkdown([value])), toMarkdown(content)].join("\n");
+  };
+  return { before: version ? lines(await findVersion(db, id, version)) : item.published ? lines(item.source) : "", after: lines(item.draft ?? item.source) };
+}
+
+export async function setSiteMetadata({ db }: Platform, person: Person, data: import("./metadata.ts").Metadata) {
+  if (!canManage(person.role)) throw new Problem("Only owners can do this.");
+  const { title, description, image } = data;
+  if (title.length > 200 || description.length > 1000 || image.length > 2048) throw new Problem("Shorten the metadata fields.");
+  if (image.trim() && !/^\/(?!\/)[^\\\s]+$/.test(image.trim())) throw new Problem("Use a path on this site, like /cover.png.");
+  const rows = Object.entries({ title, description, image }).map(([field, text]) => ({ key: "meta." + field, value: text.trim() }));
+  await write(db, [
+    db
+      .insert(setting)
+      .values(rows)
+      .onConflictDoUpdate({ target: setting.key, set: { value: sql`excluded.value` } }),
+  ]);
 }

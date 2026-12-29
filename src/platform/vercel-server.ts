@@ -2,6 +2,4 @@
 import { waitUntil } from "@vercel/functions";
 import { createPlatform } from "./serverless.ts";
 
-export const platform = createPlatform(process.env, "vercel", (work) =>
-  waitUntil(work.catch((error) => console.error(error))),
-);
+export const platform = createPlatform(process.env, "vercel", (work) => waitUntil(work.catch((error) => console.error(error))));
