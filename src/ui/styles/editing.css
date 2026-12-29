@@ -137,9 +137,8 @@
 .link-field,
 .sheet,
 .notice {
-  box-shadow:
-    0 0 0 1px var(--strong),
-    3px 3px 0 1px var(--strong);
+  border: 1px solid var(--dim);
+  overflow-wrap: anywhere;
 }
 
 .sheet,
@@ -263,6 +262,7 @@ form.new-attribute input {
 
 /* In the space that the tree leaves before the names. */
 .metadata dt {
+  overflow-wrap: anywhere;
   position: relative;
 }
 
@@ -438,10 +438,6 @@ select {
   flex: 1;
 }
 
-:is(.field, .admin) :is(input, select):focus-visible {
-  outline: 1px solid var(--dim);
-}
-
 .rename-hint,
 .upload-hint {
   display: none;
@@ -454,12 +450,13 @@ select {
 }
 
 .save-status { color: var(--muted); font: inherit; }
+.save-status:is([data-state="offline"], [data-state="unsaved"]) { color: var(--alert); }
 
-.comparison { max-width: min(75ch, 92vw); max-height: 80dvh; color:var(--text); background:var(--page); border:1px solid var(--dim); text-align:left; white-space:normal; }
+dialog.comparison { width: min(75ch, 90vw); }
 .comparison pre { white-space:pre-wrap; overflow-wrap:anywhere; }
 .comparison del { background:light-dark(#ffdedb,#572222); }
 .comparison ins { background:light-dark(#defadb,#20411e); }
-.comparison::backdrop { background:#0006; }
+
 
 /* The editor positions its placeholder at the left edge of the editable box. */
 .writer .content[contenteditable] {
@@ -469,3 +466,7 @@ select {
 @media (max-width: 640px) {
   .writer .content[contenteditable] { margin-left: min(calc(var(--depth) * var(--indent)), 22vw); }
 }
+
+.metadata .own { color: var(--muted); }
+.metadata .own:focus-within { color: var(--strong); }
+.metadata .own dd:hover { color: var(--strong); }
