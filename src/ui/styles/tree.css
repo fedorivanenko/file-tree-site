@@ -173,7 +173,8 @@ a.name {
   padding-left: calc(var(--depth) * var(--indent));
 }
 
-.branch > div > :first-child:not(ul) {
+.branch > div > :first-child:not(ul),
+.branch > div > .outline[hidden]:first-child + .content {
   margin-top: var(--row);
 }
 
