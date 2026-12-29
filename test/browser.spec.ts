@@ -190,3 +190,16 @@ test("keyboard opens a folder, enters it and returns", async ({ page }) => {
   await folder.press("ArrowLeft");
   await expect(folder).toHaveAttribute("aria-expanded", "false");
 });
+
+test("pointer movement does not fetch the full site", async ({ page }) => {
+  const calls: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/_serverFn/")) calls.push(r.url());
+  });
+  await page.goto(origin, { waitUntil: "networkidle" });
+  await page.mouse.move(20, 20);
+  await page.keyboard.press("Tab");
+  await page.locator(notes).click();
+  await expect(page.locator(note)).toBeVisible();
+  expect(calls).toHaveLength(1);
+});

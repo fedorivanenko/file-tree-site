@@ -32,11 +32,11 @@ export function Tree({ loaded }: { loaded: SiteData }) {
   // What is turned off also does nothing in an old address.
   const query = features.search ? place.query : "";
   const full = place.full && canFill(features, place.full) ? place.full : null;
-  const { load: loadRest, failed, retry } = useRest(site, store, query.trim().length >= 2);
+  const { failed, retry } = useRest(site, store, query.trim().length >= 2);
   const search = useSearch(site, query, place.result, listing);
   const children = useMemo(() => Map.groupBy(site.nodes, ({ parent }) => parent), [site]);
 
-  const { type, step, jump, showRow, onClick, revealed, motion, fill } = useTreeNavigation(site, place, search, listing, loadRest);
+  const { type, step, jump, showRow, onClick, revealed, motion, fill } = useTreeNavigation(site, place, search, listing, store.loadBranch);
   const { desk, stop } = useDesk(site, store, place, jump, showRow);
   const mode = useMode(site.isEditing, store, listing, async () => {
     jump();

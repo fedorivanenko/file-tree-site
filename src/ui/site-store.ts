@@ -4,7 +4,7 @@ import { notifyManager, QueryClient, useMutation, useQuery, useQueryClient } fro
 import { useRouter } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { applyPatch, type Patch } from "../content/patch.ts";
-import { getSite, type Result, type SiteData } from "../server/api.ts";
+import { getBranch, getSite, type Result, type SiteData } from "../server/api.ts";
 
 const KEY = ["site"];
 /** Changes run one after the other, so that each starts from what the last one did. */
@@ -31,6 +31,7 @@ export type Store = {
   change: <T>(request: (now: SiteData) => Promise<Result<{ value: T; patch: Patch }>>) => Promise<Result<T>>;
   /** Reads everything again. Throws if the site can't be reached. */
   reload: () => Promise<void>;
+  loadBranch: (url: string) => Promise<boolean>;
 };
 
 /** `loaded` is what the page was opened with. */
@@ -48,6 +49,21 @@ export function useSite(loaded: SiteData): { site: SiteData; store: Store } {
     return {
       now,
       reload: () => inTurn(read),
+      loadBranch: (url) =>
+        inTurn(async () => {
+          const before = now();
+          if (!before.isPartial || before.loadedUrls?.includes(url)) return true;
+          const branch = await getBranch({ data: { url } });
+          const received = new Map(branch.map((node) => [node.url, node]));
+          if (!received.has(url) || branch.some((node) => !before.nodes.some((old) => old.url === node.url && old.id === node.id))) return false;
+          if (!before.viewer)
+            cache.setQueryData<SiteData>(KEY, {
+              ...before,
+              loadedUrls: [...(before.loadedUrls ?? []), ...received.keys()],
+              nodes: before.nodes.map((old) => received.get(old.url) ?? old),
+            });
+          return true;
+        }),
       change: (request) =>
         inTurn(async () => {
           const result = await request(now());

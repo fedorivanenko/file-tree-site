@@ -13,7 +13,7 @@ export function useTreeNavigation(
   place: Place,
   search: ReturnType<typeof useSearch>,
   listing: RefObject<HTMLUListElement | null>,
-  loadRest: () => Promise<boolean>,
+  loadBranch: (url: string) => Promise<boolean>,
 ) {
   const { features } = site;
   const { urls, open, go } = place;
@@ -68,7 +68,9 @@ export function useTreeNavigation(
   /** Does what needs the text of an entry. If that can't be loaded, the browser opens the page instead. */
   const withText = (url: string, next: () => void) => {
     if (!site.isPartial) return next();
-    loadRest().then((isLoaded) => (isLoaded ? next() : window.location.assign(url)));
+    loadBranch(url)
+      .catch(() => false)
+      .then((isLoaded) => (isLoaded ? next() : window.location.assign(url)));
   };
 
   const onClick = (event: MouseEvent) => {

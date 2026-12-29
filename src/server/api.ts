@@ -63,7 +63,15 @@ export const getSite = createServerFn({ method: "GET" }).handler(async () => {
 });
 
 /** With `isPartial`, only the texts that were open when the page was asked for; see ui/deferred-content.ts. */
-export type SiteData = Awaited<ReturnType<typeof getSite>> & { isPartial?: boolean };
+export type SiteData = Awaited<ReturnType<typeof getSite>> & { isPartial?: boolean; loadedUrls?: string[] };
+
+/** Only public nodes may be hydrated into a visitor's partial tree. */
+export const getBranch = createServerFn({ method: "GET" })
+  .validator(fields({ url: "string" }))
+  .handler(async ({ data }) => {
+    const site = await loadSite(platform.db, "public");
+    return site.nodes.filter((node) => node.kind !== "file" && data.url.startsWith(node.url));
+  });
 
 const post = createServerFn({ method: "POST" });
 
