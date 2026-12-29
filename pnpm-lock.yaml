@@ -251,6 +251,9 @@ importers:
       '@cloudflare/workers-types':
         specifier: ^5.20261217.1
         version: 5.20261217.1
+      '@fontsource/jetbrains-mono':
+        specifier: ^6.0.1
+        version: 6.0.1
       '@playwright/test':
         specifier: ^1.66.1
         version: 1.66.1
@@ -950,6 +953,9 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource/jetbrains-mono@6.0.1':
+    resolution: {integrity: sha512-MDLianKJH5ftjBiobI6ZkzSiAbdjudgtSSw2EcNQcktx0mAYdhfcVa1fQIE91Fd0Ii9BU7kYCO1LlPbAZr6PKQ==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -3296,6 +3302,8 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@fontsource/jetbrains-mono@6.0.1': {}
 
   '@img/colour@1.1.0': {}
 

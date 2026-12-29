@@ -6,7 +6,6 @@ import { baseOf } from "../content/paths.ts";
 import type { Result } from "../server/api.ts";
 import { useAction } from "./action.ts";
 import type { Desk } from "./editor-session.ts";
-import { Icon } from "./icon.tsx";
 import { Problem } from "./problem.tsx";
 
 /** The page has the new value by the time this answers. */
@@ -164,7 +163,7 @@ export function RemoveAttribute({ name, onRemove }: { name: string; onRemove: ()
   return (
     <>
       <button type="button" className="remove" disabled={busy} aria-label={`Delete ${name}`} title={`Delete ${name}`} onClick={() => run(onRemove)}>
-        <Icon name="remove" />
+        [-]
       </button>
       {problem && <Problem text={problem} />}
     </>

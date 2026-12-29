@@ -55,13 +55,8 @@ export function useSite(loaded: SiteData): { site: SiteData; store: Store } {
           const before = now();
           if (before.viewer || before.indexed || !before.isPartial) return;
           const index = new Map((await getIndex()).map(({ id, passages }) => [id, passages]));
-          if (before.nodes.length !== index.size || before.nodes.some((node) => !index.has(node.id))) {
-            await read();
-            const fresh = now();
-            if (fresh.viewer) return;
-            cache.setQueryData<SiteData>(KEY, { ...fresh, indexed: true, nodes: fresh.nodes.map((node) => ({ ...node, passages: index.get(node.id) })) });
-            return;
-          }
+          // A complete refresh already carries the current passages. Never overlay the older index.
+          if (before.nodes.length !== index.size || before.nodes.some((node) => !index.has(node.id))) return read();
           cache.setQueryData<SiteData>(KEY, { ...before, indexed: true, nodes: before.nodes.map((node) => ({ ...node, passages: index.get(node.id) })) });
         }),
       loadBranch: (url) =>

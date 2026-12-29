@@ -21,7 +21,7 @@ export function withoutRest(site: SiteData, { pathname, searchStr }: Location): 
   };
 }
 
-/** `isNeeded` loads the rest right away. The function answers whether everything is there. */
+/** Only a complete search term needs the public text index. */
 export function useRest({ isPartial }: SiteData, store: Store, isNeeded: boolean) {
   const [failed, setFailed] = useState(false);
   const loading = useRef<Promise<boolean> | null>(null);
@@ -43,5 +43,5 @@ export function useRest({ isPartial }: SiteData, store: Store, isNeeded: boolean
     loading.current = null;
     return load();
   };
-  return { load, failed: isPartial && failed, retry };
+  return { failed: isPartial && failed, retry };
 }
