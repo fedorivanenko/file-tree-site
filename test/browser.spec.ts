@@ -232,6 +232,19 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   const search = page.getByLabel("Search", { exact: true });
   await expect(row.locator("[data-search-editor] [data-search-body][contenteditable]")).toBeAttached();
   if (test.info().project.name === "chromium") await visual(page, "editor");
+  const viewport = page.viewportSize()!;
+  const actions = row.getByRole("button", { name: /Actions for how-it-works/ });
+  for (const width of [375, 641, 1100]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(actions).toBeAttached();
+    const fits = await actions.evaluate((button) => {
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      return range.getClientRects().length === 1 && range.getBoundingClientRect().right <= window.innerWidth + 1;
+    });
+    expect(fits, `Menu trigger at ${width}px`).toBe(true);
+  }
+  await page.setViewportSize(viewport);
   await search.fill("restored");
   await expect(row.locator(".match")).toContainText("restored");
   await search.press("Escape");

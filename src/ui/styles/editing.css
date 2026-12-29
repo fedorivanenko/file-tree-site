@@ -227,6 +227,7 @@
 }
 
 .actions > button {
+  white-space: nowrap;
   display: block; /* or the line it sits on makes the row taller */
   color: var(--muted);
 }
