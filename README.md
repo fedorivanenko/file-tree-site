@@ -133,17 +133,17 @@ Keep a private copy of `sites/` so you can deploy from another computer. The sit
 
 ## Edit with Agents
 
-The site exposes an MCP server at `/mcp`. Add `https://your-site/mcp` as a custom connector in Claude, or use Claude Code:
+The site exposes an MCP server at `/mcp`. Add it to your agent as a remote MCP server:
 
-```sh
-claude mcp add --transport http my-site https://your-site/mcp
+```text
+https://your-site/mcp
 ```
 
-Then use `/mcp` in Claude Code to connect your account.
+Your agent then sends you to the site to log in and approve the connection.
 
-Agents read and write Markdown. The site converts it to Portable Text and preserves blocks that haven't changed. An agent can search and read content, including drafts, and write drafts, but it can't publish, or move or delete public content. Its edits are attributed to your account as `Your name (Claude)`.
+Agents read and write Markdown. The site converts it to Portable Text and preserves blocks that haven't changed. An agent can search and read content, including drafts, and write drafts, but it can't publish, or move or delete public content. Its edits are attributed to your account and marked in the history as made through an agent.
 
-Each user authorizes their own connection and can revoke it from the admin page. Only apps from claude.ai are trusted by default. Additional client metadata hosts must be explicitly allowed in `src/auth/apps.ts`. Connections require HTTPS except on localhost.
+Each user authorizes their own connection and can revoke it from the admin page. Only client metadata hosts listed in `TRUSTED` in `src/auth/apps.ts` can connect, so add your agent's host there if it isn't included. The agent must support Client ID Metadata Documents. Connections require HTTPS except on localhost.
 
 ## Managing content and backups
 
