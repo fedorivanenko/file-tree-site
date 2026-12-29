@@ -1,3 +1,4 @@
+import { dragSource, dropFolder } from "./organize.ts";
 import { Outline } from "./outline.tsx";
 // One entry of the tree: its row, and what is inside once it is open.
 import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -147,7 +148,7 @@ export function Row({ node }: { node: Node }) {
   );
   // The row does the same for a plain click. The link is for new tabs, crawlers and pages without scripts.
   const link = (
-    <a data-search-title="" className="name" href={node.url} aria-expanded={view.open.has(node.url) || view.revealed.has(node.url)} draggable={false}>
+    <a data-search-title="" className="name" href={node.url} aria-expanded={view.open.has(node.url) || view.revealed.has(node.url)} {...dragSource(desk, node)}>
       {node.name}
     </a>
   );
@@ -161,7 +162,7 @@ export function Row({ node }: { node: Node }) {
               <NameField node={node} desk={desk} isStarted />
             </span>
           ) : (
-            <a className="entry" href={node.url}>
+            <a className="entry" href={node.url} {...dragSource(desk, node)}>
               <Icon name={iconOf(node)} />
               {name}
             </a>
@@ -170,7 +171,7 @@ export function Row({ node }: { node: Node }) {
         </div>
       ) : (
         <Details node={node} view={view}>
-          <span data-toggle="" data-search-row="" className="row">
+          <span {...dropFolder(desk, node)} data-toggle="" data-search-row="" className="row">
             <span className="entry">
               {node.kind === "folder" ? (
                 <>

@@ -1,6 +1,7 @@
 import { SyncNotice } from "./sync-notice.tsx";
 import { DraftList } from "./draft-list.tsx";
 import { TreeTools } from "./tree-tools.tsx";
+import { dropFolder } from "./organize.ts";
 import { Feedback } from "./feedback.tsx";
 import { useTreeKeys } from "./tree-keys.ts";
 import { useEffect, useMemo, useRef } from "react";
@@ -113,7 +114,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
             ))}
           </datalist>
         )}
-        <div className="root">
+        <div className="root" {...dropFolder(desk, root)}>
           {desk && root.state && <Status node={root} desk={desk} />}
           {desk && root.state && <Menu node={root} desk={desk} />}
           <Text node={root} desk={desk} isOpen className="prose intro" />
