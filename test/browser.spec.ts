@@ -231,6 +231,11 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   const row = page.locator('li[data-url="/notes/how-it-works/"]');
   const search = page.getByLabel("Search", { exact: true });
   await expect(row.locator("[data-search-editor] [data-search-body][contenteditable]")).toBeAttached();
+  const folder = page.locator('li[data-url="/notes/"]');
+  const prompt = folder.getByText("[+ description]", { exact: true }).first();
+  await expect(prompt).toBeVisible();
+  const label = folder.locator("dt").first();
+  expect(Math.abs((await prompt.boundingBox())!.x - (await label.boundingBox())!.x)).toBeLessThan(2);
   if (test.info().project.name === "chromium") await visual(page, "editor");
   const toolbar = page.getByRole("complementary", { name: "Site tools" });
   await expect(toolbar.getByRole("button", { name: "preview", exact: true })).toBeVisible();

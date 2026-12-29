@@ -449,3 +449,12 @@ select {
 .comparison del { background:light-dark(#ffdedb,#572222); }
 .comparison ins { background:light-dark(#defadb,#20411e); }
 .comparison::backdrop { background:#0006; }
+
+/* The editor positions its placeholder at the left edge of the editable box. */
+.writer .content[contenteditable] {
+  margin-left: calc(var(--depth) * var(--indent));
+  padding-left: 0;
+}
+@media (max-width: 640px) {
+  .writer .content[contenteditable] { margin-left: min(calc(var(--depth) * var(--indent)), 22vw); }
+}

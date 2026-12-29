@@ -256,7 +256,7 @@ function Rich({ body, node, desk, className, onWrite, save, children }: RichProp
           <PortableTextEditable
             data-search-body={isReady ? "" : undefined}
             className={className}
-            renderPlaceholder={() => <span className="empty">text</span>}
+            renderPlaceholder={() => <span className="empty">{node.kind === "folder" ? "[+ description]" : "text"}</span>}
             aria-label={`Text of ${node.name || "the front page"}`}
             spellCheck
           />

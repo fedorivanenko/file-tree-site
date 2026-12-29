@@ -55,7 +55,12 @@ export function Text({ node, desk, isOpen, className }: { node: Node; desk: Desk
   if (desk && own && desk.panels.isOpen("history", node)) return <History node={own} desk={desk} />;
   if (!node.html && text === null) return null;
   const rendered = (
-    <div data-search-body="" className={className} data-placeholder={node.html ? undefined : "text"} dangerouslySetInnerHTML={{ __html: node.html }} />
+    <div
+      data-search-body=""
+      className={className}
+      data-placeholder={node.html ? undefined : node.kind === "folder" ? "[+ description]" : "text"}
+      dangerouslySetInnerHTML={{ __html: node.html }}
+    />
   );
   if (!desk || !own || text === null || !isLive)
     return !desk && isOpen && node.kind === "note" ? (
