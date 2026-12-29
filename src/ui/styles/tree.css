@@ -1,7 +1,7 @@
 /* Tree */
 
 .listing,
-details > div > ul {
+.branch > div > ul {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -19,7 +19,7 @@ details > div > ul {
   background: var(--panel);
 }
 
-summary.row {
+[data-toggle].row {
   cursor: pointer;
 }
 
@@ -44,8 +44,8 @@ a.name {
   fill: currentColor;
 }
 
-details[open]:not([data-closing]) > summary .closed,
-details:is(:not([open]), [data-closing]) > summary .opened {
+.branch[data-open]:not([data-closing]) > [data-toggle] .closed,
+.branch:is(:not([data-open]), [data-closing]) > [data-toggle] .opened {
   display: none;
 }
 
@@ -118,7 +118,7 @@ details:is(:not([open]), [data-closing]) > summary .opened {
 }
 
 [data-searching] li:not([data-current]) > .row,
-[data-searching] li:not([data-current]) > details > .row {
+[data-searching] li:not([data-current]) > .branch > .row {
   &,
   .entry {
     color: var(--dim);
@@ -126,7 +126,7 @@ details:is(:not([open]), [data-closing]) > summary .opened {
 }
 
 [data-current] > .row,
-[data-current] > details > .row {
+[data-current] > .branch > .row {
   background: var(--panel);
 }
 
@@ -140,12 +140,12 @@ details:is(:not([open]), [data-closing]) > summary .opened {
 }
 
 /* The full text is already in view. */
-details[open]:not([data-revealed]) > summary .match {
+.branch[data-open]:not([data-revealed]) > [data-toggle] .match {
   display: none;
 }
 
 /* Opened by a search only to show what is inside. */
-details[data-revealed] > div > :not(ul) {
+.branch[data-revealed] > div > :not(ul) {
   display: none;
 }
 
@@ -162,7 +162,7 @@ details[data-revealed] > div > :not(ul) {
 /* Inside an open entry: blocks are separated by one empty line. */
 
 /* Keeps margins inside, so the height can be animated. */
-details > div {
+.branch > div {
   display: flow-root;
 }
 
@@ -173,7 +173,8 @@ details > div {
   padding-left: calc(var(--depth) * var(--indent));
 }
 
-details > div > :first-child:not(ul) {
+.branch > div > :first-child:not(ul),
+.branch > div > .outline[hidden]:first-child + .content {
   margin-top: var(--row);
 }
 
@@ -193,15 +194,15 @@ details > div > :first-child:not(ul) {
 
 /* Lines from an open folder to what is in it. They start under the middle of its icon. */
 [data-features~="lines"] {
-  details > div > ul > li,
-  details > div:has(> ul) > :not(ul) {
+  .branch > div > ul > li,
+  .branch > div:has(> ul) > :not(ul) {
     position: relative;
   }
 
   /* Down along everything that is inside, and beside the summary when that has its own line. */
-  details > div > ul > li::after,
-  details > div:has(> ul) > :not(ul)::after,
-  li:has(> details[open] > div > ul) > details > .row::after {
+  .branch > div > ul > li::after,
+  .branch > div:has(> ul) > :not(ul)::after,
+  li:has(> .branch[data-open] > div > ul) > .branch > .row::after {
     position: absolute;
     top: 0;
     bottom: 0;
@@ -212,24 +213,24 @@ details > div > :first-child:not(ul) {
   }
 
   /* Over the empty lines around a text. */
-  details > div:has(> ul) > :not(ul)::after {
+  .branch > div:has(> ul) > :not(ul)::after {
     top: calc(var(--row) * -1);
     bottom: calc(var(--row) * -1);
   }
 
-  li:has(> details[open] > div > ul) > details > .row::after {
+  li:has(> .branch[data-open] > div > ul) > .branch > .row::after {
     top: calc(var(--middle) + var(--row) / 2);
     left: calc(var(--depth) * var(--indent) + 1ch);
   }
 
-  details > div > ul > li:last-child::after {
+  .branch > div > ul > li:last-child::after {
     bottom: auto;
     height: var(--middle);
   }
 
   /* Across to the icon of each entry. */
-  details > div > ul > li > .row::before,
-  details > div > ul > li > details > .row::before {
+  .branch > div > ul > li > .row::before,
+  .branch > div > ul > li > .branch > .row::before {
     position: absolute;
     top: var(--middle);
     left: calc((var(--depth) - 1) * var(--indent) + 1ch);
@@ -244,7 +245,15 @@ details > div > :first-child:not(ul) {
   min-width: 0;
 }
 
-#shortcuts {
+#shortcuts, #account-tools, dialog.menu {
+  position: fixed;
+  inset: 0;
+  max-height: 85dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: left;
+  font: inherit;
   width: min(52ch, 90vw);
   margin: auto;
   padding: var(--row) 2ch;
@@ -253,10 +262,60 @@ details > div > :first-child:not(ul) {
   color: var(--text);
 }
 
+#shortcuts::backdrop, #account-tools::backdrop, dialog.menu::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.menu > :is(strong, span, button), #account-tools > button {
+  display: block;
+  text-align: left;
+}
+.menu > strong, .menu > .immediate, #account-tools > p { margin-bottom: var(--row); }
+.menu > button[style] { padding-left: min(calc(var(--depth) * 2ch), 50%); }
+.menu > .dismiss { margin-top: var(--row); }
+
 #shortcuts button {
   width: auto;
 }
 
 #shortcuts p {
   margin: var(--row) 0;
+}
+
+.branch:not([data-open]) > div { display: none; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+}
+
+.results { margin-bottom:var(--row); }
+.results ol { max-height:35dvh; overflow:auto; }
+.results button { text-align:left; overflow-wrap:anywhere; }
+.results [aria-current] { background:var(--panel); }
+.results summary { cursor:pointer; }
+
+.row > *, .entry > *, .metadata dd, .prose { min-width:0; overflow-wrap:anywhere; }
+.entry, .content, .metadata, .original, .match { max-width:100%; }
+@media (max-width: 640px) {
+  .entry,.content,.metadata,.original,.match { padding-left:min(calc(var(--depth) * var(--indent)), 22vw); }
+}
+
+.entry-skeleton {
+  display: grid;
+  gap: 0.65em;
+  margin: 0.75em 0 1em min(calc((var(--depth) + 1) * var(--indent)), 22vw);
+  max-width: 48ch;
+  color: var(--muted);
+  opacity: 0.25;
+}
+.entry-skeleton::before, .entry-skeleton::after {
+  content: "";
+  height: 0.65em;
+  background: currentColor;
+  border-radius: 2px;
+}
+.entry-skeleton::after { width: 64%; }
+@media (prefers-reduced-motion: no-preference) {
+  .entry-skeleton { animation: loading-entry 900ms ease-in-out 120ms infinite alternate; }
+  @keyframes loading-entry { from { opacity: 0.25; } to { opacity: 0.12; } }
 }

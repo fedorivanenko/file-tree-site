@@ -1,3 +1,4 @@
+import { template } from "./template.ts";
 import { canManage } from "../auth/roles.ts";
 import type { SiteData } from "../server/api.ts";
 import { logOut } from "./login.ts";
@@ -10,16 +11,8 @@ type Props = {
   onSwitch: () => void;
 };
 
-/**
- * Floats over the page and is not part of it, so a preview is the page that
- * visitors get. It is the same in both modes, so that nothing in it moves.
- */
 export function Toolbar({ viewer, isPreview, busy, problem, onSwitch }: Props) {
-  const mode = (label: string, isOn: boolean) => (
-    <button type="button" aria-pressed={isOn} disabled={busy} onClick={isOn ? undefined : onSwitch} title="Cmd+E or Ctrl+E">
-      {label}
-    </button>
-  );
+  const action = isPreview ? "edit" : "preview";
   return (
     <aside className="toolbar" data-tool="" aria-label="Site tools">
       {problem && (
@@ -28,21 +21,33 @@ export function Toolbar({ viewer, isPreview, busy, problem, onSwitch }: Props) {
         </p>
       )}
       <div>
-        {/* biome-ignore lint/a11y/useSemanticElements: a fieldset is for forms */}
-        <span className="switch" role="group" aria-label="Mode">
-          {mode("edit", !isPreview)}
-          {mode("preview", isPreview)}
-        </span>
-        <span className="person">
-          {viewer.name} ({viewer.role})
-        </span>
+        <button
+          type="button"
+          aria-label={action}
+          disabled={busy}
+          onClick={onSwitch}
+          title={`Cmd+${template.keys.edit.toUpperCase()} or Ctrl+${template.keys.edit.toUpperCase()}`}
+        >
+          [{action}]
+        </button>
         <a href="/admin" title={canManage(viewer.role) ? "People, apps and trash" : "Apps and trash"}>
           [{canManage(viewer.role) ? "admin" : "trash"}]
         </a>
+        <button type="button" popoverTarget="account-tools" aria-label="Account" title="Account">
+          […]
+        </button>
+      </div>
+      <section id="account-tools" popover="auto" aria-label="Account">
+        <p>
+          <strong>{viewer.name}</strong> ({viewer.role})
+        </p>
         <button type="button" onClick={logOut}>
           [log out]
         </button>
-      </div>
+        <button type="button" popoverTarget="account-tools" popoverTargetAction="hide">
+          [close]
+        </button>
+      </section>
     </aside>
   );
 }

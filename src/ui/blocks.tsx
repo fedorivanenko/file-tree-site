@@ -39,6 +39,7 @@ function Media({ node, path, selected }: Pick<BlockObjectRenderProps, "node" | "
       {PAGE.test(url) ? (
         <Page src={src} alt={alt} onResize={selected ? onResize : undefined} />
       ) : VIDEO.test(url) ? (
+        // biome-ignore lint/a11y/useMediaCaption: editor preview of a user file without a caption track
         <video src={url} aria-label={alt} controls playsInline preload="metadata" />
       ) : (
         <img src={url} alt={alt} draggable={false} />
@@ -108,7 +109,7 @@ function Code({ node, path }: Pick<BlockObjectRenderProps, "node" | "path">) {
 function Link({ href, children }: { href: string; children: ReactNode }) {
   const { resolve } = useContext(Tools) as Tools;
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: the address is also in the field below the link
+    // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: the address is also in the field below the link
     <span
       className="link"
       title="Cmd or Ctrl+click opens it"

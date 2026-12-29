@@ -2,8 +2,9 @@
 // the words appear at once. Matches by meaning are added after them when the
 // server answers; without it, search still works.
 import { type RefObject, useEffect, useMemo, useState } from "react";
+import { textOf } from "../content/document.ts";
 import type { Site } from "../content/tree.ts";
-import { useSearchEntries, useHighlight } from "./search-view.ts";
+import { useHighlight } from "./search-view.ts";
 import { find, type Match, rank } from "./rank.ts";
 
 /** How long typing has to pause before the server is asked. */
@@ -24,7 +25,19 @@ type Related = { query: string; found: { url: string; text: string }[] };
 export function useSearch(site: Site, query: string, result: number, listing: RefObject<HTMLElement | null>) {
   const text = query.trim();
   const searching = text.length >= 2;
-  const items = useSearchEntries(listing, site, searching);
+  const items = useMemo(
+    () =>
+      searching
+        ? site.nodes.map((node) => ({
+            url: node.url,
+            title: node.name + " " + node.summary,
+            passages: node.state?.text
+              ? [...node.state.text.attributes.map(([key, value]) => key + " " + textOf(value)), ...node.state.text.content.map(textOf)]
+              : (node.passages ?? []),
+          }))
+        : [],
+    [site, searching],
+  );
   const [related, setRelated] = useState<Related | null>(null);
 
   useEffect(() => {
@@ -68,6 +81,14 @@ export function useSearch(site: Site, query: string, result: number, listing: Re
   const item = match && items.find(({ url }) => url === match.url);
   const line = item && match.passage !== -1 ? excerpt(item.passages[match.passage] ?? "", match.words) : null;
 
-  useHighlight(item, match);
-  return { searching, isComplete, count: results.length, index, current: match?.url, line };
+  useHighlight(listing, item, match);
+  const overview = useMemo(() => {
+    const byUrl = new Map(items.map((item) => [item.url, item]));
+    return results.map(({ url, passage, words }) => {
+      const item = byUrl.get(url);
+      const sample = item?.passages[passage] ?? item?.title ?? "";
+      return { url, sample: excerpt(sample, words).slice(0, 120) };
+    });
+  }, [items, results]);
+  return { overview, searching, isComplete, count: results.length, index, current: match?.url, line };
 }

@@ -1,12 +1,35 @@
 {
-  "files": { "includes": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts", "cli/**/*.ts", "*.ts", "!!src/routeTree.gen.ts", "!!src/server/preview-font.ts"] },
-  "formatter": { "enabled": true, "indentStyle": "space", "lineWidth": 160 },
+  "files": {
+    "includes": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts", "cli/**/*.ts", "*.ts", "!!src/routeTree.gen.ts", "!!src/server/preview-font.ts"]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "lineWidth": 160
+  },
   "linter": {
     "enabled": true,
     "rules": {
       "preset": "none",
-      "correctness": { "noUnreachable": "error", "noUnusedImports": "error", "noUnusedVariables": "error" },
-      "suspicious": { "noDoubleEquals": "off", "noDebugger": "error", "noDuplicateObjectKeys": "error" }
+      "correctness": {
+        "noUnreachable": "error",
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error",
+        "useExhaustiveDependencies": "error"
+      },
+      "suspicious": {
+        "noDoubleEquals": "off",
+        "noDebugger": "error",
+        "noDuplicateObjectKeys": "error",
+        "noDocumentCookie": "error"
+      },
+      "a11y": {
+        "noAutofocus": "error",
+        "noStaticElementInteractions": "error",
+        "useKeyWithClickEvents": "error",
+        "useMediaCaption": "error",
+        "useSemanticElements": "error"
+      }
     }
   },
   "overrides": [

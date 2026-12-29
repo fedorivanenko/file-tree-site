@@ -1,3 +1,4 @@
+import { Outline } from "./outline.tsx";
 // One note, image, video or HTML file that fills the window. What it is stands in the address.
 import { useLayoutEffect, useRef } from "react";
 import { baseOf, isMedium, nameOf, PAGE, VIDEO } from "../content/paths.ts";
@@ -52,6 +53,7 @@ export function Full({ url, node, onClose }: { url: string; node?: Node; onClose
       {!isMedium(url) ? (
         <article>
           {node && <Metadata node={node} />}
+          {node?.kind === "note" && <Outline key={node.html} />}
           {node && <div className="content prose" dangerouslySetInnerHTML={{ __html: node.html }} />}
         </article>
       ) : VIDEO.test(url) ? (

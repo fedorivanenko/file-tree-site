@@ -283,6 +283,24 @@ async function reusePage(platform: Platform, request: Request, renderPage: Rende
 const TEMPORARY = /\.(workers\.dev|vercel\.app|netlify\.app|up\.railway\.app)$/;
 
 export async function handle(platform: Platform, request: Request, renderPage: RenderPage) {
+  const requestId = crypto.randomUUID();
+  const start = performance.now();
+  try {
+    const response = await respond(platform, request, renderPage);
+    const headers = new Headers(response.headers);
+    headers.set("x-request-id", requestId);
+    if (platform.metrics) {
+      const ms = Math.round(performance.now() - start);
+      headers.set("server-timing", "app;dur=" + ms);
+      console.info(JSON.stringify({ event: "request", requestId, method: request.method, status: response.status, ms }));
+    }
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  } catch (error) {
+    console.error(JSON.stringify({ event: "request_failed", requestId, kind: error instanceof Error ? error.name : "unknown" }));
+    throw error;
+  }
+}
+async function respond(platform: Platform, request: Request, renderPage: RenderPage) {
   const url = new URL(request.url);
   const isPublic = platform.https && !isLocal(url.hostname);
   if (isPublic && url.protocol === "http:") return toHttps(request, url);
