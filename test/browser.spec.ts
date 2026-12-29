@@ -72,21 +72,6 @@ test("exact search reveals a matching passage", async ({ page }) => {
   await expect(page.locator(".match")).toContainText("restored");
 });
 
-test("save and resume a deep reading position", async ({ page }) => {
-  await page.goto(origin + "/notes/how-it-works/", { waitUntil: "networkidle" });
-  const tools = page.locator(".tree-tools summary");
-  await tools.click();
-  await page.getByRole("button", { name: /save place/ }).click();
-  await page.getByRole("button", { name: /collapse all/ }).click();
-  await expect(page.locator(note)).toBeHidden();
-  await page.getByRole("button", { name: /resume/ }).click();
-  await expect(page).toHaveURL(/how-it-works\/$/);
-  await expect(page.locator(note)).toBeVisible();
-  await tools.click();
-  await page.getByRole("button", { name: /forget/ }).click();
-  await expect(page.getByRole("button", { name: /resume/ })).toHaveCount(0);
-});
-
 test("select an excerpt and open its text from the compact results", async ({ page }) => {
   await page.goto(origin);
   const input = page.getByLabel("Search", { exact: true });

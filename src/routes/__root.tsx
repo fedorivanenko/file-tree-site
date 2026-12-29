@@ -28,7 +28,7 @@ function Document({ children }: { children: ReactNode }) {
         <script nonce={ssr?.nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: applyTheme }} />
         <HeadContent />
         <noscript>
-          <style>{".search, .theme, .tree-tools { display: none; }"}</style>
+          <style>{".search, .theme { display: none; }"}</style>
         </noscript>
       </head>
       <body>

@@ -1,7 +1,6 @@
 import { labels as copyLabels } from "./labels.ts";
 import { SyncNotice } from "./sync-notice.tsx";
 import { DraftList } from "./draft-list.tsx";
-import { TreeTools } from "./tree-tools.tsx";
 import { dropFolder } from "./organize.ts";
 import { Feedback } from "./feedback.tsx";
 import { template } from "./template.ts";
@@ -214,7 +213,6 @@ export function Tree({ loaded }: { loaded: SiteData }) {
         )}
         {search.searching && !search.count && search.isComplete && (!site.isPartial || site.indexed) && <p>{copyLabels.hint}</p>}
         {!site.nodes.length && <p>{desk ? "Use [+ file] to create your first note. End a name with / to create a folder." : copyLabels.first}</p>}
-        <TreeTools site={site} store={store} place={place} />
         <View value={view}>
           <ul aria-busy={pending > 0 || undefined} ref={listing} className="listing" aria-label="Contents of /" data-searching={search.searching || undefined}>
             {children.get("/")?.map((node) => (
