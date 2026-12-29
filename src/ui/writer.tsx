@@ -4,7 +4,8 @@ import { EditorProvider, type Editor, type Path, PortableTextEditable } from "@p
 import { defineBehavior, effect } from "@portabletext/editor/behaviors";
 import { BehaviorPlugin, EditorRefPlugin, EventListenerPlugin, NodePlugin } from "@portabletext/editor/plugins";
 import { getFocusTextBlock } from "@portabletext/editor/selectors";
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ReportSave } from "./status.tsx";
+import { type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Block, type Document, isBlank, textOf, splitTitle } from "../content/document.ts";
 import { IMAGE, MEDIA } from "../content/paths.ts";
 import { definition } from "../content/schema.ts";
@@ -31,6 +32,11 @@ export default function Writer({ node, text, desk, className, children }: Props)
   const draft = useDraft(node, text, desk.commands.saveBody, desk.viewer.id);
   const { conflict, start } = draft;
   useSaver(desk, draft.save);
+  const report = useContext(ReportSave);
+  useLayoutEffect(() => {
+    report(draft.status);
+    return () => report(null);
+  }, [report, draft.status]);
 
   if (draft.recovery)
     return (
@@ -79,11 +85,6 @@ export default function Writer({ node, text, desk, className, children }: Props)
       <Rich key={start.round} body={start.body} {...{ node, desk, className }} onWrite={draft.write} save={draft.save}>
         {children}
       </Rich>
-      {draft.status && (
-        <small role="status" className="save-status">
-          {draft.status}
-        </small>
-      )}
       {draft.storageError && draft.status && draft.status !== "saved" && <span role="alert">Local recovery unavailable. Keep this tab open until saved.</span>}
       {draft.problem && <Notice>{<Problem text={draft.problem} />}</Notice>}
     </div>
@@ -256,7 +257,7 @@ function Rich({ body, node, desk, className, onWrite, save, children }: RichProp
           <PortableTextEditable
             data-search-body={isReady ? "" : undefined}
             className={className}
-            renderPlaceholder={() => <span className="empty">text</span>}
+            renderPlaceholder={() => <span className="empty">{node.kind === "folder" ? "[+ description]" : "text"}</span>}
             aria-label={`Text of ${node.name || "the front page"}`}
             spellCheck
           />

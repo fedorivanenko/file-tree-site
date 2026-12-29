@@ -173,7 +173,8 @@ a.name {
   padding-left: calc(var(--depth) * var(--indent));
 }
 
-.branch > div > :first-child:not(ul) {
+.branch > div > :first-child:not(ul),
+.branch > div > .outline[hidden]:first-child + .content {
   margin-top: var(--row);
 }
 
@@ -244,7 +245,15 @@ a.name {
   min-width: 0;
 }
 
-#shortcuts {
+#shortcuts, #account-tools, dialog.menu {
+  position: fixed;
+  inset: 0;
+  max-height: 85dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: left;
+  font: inherit;
   width: min(52ch, 90vw);
   margin: auto;
   padding: var(--row) 2ch;
@@ -252,6 +261,18 @@ a.name {
   background: var(--page);
   color: var(--text);
 }
+
+#shortcuts::backdrop, #account-tools::backdrop, dialog.menu::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.menu > :is(strong, span, button), #account-tools > button {
+  display: block;
+  text-align: left;
+}
+.menu > strong, .menu > .immediate, #account-tools > p { margin-bottom: var(--row); }
+.menu > button[style] { padding-left: min(calc(var(--depth) * 2ch), 50%); }
+.menu > .dismiss { margin-top: var(--row); }
 
 #shortcuts button {
   width: auto;
@@ -273,17 +294,28 @@ a.name {
 .results [aria-current] { background:var(--panel); }
 .results summary { cursor:pointer; }
 
-.tree-tools { margin-bottom:var(--row); }
-.tree-tools button { color:var(--muted); overflow-wrap:anywhere; text-align:left; }
 .row > *, .entry > *, .metadata dd, .prose { min-width:0; overflow-wrap:anywhere; }
 .entry, .content, .metadata, .original, .match { max-width:100%; }
 @media (max-width: 640px) {
   .entry,.content,.metadata,.original,.match { padding-left:min(calc(var(--depth) * var(--indent)), 22vw); }
-  .tree-tools button { min-height:2.75rem; }
 }
 
-.tree-tools { display:flex; flex-wrap:wrap; gap:0 2ch; color:var(--muted); }
-.tree-tools summary { cursor:pointer; }
-.tree-tools details[open] { width:100%; }
-.tree-tools > div { display:flex; flex-wrap:wrap; min-width:0; }
-.tree-tools > div button { min-height:var(--row); }
+.entry-skeleton {
+  display: grid;
+  gap: 0.65em;
+  margin: 0.75em 0 1em min(calc((var(--depth) + 1) * var(--indent)), 22vw);
+  max-width: 48ch;
+  color: var(--muted);
+  opacity: 0.25;
+}
+.entry-skeleton::before, .entry-skeleton::after {
+  content: "";
+  height: 0.65em;
+  background: currentColor;
+  border-radius: 2px;
+}
+.entry-skeleton::after { width: 64%; }
+@media (prefers-reduced-motion: no-preference) {
+  .entry-skeleton { animation: loading-entry 900ms ease-in-out 120ms infinite alternate; }
+  @keyframes loading-entry { from { opacity: 0.25; } to { opacity: 0.12; } }
+}

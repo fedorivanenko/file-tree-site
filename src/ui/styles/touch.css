@@ -84,7 +84,7 @@
     margin-right: 0;
   }
 
-  .actions > .menu > * {
+  .menu > button {
     padding-block: calc(var(--row) / 2);
   }
 }

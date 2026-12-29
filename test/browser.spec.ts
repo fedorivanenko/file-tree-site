@@ -50,6 +50,26 @@ test.afterAll(async () => {
 
 const notes = '[data-toggle] a[href="/notes/"]';
 const note = '[data-toggle] a[href="/notes/how-it-works/"]';
+test("a slow note shows an inline placeholder until its text arrives", async ({ page }) => {
+  await page.goto(origin + "/notes/");
+  await expect(page.getByLabel("Search", { exact: true })).toBeEnabled();
+  const gate = Promise.withResolvers<void>();
+  await page.route("**/*", async (route) => {
+    if (route.request().resourceType() === "fetch") await gate.promise;
+    await route.continue();
+  });
+  const skeleton = page.locator('li[data-url="/notes/how-it-works/"] > .branch > .entry-skeleton');
+  try {
+    await page.locator(note).first().click();
+    await expect(skeleton).toBeVisible();
+    await expect(page.locator(".entry-skeleton")).toHaveCount(1);
+  } finally {
+    gate.resolve();
+  }
+  await expect(page.getByText("New notes are drafts", { exact: false })).toBeVisible();
+  await expect(skeleton).toHaveCount(0);
+});
+
 test("nested navigation survives history and reload", async ({ page }) => {
   await page.goto(origin + "/");
   await page.locator(notes).first().click();
@@ -70,21 +90,6 @@ test("exact search reveals a matching passage", async ({ page }) => {
   await expect(input).toBeEnabled();
   await input.fill("restored");
   await expect(page.locator(".match")).toContainText("restored");
-});
-
-test("save and resume a deep reading position", async ({ page }) => {
-  await page.goto(origin + "/notes/how-it-works/", { waitUntil: "networkidle" });
-  const tools = page.locator(".tree-tools summary");
-  await tools.click();
-  await page.getByRole("button", { name: /save place/ }).click();
-  await page.getByRole("button", { name: /collapse all/ }).click();
-  await expect(page.locator(note)).toBeHidden();
-  await page.getByRole("button", { name: /resume/ }).click();
-  await expect(page).toHaveURL(/how-it-works\/$/);
-  await expect(page.locator(note)).toBeVisible();
-  await tools.click();
-  await page.getByRole("button", { name: /forget/ }).click();
-  await expect(page.getByRole("button", { name: /resume/ })).toHaveCount(0);
 });
 
 test("select an excerpt and open its text from the compact results", async ({ page }) => {
@@ -226,7 +231,50 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   const row = page.locator('li[data-url="/notes/how-it-works/"]');
   const search = page.getByLabel("Search", { exact: true });
   await expect(row.locator("[data-search-editor] [data-search-body][contenteditable]")).toBeAttached();
+  const folder = page.locator('li[data-url="/notes/"]');
+  const prompt = folder.getByText("[+ description]", { exact: true }).first();
+  await expect(prompt).toBeVisible();
+  const label = folder.locator("dt").first();
+  expect(Math.abs((await prompt.boundingBox())!.x - (await label.boundingBox())!.x)).toBeLessThan(2);
   if (test.info().project.name === "chromium") await visual(page, "editor");
+  const toolbar = page.getByRole("complementary", { name: "Site tools" });
+  await expect(toolbar.getByRole("button", { name: "preview", exact: true })).toBeVisible();
+  await toolbar.getByRole("button", { name: "Account" }).click();
+  await expect(toolbar.getByText("[log out]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(toolbar.getByText("[log out]")).toBeHidden();
+  const viewport = page.viewportSize()!;
+  const actions = row.getByRole("button", { name: /Actions for how-it-works/ });
+  for (const width of [375, 641, 1100]) {
+    await page.setViewportSize({ width, height: 800 });
+    const panel = await toolbar.boundingBox();
+    expect(panel!.x).toBeLessThan(30);
+    expect(panel!.y + panel!.height).toBeGreaterThan(770);
+    await expect(actions).toBeAttached();
+    const fits = await actions.evaluate((button) => {
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      return range.getClientRects().length === 1 && range.getBoundingClientRect().right <= window.innerWidth + 1;
+    });
+    await actions.evaluate((button) => button.scrollIntoView({ block: "center" }));
+    await actions.click();
+    const menu = page.getByRole("dialog", { name: "how-it-works" });
+    await expect(menu).toBeVisible();
+    const bounds = (await menu.boundingBox())!;
+    expect(Math.abs(bounds.x + bounds.width / 2 - width / 2)).toBeLessThan(2);
+    expect(Math.abs(bounds.y + bounds.height / 2 - 400)).toBeLessThan(2);
+    if (width === 375) await page.mouse.click(2, 2);
+    else await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    expect(fits, `Menu trigger at ${width}px`).toBe(true);
+  }
+  await page.setViewportSize(viewport);
+  await actions.click();
+  await page.getByRole("button", { name: "metadata", exact: true }).click();
+  await page.getByLabel("Page title").fill("Reading guide");
+  await page.getByLabel("Description", { exact: true }).fill("Page description");
+  await page.getByRole("button", { name: "[save draft]" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await search.fill("restored");
   await expect(row.locator(".match")).toContainText("restored");
   await search.press("Escape");
@@ -247,15 +295,25 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await expect(row.locator(".draft")).toHaveCount(0);
   await visitor.reload();
   await expect(visitor.locator("main")).toContainText("Browser test summary");
+  await visitor.goto(origin + "/notes/how-it-works/");
+  await expect(visitor).toHaveTitle(/^Reading guide — /);
+  await expect(visitor.locator("meta[name=description]")).toHaveAttribute("content", "Page description");
+  await expect(visitor.locator("main")).not.toContainText("Page description");
   await visitor.close();
+
+  await page.getByLabel("New folder in /", { exact: true }).click();
+  const folderName = page.getByLabel("Name of the new folder in /", { exact: true });
+  await folderName.fill("archive");
+  await folderName.press("Enter");
+  await expect(page.locator('li[data-url="/archive/"] .name').first()).toHaveText("archive/");
 
   // A second tab misses a creation, then saves its own edit while refresh is offline.
   const other = await page.context().newPage();
   await other.goto(origin + "/notes/how-it-works/");
   const second = other.locator('li[data-url="/notes/how-it-works/"]').getByLabel("summary", { exact: true });
   await expect(second).toBeVisible();
-  await page.getByLabel("New file or folder in /", { exact: true }).click();
-  const name = page.getByLabel("Name of the new file or folder in /", { exact: true });
+  await page.getByLabel("New file in /", { exact: true }).click();
+  const name = page.getByLabel("Name of the new file in /", { exact: true });
   await name.fill("another");
   await name.press("Enter");
   const created = 'li[data-url="/another/"]';
@@ -283,7 +341,10 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await expect(other.getByRole("region", { name: "Recover draft" })).toContainText("recoverable words");
   await other.getByRole("button", { name: /restore draft/ }).click();
   await expect(body).toContainText("recoverable words");
-  await expect(other.locator(".save-status")).toHaveText("saved");
+  await expect(other.locator(".detail .save-status")).toHaveText("saved");
+  await expect(other.locator(".save-status")).toHaveCount(0);
+  await expect(other.locator('li[data-url="/notes/how-it-works/"] .detail .draft')).toHaveText("edited");
+  await checkSiteMetadata(page);
 });
 
 if (process.env.TREE_BENCH)
@@ -313,3 +374,17 @@ if (process.env.TREE_BENCH)
     expect(search).toBeLessThan(5000);
     expect(bytes).toBeLessThan(100000 + Number(process.env.TREE_BENCH) * 3500);
   });
+
+async function checkSiteMetadata(page: Page) {
+  await page.goto(origin + "/admin");
+  await page.getByLabel("Site title").fill("Browser title");
+  await page.getByLabel("Homepage description").fill("Site summary");
+  await page.getByLabel("Social image").fill("/share.png");
+  await page.getByRole("button", { name: /save metadata/ }).click();
+  await expect(page.locator(".site-meta [role=status]")).toHaveText("saved");
+  await page.goto(origin + "/");
+  await expect(page).toHaveTitle("Browser title");
+  await expect(page.locator("meta[name=description]")).toHaveAttribute("content", "Site summary");
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/share.png$/);
+  await expect(page.locator(".intro h1")).not.toHaveText("Browser title");
+}
