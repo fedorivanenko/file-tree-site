@@ -20,7 +20,7 @@ export function SaveScope({ children }: { children: ReactNode }) {
   );
 }
 
-export function Status({ node, desk }: { node: EditorNode; desk: Desk }) {
+export function Status({ node, desk, fallback = null }: { node: EditorNode; desk: Desk; fallback?: ReactNode }) {
   const { busy, problem, setProblem, run } = useAction();
   const [isOpen, setOpen] = useState(false);
   const [isAsking, setAsking] = useState(false);
@@ -33,11 +33,11 @@ export function Status({ node, desk }: { node: EditorNode; desk: Desk }) {
   const status = useContext(CurrentSave);
   const { published, edited } = node.state;
   const feedback = status && (
-    <span role="status" className="save-status">
+    <span role="status" className="save-status" data-state={status}>
       {status}
     </span>
   );
-  if (published && !edited) return feedback && <span className="status">{feedback}</span>;
+  if (published && !edited) return feedback ? <span className="status">{feedback}</span> : fallback;
   const can = desk.can(node);
   const act = (command: (node: EditorNode) => Promise<Result<unknown>>) => async () => {
     if (await run(() => command(node))) close();

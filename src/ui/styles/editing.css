@@ -450,6 +450,7 @@ select {
 }
 
 .save-status { color: var(--muted); font: inherit; }
+.save-status:is([data-state="offline"], [data-state="unsaved"]) { color: var(--alert); }
 
 dialog.comparison { width: min(75ch, 90vw); }
 .comparison pre { white-space:pre-wrap; overflow-wrap:anywhere; }
