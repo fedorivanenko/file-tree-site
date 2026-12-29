@@ -71,3 +71,7 @@ body:has(.toolbar) {
 @media (min-width: 641px) and (max-width: 800px) {
   body:has(.toolbar) { --edge: 5ch; }
 }
+
+.draft-list { margin-bottom: var(--row); overflow-wrap: anywhere; }
+.draft-list summary { width: fit-content; cursor: pointer; color: var(--muted); }
+.draft-list button { text-align: left; overflow-wrap: anywhere; }
