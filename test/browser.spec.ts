@@ -118,3 +118,18 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await expect(retry).toBeHidden();
   await expect(second).toHaveText("Saved offline refresh");
 });
+
+test("search keeps caret keys and cycles through results", async ({ page }) => {
+  await page.goto("/");
+  const field = page.getByLabel("Search", { exact: true });
+  await field.fill("note");
+  await expect(page.locator("output")).toContainText("1/");
+  await field.press("ArrowLeft");
+  expect(await field.evaluate(input => (input as HTMLInputElement).selectionStart)).toBe(3);
+  await field.press("ArrowDown");
+  await expect(page.locator("output")).toContainText("2/");
+  await field.press("ArrowUp");
+  await expect(page.locator("output")).toContainText("1/");
+  await field.press("Escape");
+  await expect(field).toHaveValue("");
+});

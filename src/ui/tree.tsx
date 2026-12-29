@@ -164,7 +164,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the result changes
   useEffect(() => {
-    if (search.current && place.result) showRow(search.current);
+    if (search.current) showRow(search.current);
   }, [search.current, place.result]);
 
   // On every render, so that the keys always see what is on the page now.
@@ -181,9 +181,9 @@ export function Tree({ loaded }: { loaded: SiteData }) {
         if (event.key !== "/" || !input.current || target.isContentEditable || target.closest("input, textarea, select")) return;
         event.preventDefault();
         input.current.select();
-      } else if (search.count > 1 && !event.shiftKey && (event.key === "ArrowRight" || event.key === "ArrowLeft")) {
+      } else if (search.count > 1 && !event.shiftKey && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
         event.preventDefault();
-        step(event.key === "ArrowRight" ? 1 : -1);
+        step(event.key === "ArrowDown" ? 1 : -1);
       } else if (event.key === "Enter") {
         event.preventDefault();
         const url = CSS.escape(search.current ?? "");
@@ -259,7 +259,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
             </label>
             {search.count > 1 && (
               <button type="button" aria-label="Previous result" onClick={() => step(-1)}>
-                ←
+                ↑
               </button>
             )}
             <output>
@@ -268,7 +268,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
             </output>
             {search.count > 1 && (
               <button type="button" aria-label="Next result" onClick={() => step(1)}>
-                →
+                ↓
               </button>
             )}
             <button
