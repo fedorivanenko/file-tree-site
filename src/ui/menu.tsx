@@ -100,7 +100,13 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
                   leave(() => desk.commands.openHistory(node)),
                 )}
               {/* Only editors can take things out of the trash again, so the others are asked first. */}
-              {can.move && tool(isAsking ? "really delete?" : "delete", desk.canUndo || isAsking ? remove : () => setAsking(true))}
+              {isAsking && (
+                <span role="alert">
+                  Move {node.name}
+                  {node.kind === "folder" ? " and everything inside it" : ""} to trash? Published content disappears immediately.
+                </span>
+              )}
+              {can.move && tool(isAsking ? "really delete?" : "delete", isAsking ? remove : () => setAsking(true))}
             </>
           )}
           {shown === "folders" &&
