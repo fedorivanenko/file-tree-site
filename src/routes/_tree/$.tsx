@@ -1,7 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { isFileAddress } from "../../content/paths.ts";
 import { pageHead } from "../../ui/head.ts";
-import { cachedSite } from "../../ui/site.ts";
+import { cachedSite } from "../../ui/site-store.ts";
 
 export const Route = createFileRoute("/_tree/$")({
   beforeLoad: ({ location }) => {

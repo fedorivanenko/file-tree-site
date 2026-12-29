@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Node } from "../content/tree.ts";
 import { useAction } from "./action.ts";
-import type { Desk } from "./desk.ts";
+import type { Desk } from "./editor-session.ts";
 import { Problem } from "./problem.tsx";
 import { useUploads } from "./uploads.ts";
 

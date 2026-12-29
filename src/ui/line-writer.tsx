@@ -6,7 +6,7 @@ import type { Block, Mark, Span } from "../content/document.ts";
 import { lineDefinition } from "../content/schema.ts";
 import type { Result } from "../server/api.ts";
 import { lineNodes, linkBehaviors, Shortcuts, Tools } from "./blocks.tsx";
-import type { Desk } from "./desk.ts";
+import type { Desk } from "./editor-session.ts";
 import { useLine } from "./field.tsx";
 import { LinkField } from "./link-field.tsx";
 import { Problem } from "./problem.tsx";

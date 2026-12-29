@@ -5,7 +5,7 @@ import type { SiteData } from "../server/api.ts";
 import { canFill, pathTo } from "./address.ts";
 import { isPlainClick } from "./input.ts";
 import { isMotionReduced, settle } from "./motion.ts";
-import type { Place } from "./place.ts";
+import type { Place } from "./navigation.ts";
 import type { useSearch } from "./search.ts";
 
 export function useTreeNavigation(

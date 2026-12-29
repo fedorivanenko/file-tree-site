@@ -14,7 +14,7 @@ import { disconnectApp, listApps, readRequest } from "../auth/apps.ts";
 import { Problem } from "../db/problem.ts";
 import { canManage, type Person, type Role } from "../auth/roles.ts";
 import { updateIndex } from "../search/index.ts";
-import { loadDraft, withPatch } from "../content/compare.ts";
+import { loadDraft, withPatch } from "../content/site-diff.ts";
 import { loadSite, getSettings } from "../content/tree.ts";
 import { readMode } from "./mode.ts";
 
@@ -61,7 +61,7 @@ export const getSite = createServerFn({ method: "GET" }).handler(async () => {
   return { ...(await loadDraft(platform.db)), origin, features, isEditing: true as const, viewer };
 });
 
-/** With `isPartial`, only the texts that were open when the page was asked for; see ui/rest.ts. */
+/** With `isPartial`, only the texts that were open when the page was asked for; see ui/deferred-content.ts. */
 export type SiteData = Awaited<ReturnType<typeof getSite>> & { isPartial?: boolean };
 
 const post = createServerFn({ method: "POST" });

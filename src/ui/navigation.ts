@@ -4,7 +4,7 @@ import { useLocation, useRouter } from "@tanstack/react-router";
 import { useMemo, useRef, useState } from "react";
 import type { SiteData } from "../server/api.ts";
 import { type Address, pathTo, readAddress, writeAddress } from "./address.ts";
-import type { Store } from "./site.ts";
+import type { Store } from "./site-store.ts";
 
 declare module "@tanstack/react-router" {
   interface HistoryState {

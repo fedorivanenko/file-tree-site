@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { EditorNode } from "../content/tree.ts";
 import { getHistory, readVersion } from "../server/api.ts";
 import { useAction } from "./action.ts";
-import type { Desk } from "./desk.ts";
+import type { Desk } from "./editor-session.ts";
 import { Problem } from "./problem.tsx";
 
 type Version = { version: number; savedAt: number; savedBy: string; isDraft: boolean };

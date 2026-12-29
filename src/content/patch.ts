@@ -1,5 +1,5 @@
 // What a change did to the tree, so that the page can update that and nothing else.
-// Browsers use this too; how a patch is made is in compare.ts.
+// Browsers use this too; how a patch is made is in site-diff.ts.
 import type { EditorNode, PublicNode, Site } from "./tree.ts";
 
 type AnyNode = EditorNode | PublicNode;

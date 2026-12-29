@@ -3,7 +3,7 @@ import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, 
 import { toBlock } from "../content/document.ts";
 import type { Features } from "../content/features.ts";
 import type { EditorNode, Node } from "../content/tree.ts";
-import type { Desk } from "./desk.ts";
+import type { Desk } from "./editor-session.ts";
 import { Field, NewAttribute, RemoveAttribute, Value } from "./field.tsx";
 import { canFill, fullOf } from "./address.ts";
 import { History } from "./history.tsx";

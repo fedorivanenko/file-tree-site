@@ -8,8 +8,8 @@ import type { SiteData } from "../server/api.ts";
 import { isWithin } from "./address.ts";
 import { type Commands, createCommands } from "./commands.ts";
 import { type Panels, usePanels } from "./panels.ts";
-import type { Place } from "./place.ts";
-import type { Store } from "./site.ts";
+import type { Place } from "./navigation.ts";
+import type { Store } from "./site-store.ts";
 
 export type Viewer = NonNullable<SiteData["viewer"]>;
 

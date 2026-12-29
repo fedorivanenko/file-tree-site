@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { rm } from "node:fs/promises";
 import { saveDraft } from "../src/content/changes.ts";
-import { loadDraft, withPatch } from "../src/content/compare.ts";
+import { loadDraft, withPatch } from "../src/content/site-diff.ts";
 import { writeDocument } from "../src/content/document.ts";
 import { newEntry, write } from "../src/content/store.ts";
 import { loadSite } from "../src/content/tree.ts";

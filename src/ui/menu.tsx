@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { EditorNode } from "../content/tree.ts";
 import type { Result } from "../server/api.ts";
 import { useAction } from "./action.ts";
-import type { Desk } from "./desk.ts";
+import type { Desk } from "./editor-session.ts";
 import { useDismiss } from "./dismiss.ts";
 import { copyLink, summonKeyboard } from "./input.ts";
 import { Problem } from "./problem.tsx";

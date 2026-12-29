@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { SiteData } from "../server/api.ts";
 import { parseSearch, readAddress } from "./address.ts";
-import type { Store } from "./site.ts";
+import type { Store } from "./site-store.ts";
 
 type Location = { pathname: string; searchStr: string };
 

@@ -9,7 +9,7 @@ import { MEDIA } from "../content/paths.ts";
 import { definition } from "../content/schema.ts";
 import type { EditorNode, Node } from "../content/tree.ts";
 import { endOf, linkBehaviors, nodes, Shortcuts, Tools } from "./blocks.tsx";
-import type { Desk } from "./desk.ts";
+import type { Desk } from "./editor-session.ts";
 import { useDraft } from "./draft.ts";
 import { useSaver } from "./field.tsx";
 import { Gallery } from "./gallery.tsx";
