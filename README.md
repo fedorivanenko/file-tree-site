@@ -33,6 +33,8 @@ Built with TanStack Start, SQLite, Drizzle and Better Auth. You can run it local
 Requires Node.js 22.18 or newer and pnpm.
 
 ```sh
+git clone https://github.com/fedorivanenko/file-tree-site.git
+cd file-tree-site
 pnpm install
 pnpm demo
 ```
@@ -186,6 +188,8 @@ The main division in the code is between site behavior and the infrastructure it
 | `src/db` | Database schema |
 | `src/platform` | Host-specific database, storage and AI adapters |
 | `cloudflare.config.ts` | Cloudflare bindings and limits that all sites share |
+
+To report a security problem, see [SECURITY.md](SECURITY.md).
 
 Dependency boundaries are checked by a test. If you change `src/db/schema.ts`, generate a migration:
 

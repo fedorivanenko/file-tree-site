@@ -1,6 +1,6 @@
 # Make the template yours
 
-Run `pnpm install` and `pnpm demo`. Join the printed loopback address and the invitation path to create a temporary owner. Stop the demo with Ctrl+C to discard its database and files. Use `pnpm dev` for a persistent workspace. Both seed empty sites from `content/`. Once seeded, editing those files leaves the database untouched.
+Run `pnpm install` and `pnpm demo`. Open the printed link to create a temporary owner. Stop the demo with Ctrl+C to discard its database and files. Use `pnpm dev` for a persistent workspace. Both seed empty sites from `content/`. Once seeded, editing those files leaves the database untouched.
 
 ## Identity and appearance
 

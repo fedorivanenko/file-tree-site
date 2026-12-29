@@ -30,7 +30,7 @@ test.beforeAll(async () => {
     stdio: ["ignore", "pipe", "inherit"],
   });
   for await (const line of createInterface({ input: server.stdout! })) {
-    if (line.startsWith("/invite#")) invite = line;
+    if (line.includes("/invite#")) invite = new URL(line).pathname + new URL(line).hash;
     if (line.startsWith("Listening ")) {
       origin = new URL(line.slice(10)).origin;
       return;
