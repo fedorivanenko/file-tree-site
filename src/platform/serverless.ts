@@ -1,5 +1,6 @@
 // The host runs the site only while someone asks for something, and has no disk: Vercel and
 // Netlify. The database is somewhere else, and has the files too unless there is an S3 bucket.
+import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { drizzle } from "drizzle-orm/libsql/web";
 import * as schema from "../db/schema.ts";
 import { createBlockFiles } from "./files/blocks.ts";
@@ -36,6 +37,7 @@ export function createPlatform(env: Env, host: Host, after: Platform["after"]): 
     // Each copy that the host starts counts for itself, so this is only a rough limit.
     metrics: env.SITE_METRICS === "1",
     allowSearch: createLimit(),
+    fetchPublic: fetchClientMetadataResource,
     after,
   };
 }

@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createClient } from "@libsql/client";
+import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { drizzle } from "drizzle-orm/libsql";
 import * as schema from "../db/schema.ts";
 import { createDiskFiles } from "./files/disk.ts";
@@ -52,6 +53,7 @@ export async function createPlatform(env: Env): Promise<Platform> {
     https: env.TRUST_PROXY === "1",
     metrics: env.SITE_METRICS === "1",
     allowSearch: createLimit(),
+    fetchPublic: fetchClientMetadataResource,
     after: (work) => void work.catch((error) => console.error(error)),
   };
 }

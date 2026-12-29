@@ -27,8 +27,12 @@ function Connect() {
   return (
     <main className="form">
       <h1>
-        Connect {app.name} from {app.from}?
+        Connect {app.name}
+        {app.from && ` from ${app.from}`}?
       </h1>
+      {!app.from && (
+        <p>The app chose this name, and the site can't check it. Only connect it if you just started this yourself and {app.to} belongs to that app.</p>
+      )}
       <p>
         It will work on this site as {app.person.name} ({app.person.email}).
       </p>
