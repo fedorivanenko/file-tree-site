@@ -224,3 +224,25 @@ test("an HTML file runs shut off from the site, for whoever has the feature", as
   assert.match(html("/note/"), /<iframe src="\/demo.html"[^>]*--lines:30"><\/iframe><a class="live" href="\/demo.html">demo.html<\/a>/);
   assert.equal(linesOf("/a.html#height=9999"), 100);
 });
+
+test("host adapters expose expected upload limits and parts", async () => {
+  const { platform } = await createPlatform();
+  const { createFiles } = await import("../src/platform/serverless.ts");
+  const cloud = await import("../src/platform/cloudflare.ts");
+  const s3 = { S3_BUCKET: "test", S3_ENDPOINT: "https://example.test", S3_ACCESS_KEY_ID: "key", S3_SECRET_ACCESS_KEY: "secret" };
+  for (const [host, dbLimit, externalLimit] of [
+    ["netlify", 19000000, 19000000],
+    ["vercel", 50000000, 2000000000],
+  ] as const) {
+    for (const [env, limit] of [
+      [{}, dbLimit],
+      [s3, externalLimit],
+    ] as const) {
+      const files = createFiles(platform.db, env, host);
+      assert.equal(files.largest, limit);
+      assert.ok(files.pieces);
+      assert.equal(files.part, 4000000);
+    }
+  }
+  assert.equal(cloud.createFiles(platform.db).largest, createDatabaseFiles(platform.db).largest);
+});
