@@ -3,6 +3,7 @@ import { DraftList } from "./draft-list.tsx";
 import { TreeTools } from "./tree-tools.tsx";
 import { dropFolder } from "./organize.ts";
 import { Feedback } from "./feedback.tsx";
+import { template } from "./template.ts";
 import { useTreeKeys } from "./tree-keys.ts";
 import { useEffect, useMemo, useRef } from "react";
 import { useTreeNavigation } from "./tree-navigation.ts";
@@ -123,7 +124,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
         {features.search && (
           <search className="search">
             <label>
-              <span aria-hidden="true">/</span>
+              <span aria-hidden="true">{template.keys.search}</span>
               <input
                 ref={input}
                 type="text"

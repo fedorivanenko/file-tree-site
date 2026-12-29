@@ -1,3 +1,4 @@
+import { template } from "./template.ts";
 import { canManage } from "../auth/roles.ts";
 import type { SiteData } from "../server/api.ts";
 import { logOut } from "./login.ts";
@@ -16,7 +17,13 @@ type Props = {
  */
 export function Toolbar({ viewer, isPreview, busy, problem, onSwitch }: Props) {
   const mode = (label: string, isOn: boolean) => (
-    <button type="button" aria-pressed={isOn} disabled={busy} onClick={isOn ? undefined : onSwitch} title="Cmd+E or Ctrl+E">
+    <button
+      type="button"
+      aria-pressed={isOn}
+      disabled={busy}
+      onClick={isOn ? undefined : onSwitch}
+      title={`Cmd+${template.keys.edit.toUpperCase()} or Ctrl+${template.keys.edit.toUpperCase()}`}
+    >
       {label}
     </button>
   );

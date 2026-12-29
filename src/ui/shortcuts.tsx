@@ -1,3 +1,4 @@
+import { template } from "./template.ts";
 export function Shortcuts({ search, editor }: { search: boolean; editor: boolean }) {
   return (
     <>
@@ -9,13 +10,14 @@ export function Shortcuts({ search, editor }: { search: boolean; editor: boolean
         <p>On a row, ↑ and ↓ move, → opens or enters, ← closes or goes up. Home and End jump to the first and last rows.</p>
         {search && (
           <p>
-            <kbd>/</kbd> focuses search. Use ↑ and ↓ to move through results and Enter to open one. Esc clears the query or leaves the empty field.
+            <kbd>{template.keys.search}</kbd> focuses search. Use ↑ and ↓ to move through results and Enter to open one. Esc clears the query or leaves the
+            empty field.
           </p>
         )}
         {editor && (
           <p>
-            Cmd+E or Ctrl+E switches between editing and preview. Click text to edit. Esc or clicking elsewhere saves it as a draft. Type / on an empty line for
-            the gallery. Cmd+click or Ctrl+click follows a link.
+            Cmd+{template.keys.edit.toUpperCase()} or Ctrl+{template.keys.edit.toUpperCase()} switches between editing and preview. Click text to edit. Esc or
+            clicking elsewhere saves it as a draft. Type / on an empty line for the gallery. Cmd+click or Ctrl+click follows a link.
           </p>
         )}
         <button type="button" popoverTarget="shortcuts" popoverTargetAction="hide">
