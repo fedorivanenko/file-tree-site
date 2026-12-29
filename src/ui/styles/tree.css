@@ -290,11 +290,12 @@ a.name {
 
 .results { margin-bottom:var(--row); }
 .results ol { max-height: 35dvh; overflow: auto; padding: 2px 1ch 2px 4ch; }
+.results li { padding-block: calc(var(--row) / 4); }
 .results button {
   width: 100%;
   text-align: left;
   vertical-align: top;
-  padding: calc(var(--row) / 4) 1ch;
+  padding: 0 1ch;
   overflow-wrap: anywhere;
 }
 .results button span { display: block; color: var(--muted); }

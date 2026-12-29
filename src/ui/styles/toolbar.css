@@ -15,7 +15,7 @@ html:has(.toolbar) {
 
 
 .toolbar {
-  --bottom: max(1ch, env(safe-area-inset-bottom));
+  --bottom: calc(0.75 * var(--row) + env(safe-area-inset-bottom));
   position: fixed;
   z-index: 2;
   inset: auto auto var(--bottom) max(1ch, env(safe-area-inset-left));
@@ -63,6 +63,7 @@ body:has(.toolbar) {
 
 @media (pointer: coarse) {
   html:has(.toolbar) { --tool-space: calc(3.5 * var(--row) + env(safe-area-inset-bottom)); }
+  .toolbar { --bottom: calc((var(--row) * 3 - var(--tap)) / 2 + env(safe-area-inset-bottom)); }
   .toolbar :is(a, button) {
     min-width: var(--tap);
     min-height: var(--tap);
