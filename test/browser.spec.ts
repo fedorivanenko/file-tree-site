@@ -1,0 +1,120 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import { once } from "node:events";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createInterface } from "node:readline";
+import { expect, test } from "@playwright/test";
+
+const origin = "http://127.0.0.1:4179";
+let server: ChildProcess;
+let directory: string;
+let invite: string;
+test.use({ actionTimeout: 4000, baseURL: origin, reducedMotion: "reduce" });
+
+test.beforeAll(async () => {
+  directory = await mkdtemp(join(tmpdir(), "tree-browser-"));
+  server = spawn(process.execPath, ["cli/serve.ts"], {
+    env: { DATA_DIR: directory, HOST: "127.0.0.1", PORT: "4179", SITE_TARGET: "node" },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  for await (const line of createInterface({ input: server.stdout! })) {
+    if (line.startsWith("/invite#")) invite = line;
+    if (line.includes("running on port")) return;
+  }
+  throw new Error("Test server stopped before startup");
+});
+
+test.afterAll(async () => {
+  if (server?.exitCode === null && !server.signalCode) {
+    const exited = once(server, "exit");
+    server.kill();
+    await exited;
+  }
+  if (directory) await rm(directory, { recursive: true });
+});
+
+const notes = 'summary a[href="/notes/"]';
+const note = 'summary a[href="/notes/how-it-works/"]';
+test("nested navigation survives history and reload", async ({ page }) => {
+  await page.goto("/");
+  await page.locator(notes).first().click();
+  await page.locator(note).first().click();
+  await expect(page).toHaveURL(/how-it-works\/$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/notes\/$/);
+  await page.goForward();
+  await page.reload();
+  await expect(page.getByText("New notes are drafts", { exact: false })).toBeVisible();
+  await page.locator(notes).first().click();
+  await expect(page.locator(note).first()).toBeHidden();
+});
+
+test("exact search reveals a matching passage", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Search", { exact: true }).fill("restored");
+  await expect(page.locator(".match")).toContainText("restored");
+});
+
+test("touch navigation", async ({ browser }) => {
+  const page = await browser.newPage({ hasTouch: true, viewport: { width: 375, height: 720 } });
+  await page.goto(origin);
+  await page.locator(notes).first().tap();
+  await expect(page.locator(note).first()).toBeVisible();
+  await page.close();
+});
+
+test("a visitor without scripts can follow links", async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false });
+  await page.goto(origin);
+  await page.locator(notes).first().click();
+  await page.locator(note).first().click();
+  await expect(page.getByText("New notes are drafts", { exact: false })).toBeVisible();
+  await page.close();
+});
+
+test("save and publish an inline edit", async ({ page, browser }) => {
+  await page.goto(invite);
+  await page.getByLabel("Name").fill("Editor");
+  await page.getByLabel("Email").fill("editor@example.com");
+  await page.getByLabel("Password").fill("sample test password for local use");
+  await page.getByRole("button", { name: /join/ }).click();
+  await page.getByRole("button", { name: "edit", exact: true }).click();
+  await page.locator(notes).first().click();
+  await page.locator(note).first().click();
+  const row = page.locator('li[data-url="/notes/how-it-works/"]');
+  const summary = row.getByLabel("summary", { exact: true });
+  await summary.fill("Browser test summary");
+  await summary.press("Escape");
+  await row.getByRole("button", { name: "edited" }).click();
+  const visitor = await browser.newPage();
+  await visitor.goto(origin + "/notes/");
+  await expect(visitor.locator("main")).not.toContainText("Browser test summary");
+  await row.getByRole("button", { name: "publish" }).click();
+  await expect(row.locator(".draft")).toHaveCount(0);
+  await visitor.reload();
+  await expect(visitor.locator("main")).toContainText("Browser test summary");
+  await visitor.close();
+
+  // A second tab misses a creation, then saves its own edit while refresh is offline.
+  const other = await page.context().newPage();
+  await other.goto(origin + "/notes/how-it-works/");
+  const second = other.locator('li[data-url="/notes/how-it-works/"]').getByLabel("summary", { exact: true });
+  await expect(second).toBeVisible();
+  await page.getByLabel("New file or folder in /", { exact: true }).click();
+  const name = page.getByLabel("Name of the new file or folder in /", { exact: true });
+  await name.fill("another");
+  await name.press("Enter");
+  const created = 'li[data-url="/another/"]';
+  await expect(page.locator(created)).toBeVisible();
+  await other.route("**/_serverFn/**", route => route.request().method() === "GET" ? route.abort() : route.continue());
+  await second.fill("Saved offline refresh");
+  await second.press("Escape");
+  const retry = other.getByRole("button", { name: /retry sync/ });
+  await expect(retry).toBeVisible();
+  await other.unrouteAll();
+  await retry.click();
+  await expect(other.locator(created)).toBeVisible();
+  await expect(retry).toBeHidden();
+  await expect(second).toHaveText("Saved offline refresh");
+});

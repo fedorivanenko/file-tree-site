@@ -189,3 +189,9 @@ a feature that is off still reaches browsers, so this is not a way to keep secre
   For everyone else the files are downloads.
 - Links in notes keep working when the note or what it links to moves: the database keeps what they
   point to, and exported files have addresses. Links to nothing are underlined with dots.
+
+## Browser tests
+
+Run `pnpm exec playwright install chromium --only-shell` once, then `pnpm test:browser`.
+This builds the Node target and runs Chromium against a temporary database on
+127.0.0.1 port 4179. Tests use the sample notes in `content/` and discard their edits.
