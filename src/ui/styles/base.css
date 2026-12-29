@@ -1,0 +1,99 @@
+/*
+ * Everything sits on a character grid. Vertical space is counted in lines
+ * (--row), horizontal space in characters (ch), and all text is one size.
+ */
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#fafafa, #0c0c0c);
+  --panel: light-dark(#efefef, #161616);
+  --strong: light-dark(#0c0c0c, #fafafa); /* names, icons, headings, links */
+  --text: light-dark(#4a4a4a, #aeaeae);
+  --muted: light-dark(#666666, #8f8f8f); /* summaries, descriptions, labels */
+  --dim: light-dark(#8f8f8f, #6a6a6a); /* underlines */
+  --line: light-dark(#c4c4c4, #3f3f3f); /* between folders and what is in them */
+  --row: 1.25rem;
+  --middle: calc(var(--row) / 2); /* of the first line of an entry */
+  --indent: 4ch;
+  --depth: 0;
+  --edge: 4ch; /* beside the page */
+  --alert: light-dark(#a33a00, #ffa066); /* problems and drafts */
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  box-sizing: content-box;
+  max-width: 80ch;
+  margin: 0;
+  padding: var(--row) var(--edge) calc(var(--row) * 3);
+  font: 0.875rem / var(--row) ui-monospace, monospace;
+  background: var(--page);
+  color: var(--text);
+}
+
+a {
+  color: var(--strong);
+  text-decoration-color: var(--dim);
+}
+
+a:hover {
+  text-decoration-color: currentColor;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--strong);
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--panel);
+}
+
+button:disabled {
+  color: var(--dim);
+  cursor: default;
+}
+
+/* In the corner of the window, beside the title. */
+.theme {
+  position: absolute;
+  /* Above the title, which comes later on the page, and below every menu. */
+  z-index: 1;
+  top: var(--row);
+  right: var(--edge);
+  display: flex;
+  gap: 1ch;
+}
+
+/* Where a long title, or what editors have beside it, would reach the switch. */
+@media (max-width: 900px) {
+  .intro h1 {
+    padding-right: 7ch;
+  }
+
+  .root > .status {
+    right: 7ch;
+  }
+}
+
+[data-theme-name="light"] {
+  color: light-dark(var(--strong), var(--muted));
+}
+
+[data-theme-name="dark"] {
+  color: light-dark(var(--muted), var(--strong));
+}

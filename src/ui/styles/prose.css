@@ -1,0 +1,90 @@
+/* Text */
+
+.intro {
+  margin-bottom: calc(var(--row) * 2);
+}
+
+.prose > * {
+  margin: 0 0 var(--row);
+}
+
+.prose > :last-child {
+  margin-bottom: 0;
+}
+
+.prose h1,
+.prose h2 {
+  color: var(--strong);
+  font-size: inherit;
+}
+
+.prose > * + h2 {
+  margin-top: calc(var(--row) * 2);
+}
+
+.prose ul {
+  padding-left: 2ch;
+  list-style: "- ";
+}
+
+.prose ol {
+  padding-left: 4ch;
+}
+
+/* A whole number of lines tall, so the text below stays on the grid. */
+.prose img,
+.prose video {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: calc(var(--row) * 16);
+  object-fit: cover;
+  object-position: top left;
+}
+
+.prose video {
+  background: var(--panel);
+  object-fit: contain;
+}
+
+/* HTML files that run. Most expect a white page. */
+iframe {
+  display: none;
+  border: 0;
+  background: #fff;
+  color-scheme: light;
+}
+
+[data-features~="live"] iframe {
+  display: block;
+}
+
+.prose iframe {
+  width: 100%;
+  height: calc(var(--row) * var(--lines));
+}
+
+.writer iframe {
+  pointer-events: none;
+}
+
+.live {
+  color: var(--muted);
+}
+
+pre,
+code {
+  font: inherit;
+}
+
+.prose > pre {
+  overflow-x: auto;
+  padding: var(--row) 2ch;
+  background: var(--panel);
+  color: var(--strong);
+}
+
+:not(pre) > code {
+  background: var(--panel);
+  color: var(--strong);
+}

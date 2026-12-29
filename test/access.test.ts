@@ -4,7 +4,7 @@ import { handle } from "../src/server/handler.ts";
 import { hashPassword, stretch } from "../src/auth/password.ts";
 import { setFeature } from "../src/content/changes.ts";
 import { featuresFor } from "../src/content/features.ts";
-import { snapshot } from "../src/content/tree.ts";
+import { getSettings } from "../src/content/tree.ts";
 import { addFile } from "../src/content/uploads.ts";
 import * as people from "../src/auth/people.ts";
 import { whoIs } from "../src/auth/sessions.ts";
@@ -125,7 +125,7 @@ test("pages are rendered once, until something changes or someone logs in", asyn
 
 test("owners decide which parts of the site are there, and for whom", async () => {
   const { platform, ask, login, cookieOf } = await setup();
-  const has = async (isLoggedIn: boolean) => featuresFor((await snapshot(platform.db)).settings, isLoggedIn).search;
+  const has = async (isLoggedIn: boolean) => featuresFor(await getSettings(platform.db), isLoggedIn).search;
   const cookie = cookieOf(await login(A));
   const search = async (headers = {}) => (await ask(`${A}/api/search?q=words`, { headers })).status;
   const states = [];

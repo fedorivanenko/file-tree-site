@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { EditorNode } from "../content/tree.ts";
 import type { Result } from "../server/api.ts";
 import { useAction } from "./action.ts";
-import type { Desk } from "./desk.ts";
+import type { Desk } from "./editor-session.ts";
 import { useDismiss } from "./dismiss.ts";
 import { copyLink, summonKeyboard } from "./input.ts";
 import { Problem } from "./problem.tsx";
@@ -64,6 +64,9 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
       {shown && (
         <span className="menu" ref={list} tabIndex={-1} data-above={isAbove || undefined}>
           <strong>{shown === "folders" ? `move ${node.name} to` : node.name || "front page"}</strong>
+          {node.state.published && can.move && (
+            <span className="immediate">Renaming, moving, hiding or deleting changes the public site immediately.</span>
+          )}
           {shown === "actions" && (
             <>
               {can.move &&

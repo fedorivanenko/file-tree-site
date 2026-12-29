@@ -3,7 +3,7 @@ import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, 
 import { toBlock } from "../content/document.ts";
 import type { Features } from "../content/features.ts";
 import type { EditorNode, Node } from "../content/tree.ts";
-import type { Desk } from "./desk.ts";
+import type { Desk } from "./editor-session.ts";
 import { Field, NewAttribute, RemoveAttribute, Value } from "./field.tsx";
 import { canFill, fullOf } from "./address.ts";
 import { History } from "./history.tsx";
@@ -50,7 +50,7 @@ export function Text({ node, desk, isOpen, className }: { node: Node; desk: Desk
   const text = desk && own && desk.can(own).write ? own.state.text : null;
   if (desk && own && desk.panels.isOpen("history", node)) return <History node={own} desk={desk} />;
   if (!node.html && text === null) return null;
-  const rendered = <div className={className} data-placeholder={node.html ? undefined : "text"} dangerouslySetInnerHTML={{ __html: node.html }} />;
+  const rendered = <div data-search-body="" className={className} data-placeholder={node.html ? undefined : "text"} dangerouslySetInnerHTML={{ __html: node.html }} />;
   if (!desk || !own || text === null || !isLive) return rendered;
   return (
     <Suspense fallback={rendered}>
@@ -95,7 +95,10 @@ function Tools({ node, onFill, canCopy }: { node: Node; onFill?: () => void; can
 }
 
 const NameField = ({ node, desk, isStarted }: { node: Node; desk: Desk; isStarted: boolean }) => (
-  <Field desk={desk} name="name" value={node.name.replace(/\/$/, "")} onSave={(name) => desk.commands.rename(node, name)} isStarted={isStarted} onClose={desk.panels.close} />
+  <>
+    <Field desk={desk} name="name" value={node.name.replace(/\/$/, "")} onSave={(name) => desk.commands.rename(node, name)} isStarted={isStarted} onClose={desk.panels.close} />
+    {node.state?.published && <span className="rename-hint">Renaming changes the public address immediately.</span>}
+  </>
 );
 
 export function Row({ node }: { node: Node }) {
@@ -107,23 +110,23 @@ export function Row({ node }: { node: Node }) {
   const isPublic = !node.state || (node.state.published && !node.state.edited);
   const cells = (
     <>
-      <span className="summary">{node.summary}</span>
+      <span data-search-title="" className="summary">{node.summary}</span>
       <span className="detail">{!desk || isPublic || !node.state ? node.detail : <Status node={node} desk={desk} />}</span>
       {desk && node.state ? <Menu node={node} desk={desk} onFill={onFill} /> : <Tools node={node} onFill={onFill} canCopy={view.features.copyLink} />}
-      {isCurrent && result.line !== null && <span className="match">{result.line}</span>}
+      {isCurrent && result.line !== null && <span data-search-match="" className="match">{result.line}</span>}
     </>
   );
-  const name = <span className="name">{node.name}</span>;
+  const name = <span data-search-title="" className="name">{node.name}</span>;
   // The row does the same for a plain click. The link is for new tabs, crawlers and pages without scripts.
   const link = (
-    <a className="name" href={node.url} tabIndex={-1} draggable={false}>
+    <a data-search-title="" className="name" href={node.url} tabIndex={-1} draggable={false}>
       {node.name}
     </a>
   );
   return (
     <li data-url={node.url} data-current={isCurrent || undefined} style={{ "--depth": node.depth } as React.CSSProperties}>
       {node.kind === "file" ? (
-        <div className="row">
+        <div data-search-row="" className="row">
           {desk?.panels.isOpen("name", node) ? (
             <span className="entry">
               <Icon name={iconOf(node)} />
@@ -139,7 +142,7 @@ export function Row({ node }: { node: Node }) {
         </div>
       ) : (
         <Details node={node} view={view}>
-          <summary className="row">
+          <summary data-search-row="" className="row">
             <span className="entry">
               {node.kind === "folder" ? (
                 <>
@@ -253,7 +256,7 @@ export const Metadata = ({ node }: { node: Node }) =>
   node.metadata.length > 0 && (
     <dl className="metadata">
       {node.metadata.map(([label, value]) => (
-        <div key={label}>
+        <div data-search-field="" key={label}>
           <dt>{label}</dt>
           <dd dangerouslySetInnerHTML={{ __html: value }} />
         </div>
@@ -284,7 +287,7 @@ function Attributes({ node, desk, isOpen }: { node: EditorNode; desk: Desk; isOp
         </div>
       )}
       {node.metadata.map(([label, html], at) => (
-        <div key={label}>
+        <div data-search-field="" key={label}>
           <dt>
             {label}
             <RemoveAttribute name={label} onRemove={() => desk.commands.setAttribute(node, written[at][0], toBlock(""))} />

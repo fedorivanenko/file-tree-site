@@ -152,7 +152,7 @@ videos that belong to texts: they have no place in the tree.
 
 | Folder | What it does | Uses |
 |---|---|---|
-| `src/ui`, `src/routes` | the pages; all colors and sizes are at the top of `style.css` | `server`, and types and rules from `content` and `auth` |
+| `src/ui`, `src/routes` | the pages; all colors and sizes are at the top of `styles/base.css` | `server`, and types and rules from `content` and `auth` |
 | `src/server` | what pages and browsers can ask for | everything below |
 | `src/mcp` | what Claude can do here | `search`, `content`, `auth` |
 | `src/search` | search by meaning | `content` |
@@ -189,3 +189,30 @@ a feature that is off still reaches browsers, so this is not a way to keep secre
   For everyone else the files are downloads.
 - Links in notes keep working when the note or what it links to moves: the database keeps what they
   point to, and exported files have addresses. Links to nothing are underlined with dots.
+
+## Browser tests
+
+Run `pnpm exec playwright install chromium --only-shell` once, then `pnpm test:browser`.
+This builds the Node target and runs Chromium against a temporary database on
+127.0.0.1 port 4179. Tests use the sample notes in `content/` and discard their edits.
+
+## Cache lifecycle
+
+Tree writes use `content/store.ts` to bump the database revision in the same batch.
+On the next read, `content/tree.ts` checks that revision and replaces the snapshot
+and its public, preview and draft views if needed. The anonymous HTML cache in
+`server/handler.ts` follows the same revision. Each server instance checks independently.
+
+The editor uses a separate version derived from the rendered draft tree.
+`content/site-diff.ts` caches that calculation by tree identity and compares the
+views before and after a mutation. The browser serializes mutations and applies
+their patches. A missing version triggers a full read. If that fails, the editor
+keeps the saved change visible and offers a retry until a full read succeeds.
+
+## Measuring tree size
+
+Run `pnpm benchmark` for 100, 500 and 2,000 synthetic notes on temporary local
+libSQL databases. Each row shows the first public tree load, median of nine
+cached loads, median of five single-note draft saves including patch generation,
+and the full uncompressed public JSON size. Compare runs on the same machine.
+Network, browser layout, HTML page rendering and host limits are outside this test.

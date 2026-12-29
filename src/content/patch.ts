@@ -1,5 +1,5 @@
 // What a change did to the tree, so that the page can update that and nothing else.
-// Browsers use this too; how a patch is made is in compare.ts.
+// Browsers use this too; how a patch is made is in site-diff.ts.
 import type { EditorNode, PublicNode, Site } from "./tree.ts";
 
 type AnyNode = EditorNode | PublicNode;
@@ -15,12 +15,14 @@ export type Patch = {
 /** The tree while someone edits it. */
 export type Draft = Site<EditorNode> & {
   version: string;
+  /** Only a full read can restore a missing change. */
+  outOfSync?: true;
   /** Addresses that have changed since the page was opened, oldest first. */
   moves: { from: string; to: string }[];
 };
 
 /** The tree with a patch. Everything that is not in the patch stays the same object. */
-export function applyPatch(site: Draft, { to, changed, removed, order }: Patch): Draft {
+export function applyPatch(site: Draft, { from, to, changed, removed, order }: Patch): Draft {
   const nodes = new Map(site.nodes.map((node) => [node.id, node]));
   const moves = [...site.moves];
   let { root } = site;
@@ -38,5 +40,8 @@ export function applyPatch(site: Draft, { to, changed, removed, order }: Patch):
   }
   for (const id of removed) nodes.delete(id);
   const rows = order ? order.flatMap((id) => nodes.get(id) ?? []) : [...nodes.values()];
-  return { ...site, name: root.title, root, nodes: rows, version: to, moves };
+  const next = { ...site, name: root.title, root, nodes: rows, moves };
+  return site.outOfSync || site.version !== from
+    ? { ...next, outOfSync: true }
+    : { ...next, version: to };
 }

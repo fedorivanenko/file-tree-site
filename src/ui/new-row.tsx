@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { Node } from "../content/tree.ts";
 import { useAction } from "./action.ts";
-import type { Desk } from "./desk.ts";
+import type { Desk } from "./editor-session.ts";
 import { Problem } from "./problem.tsx";
+import { canPublish } from "../auth/roles.ts";
 import { useUploads } from "./uploads.ts";
 
 /** The last row of a folder, to upload files, or to write the name of something new. */
@@ -11,6 +12,9 @@ export function NewRow({ folder, desk }: { folder: Node; desk: Desk }) {
   const [name, setName] = useState<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const files = useRef<HTMLInputElement>(null);
+  const hint = canPublish(desk.viewer.role)
+    ? "New files go live immediately. A matching name sends the old file to trash and keeps its visibility."
+    : "A matching name sends the old file to trash.";
   const uploads = useUploads(folder.path, desk.viewer.largest, desk.commands.showFiles);
   const isNaming = name !== null;
   useEffect(() => {
@@ -65,7 +69,7 @@ export function NewRow({ folder, desk }: { folder: Node; desk: Desk }) {
             <button type="button" onClick={() => setName("")} aria-label={`New file or folder in ${folder.url}`}>
               [+ file]
             </button>
-            <button type="button" disabled={uploads.progress !== null} onClick={() => files.current?.click()} aria-label={`Upload files into ${folder.url}`}>
+            <button type="button" className="upload" title={hint} disabled={uploads.progress !== null} onClick={() => files.current?.click()} aria-label={`Upload files into ${folder.url}`}>
               [upload]
             </button>
             <input
@@ -80,7 +84,7 @@ export function NewRow({ folder, desk }: { folder: Node; desk: Desk }) {
               }}
             />
           </span>
-          <span className="summary">{uploads.progress ?? (uploads.problem && <Problem text={uploads.problem} />)}</span>
+          <span className="summary">{uploads.progress ?? (uploads.problem ? <Problem text={uploads.problem} /> : <span className="upload-hint">{hint}</span>)}</span>
         </div>
       )}
     </li>

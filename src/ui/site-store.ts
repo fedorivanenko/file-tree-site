@@ -52,9 +52,10 @@ export function useSite(loaded: SiteData): { site: SiteData; store: Store } {
           const { value, patch } = result.value;
           const before = now();
           if (before.isEditing) {
-            cache.setQueryData<SiteData>(KEY, { ...before, ...applyPatch(before, patch) });
+            const updated = applyPatch(before, patch);
+            cache.setQueryData<SiteData>(KEY, { ...before, ...updated });
             // Someone else has changed something too. The change itself worked, whatever comes of this.
-            if (before.version !== patch.from) await read().catch(() => {});
+            if (updated.outOfSync) await read().catch(() => {});
             // The title of the page may be another one now. This asks nobody.
             if (patch.changed.length) router.invalidate({ filter: ({ routeId }) => routeId !== "/_tree" });
           }

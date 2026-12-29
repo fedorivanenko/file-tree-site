@@ -5,10 +5,10 @@ import { test } from "node:test";
 import { eq, sql } from "drizzle-orm";
 import { entry, revision } from "../src/db/schema.ts";
 import * as content from "../src/content/changes.ts";
-import { loadDraft, withPatch } from "../src/content/compare.ts";
+import { loadDraft, withPatch } from "../src/content/site-diff.ts";
 import { applyPatch } from "../src/content/patch.ts";
 import { readAddress, writeAddress } from "../src/ui/address.ts";
-import { withoutRest } from "../src/ui/rest.ts";
+import { withoutRest } from "../src/ui/deferred-content.ts";
 import { featuresFor } from "../src/content/features.ts";
 import { pageHead } from "../src/ui/head.ts";
 import { previewLines } from "../src/server/preview.ts";
@@ -495,7 +495,12 @@ test("a patch updates a page to what a fresh one shows", async () => {
   await run(() => create(platform, editor, "c/"));
   await run(() => content.hide(platform, editor, note.id));
   await create(platform, editor, "elsewhere");
-  assert.notEqual((await withPatch(db, async () => {})).patch.from, page.version);
+  const missed = (await withPatch(db, async () => {})).patch;
+  assert.notEqual(missed.from, page.version);
+  const stale = applyPatch(page, missed);
+  assert.equal(stale.outOfSync, true);
+  assert.equal(stale.version, page.version);
+  assert.equal(applyPatch(stale, { ...missed, from: page.version }).outOfSync, true);
 });
 
 test("texts that were .txt files become notes", async () => {

@@ -9,7 +9,7 @@ import { MEDIA } from "../content/paths.ts";
 import { definition } from "../content/schema.ts";
 import type { EditorNode, Node } from "../content/tree.ts";
 import { endOf, linkBehaviors, nodes, Shortcuts, Tools } from "./blocks.tsx";
-import type { Desk } from "./desk.ts";
+import type { Desk } from "./editor-session.ts";
 import { useDraft } from "./draft.ts";
 import { useSaver } from "./field.tsx";
 import { Gallery } from "./gallery.tsx";
@@ -52,7 +52,7 @@ export default function Writer({ node, text, desk, className, children }: Props)
     // biome-ignore lint/a11y/noStaticElementInteractions: the keys are for the editor inside
     <div
       data-writing=""
-      className="writer"
+      data-search-editor="" className="writer"
       onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && draft.save()}
       onKeyDown={(event) => {
         if ((event.metaKey || event.ctrlKey) && event.key === "s") event.preventDefault();
@@ -218,7 +218,7 @@ function Rich({ body, node, desk, className, onWrite, save, children }: RichProp
               hasChanged.current = true;
             }}
           />
-          <PortableTextEditable className={className} renderPlaceholder={() => <span className="empty">text</span>} aria-label={`Text of ${node.name || "the front page"}`} spellCheck />
+          <PortableTextEditable data-search-body={isReady ? "" : undefined} className={className} renderPlaceholder={() => <span className="empty">text</span>} aria-label={`Text of ${node.name || "the front page"}`} spellCheck />
           <LinkField />
         </EditorProvider>
       </Tools>

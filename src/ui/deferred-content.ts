@@ -1,9 +1,9 @@
 // The server only sends the texts that are open at an address, so that every page has
 // its own content for search engines. The others follow as soon as someone does something.
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { SiteData } from "../server/api.ts";
 import { parseSearch, readAddress } from "./address.ts";
-import type { Store } from "./site.ts";
+import type { Store } from "./site-store.ts";
 
 type Location = { pathname: string; searchStr: string };
 
@@ -18,16 +18,17 @@ export function withoutRest(site: SiteData, { pathname, searchStr }: Location): 
 
 /** Crawlers do none of these. Something like scrolling or a timer could load the rest for them too. */
 const SIGNS = ["pointermove", "pointerdown", "keydown"];
-const RETRY_AFTER = 3000;
+
 
 /** `isNeeded` loads the rest right away. The function answers whether everything is there. */
 export function useRest({ isPartial }: SiteData, store: Store, isNeeded: boolean) {
+  const [failed, setFailed] = useState(false);
   const loading = useRef<Promise<boolean> | null>(null);
   const load = () =>
     (loading.current ??= store.reload().then(
       () => true,
       () => {
-        setTimeout(() => (loading.current = null), RETRY_AFTER);
+        setFailed(true);
         return false;
       },
     ));
@@ -40,5 +41,10 @@ export function useRest({ isPartial }: SiteData, store: Store, isNeeded: boolean
       for (const sign of SIGNS) removeEventListener(sign, load);
     };
   }, [isPartial, isNeeded]);
-  return load;
+  const retry = () => {
+    setFailed(false);
+    loading.current = null;
+    return load();
+  };
+  return { load, failed: isPartial && failed, retry };
 }

@@ -41,7 +41,7 @@
           "_key": "m3",
           "_type": "span",
           "marks": [],
-          "text": "Double-click any text, summary or attribute to write in it. Click elsewhere and it is saved as a draft."
+          "text": "Click any text, summary or attribute to write in it. Click elsewhere and it is saved as a draft."
         }
       ],
       "markDefs": [],
@@ -71,7 +71,7 @@
           "_key": "md",
           "_type": "span",
           "marks": [],
-          "text": "The same mark opens the history, with earlier versions of the text."
+          "text": "The row menu opens the history, with earlier versions of the text."
         }
       ],
       "level": 1,
@@ -153,7 +153,7 @@
           "_key": "mo",
           "_type": "span",
           "marks": [],
-          "text": " to search. Arrow keys move through the results, and Enter opens one."
+          "text": " to search. Up and Down move through the results, and Enter opens one."
         }
       ],
       "markDefs": [],

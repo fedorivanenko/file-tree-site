@@ -1,0 +1,127 @@
+/* Login, invitations and the admin page */
+
+.form h1,
+.admin h1 {
+  margin: 0 0 var(--row);
+  color: var(--strong);
+  font-size: inherit;
+}
+
+.field {
+  display: flex;
+  gap: 2ch;
+  max-width: 60ch;
+}
+
+.field + .field {
+  margin-top: calc(var(--row) / 2);
+}
+
+.field span {
+  width: 10ch;
+}
+
+.field input[readonly] {
+  background: none;
+}
+
+.admin section {
+  margin: calc(var(--row) * 2) 0;
+}
+
+.admin p {
+  margin: var(--row) 0;
+}
+
+.admin table {
+  width: 100%;
+  border-spacing: 0;
+}
+
+.admin td {
+  padding: 0 2ch 0 0;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.link strong {
+  overflow-wrap: anywhere;
+  font-weight: inherit;
+  color: var(--strong);
+}
+
+@media (max-width: 640px) {
+  :root {
+    --edge: 2ch;
+  }
+
+  .prose img,
+  .prose video {
+    height: auto;
+  }
+
+  .row {
+    grid-template-columns: 1fr auto;
+  }
+
+  .summary:empty + .detail {
+    grid-column: 2;
+  }
+
+  .summary:not(:empty) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    padding-left: calc(var(--depth) * var(--indent) + 3ch);
+  }
+}
+
+@media (max-width: 640px) {
+  .row:has(> .actions) {
+    grid-template-columns: 1fr auto 3ch;
+  }
+
+  .row:has(> .copy) {
+    grid-template-columns: 1fr auto minmax(4ch, auto);
+  }
+
+  .row > .actions {
+    position: static;
+    grid-row: 1;
+    grid-column: 3;
+    padding: 0;
+    justify-content: flex-end;
+  }
+
+  .root > .actions {
+    right: 6ch;
+    left: auto;
+  }
+
+  .root > .status:has(+ .actions) {
+    right: 11ch;
+  }
+
+  .actions[data-open]::before {
+    position: fixed;
+    z-index: 4;
+    inset: 0;
+    background: rgb(0 0 0 / 50%);
+    content: "";
+  }
+
+  .actions > .menu,
+  .actions > .menu[data-above] {
+    position: fixed;
+    z-index: 5;
+    inset: auto 0 0;
+    width: auto;
+    max-width: none;
+    max-height: 70dvh;
+    padding: calc(var(--row) / 2) 1ch max(var(--row), env(safe-area-inset-bottom));
+    box-shadow: 0 -1px 0 var(--strong);
+  }
+
+  .actions > .menu > * {
+    padding-block: calc(var(--row) / 2);
+  }
+}

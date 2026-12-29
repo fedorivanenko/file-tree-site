@@ -5,7 +5,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { routeTree } from "./routeTree.gen.ts";
 import { parseSearch, stringifySearch } from "./ui/address.ts";
 import { NONCE_HEADER } from "./server/nonce.ts";
-import { createCache } from "./ui/site.ts";
+import { createCache } from "./ui/site-store.ts";
 import { Message } from "./ui/message.tsx";
 
 /** Lets the scripts of the page itself run; see server/handler.ts. */

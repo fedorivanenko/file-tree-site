@@ -7,8 +7,8 @@ import type { EditorNode, Node } from "../content/tree.ts";
 import * as api from "../server/api.ts";
 import type { Result, SiteData } from "../server/api.ts";
 import type { Panels } from "./panels.ts";
-import type { Place } from "./place.ts";
-import type { Store } from "./site.ts";
+import type { Place } from "./navigation.ts";
+import type { Store } from "./site-store.ts";
 
 const UNSAVED: Result<never> = { ok: false, problem: "What you wrote could not be saved, so nothing else was done." };
 const GONE: Result<never> = { ok: false, problem: "This no longer exists. Reload the page." };

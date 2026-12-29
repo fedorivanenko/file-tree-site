@@ -2,7 +2,7 @@
 import { type RefObject, useLayoutEffect, useRef } from "react";
 import { modeCookie } from "../server/mode.ts";
 import { useAction } from "./action.ts";
-import type { Store } from "./site.ts";
+import type { Store } from "./site-store.ts";
 
 /**
  * The rows and where they are. First the one whose text is being read, which is

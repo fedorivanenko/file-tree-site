@@ -5,7 +5,7 @@ import { type Block, toBlock } from "../content/document.ts";
 import { baseOf } from "../content/paths.ts";
 import type { Result } from "../server/api.ts";
 import { useAction } from "./action.ts";
-import type { Desk } from "./desk.ts";
+import type { Desk } from "./editor-session.ts";
 import { Icon } from "./icon.tsx";
 import { Problem } from "./problem.tsx";
 
