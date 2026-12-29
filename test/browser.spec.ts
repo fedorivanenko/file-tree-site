@@ -241,6 +241,20 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await expect(other.locator(created)).toBeVisible();
   await expect(retry).toBeHidden();
   await expect(second).toHaveText("Saved offline refresh");
+
+  // Keep the server reachable for the document reload, but lose draft POSTs.
+  const body = other.locator('li[data-url="/notes/how-it-works/"] [data-search-body][contenteditable]');
+  await other.route("**/_serverFn/**", (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
+  await body.click();
+  await other.keyboard.insertText("recoverable words");
+  await expect(other.locator(".save-status")).toHaveText("unsaved");
+  other.once("dialog", (dialog) => dialog.accept());
+  await other.reload();
+  await other.unrouteAll();
+  await expect(other.getByRole("region", { name: "Recover draft" })).toContainText("recoverable words");
+  await other.getByRole("button", { name: /restore draft/ }).click();
+  await expect(body).toContainText("recoverable words");
+  await expect(other.locator(".save-status")).toHaveText("saved");
 });
 
 if (process.env.TREE_BENCH)
