@@ -23,20 +23,23 @@ export function TreeTools({ site, store, place }: { site: SiteData; store: Store
   };
   return (
     <nav className="tree-tools" aria-label={copyLabels.tree}>
-      {folders.length > 0 && (
-        <>
-          <button type="button" onClick={expand}>
-            [{copyLabels.expand}]
-          </button>{" "}
-        </>
-      )}
-      {place.open.size > 0 && (
-        <button type="button" onClick={() => place.go({ open: [] })}>
-          [{copyLabels.collapse}]
-        </button>
-      )}
-      {!site.viewer && <Bookmark />}
-      {progress && <span role="status">{progress}</span>}
+      <details>
+        <summary>{copyLabels.tree}</summary>
+        {folders.length > 0 && (
+          <>
+            <button type="button" onClick={expand}>
+              [{copyLabels.expand}]
+            </button>{" "}
+          </>
+        )}
+        {place.open.size > 0 && (
+          <button type="button" onClick={() => place.go({ open: [] })}>
+            [{copyLabels.collapse}]
+          </button>
+        )}
+        {!site.viewer && <Bookmark />}
+        {progress && <span role="status">{progress}</span>}
+      </details>
       {trail.length > 1 && (
         <div aria-label="Path">
           <button type="button" onClick={() => place.go({ open: [] })}>
