@@ -272,3 +272,12 @@ a.name {
 .results button { text-align:left; overflow-wrap:anywhere; }
 .results [aria-current] { background:var(--panel); }
 .results summary { cursor:pointer; }
+
+.tree-tools { margin-bottom:var(--row); }
+.tree-tools button { color:var(--muted); overflow-wrap:anywhere; text-align:left; }
+.row > *, .entry > *, .metadata dd, .prose { min-width:0; overflow-wrap:anywhere; }
+.entry, .content, .metadata, .original, .match { max-width:100%; }
+@media (max-width: 640px) {
+  .entry,.content,.metadata,.original,.match { padding-left:min(calc(var(--depth) * var(--indent)), 22vw); }
+  .tree-tools button { min-height:2.75rem; }
+}

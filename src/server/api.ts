@@ -55,7 +55,10 @@ export const getSite = createServerFn({ method: "GET" }).handler(async () => {
   const person = await whoIs(platform, getRequest());
   const { origin } = new URL(getRequest().url);
   const features = featuresFor(await getSettings(platform.db), person !== null);
-  if (!person) return { ...(await loadSite(platform.db, "public")), origin, features, isEditing: false as const, viewer: null };
+  if (!person) {
+    const site = await loadSite(platform.db, "public");
+    return { ...site, nodes: site.nodes.map((node): typeof node => searchable(node)), origin, features, isEditing: false as const, viewer: null };
+  }
   const viewer = { id: person.id, name: person.name, role: person.role, largest: platform.files.largest };
   if (!readMode(getRequest().headers.get("cookie"))) {
     const preview = await loadSite(platform.db, "preview");

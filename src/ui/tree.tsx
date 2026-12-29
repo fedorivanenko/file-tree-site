@@ -1,5 +1,6 @@
 import { SyncNotice } from "./sync-notice.tsx";
 import { DraftList } from "./draft-list.tsx";
+import { TreeTools } from "./tree-tools.tsx";
 import { useTreeKeys } from "./tree-keys.ts";
 import { useEffect, useMemo, useRef } from "react";
 import { useTreeNavigation } from "./tree-navigation.ts";
@@ -204,6 +205,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
         {!site.nodes.length && (
           <p>{desk ? "Use [+ file] to create your first note. End a name with / to create a folder." : "Nothing has been published here yet."}</p>
         )}
+        <TreeTools site={site} store={store} place={place} />
         <View value={view}>
           <ul ref={listing} className="listing" aria-label="Contents of /" data-searching={search.searching || undefined}>
             {children.get("/")?.map((node) => (
