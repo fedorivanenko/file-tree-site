@@ -1,13 +1,18 @@
+# At most two pull requests a month: one for packages and one for actions.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       # Together, because packages like TanStack's only work in matching versions.
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # These need changes in the code. Look for them with `pnpm outdated`.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
