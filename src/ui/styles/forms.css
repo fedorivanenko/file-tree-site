@@ -107,11 +107,6 @@
 .site-meta label :is(input,textarea) {
   display: block;
   width: min(100%, 60ch);
-  font: inherit;
-  color: var(--strong);
-  background: var(--panel);
-  border: 0;
-  padding: 0.25em 1ch;
   resize: vertical;
 }
 
@@ -137,4 +132,33 @@
   .admin .features td:nth-child(2) { grid-column: 2; }
   .admin .features td:last-child { color: var(--muted); }
   .admin td:has(button) { display: flex; flex-wrap: wrap; gap: 0 2ch; }
+}
+
+.field { align-items: center; }
+:is(.form, .admin, .site-meta) :is(input, textarea, select) {
+  max-width: 100%;
+  min-height: calc(var(--row) * 1.5);
+  padding: 0.25em 1ch;
+  border: 1px solid var(--line);
+  font: inherit;
+  background: var(--panel);
+  color: var(--strong);
+}
+:is(.form, .admin, .site-meta) :is(input, textarea, select):focus-visible {
+  outline: 2px solid var(--strong);
+  outline-offset: 2px;
+}
+:is(.form, .admin, .site-meta) button:active { color: var(--page); background: var(--strong); }
+@media (max-width: 480px) {
+  .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25em; }
+  .field span { width: auto; }
+  .field input { width: 100%; }
+}
+@media (pointer: coarse) {
+  :is(.admin, .form, .site-meta, #shortcuts, #account-tools) :is(button, input, textarea, select, summary) {
+    min-height: var(--tap);
+    min-width: var(--tap);
+  }
+  :is(.form, .admin, .site-meta) :is(input, textarea, select) { font-size: 1rem; }
+  .admin a { display: inline-flex; align-items: center; min-height: var(--tap); }
 }

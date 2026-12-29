@@ -438,10 +438,6 @@ select {
   flex: 1;
 }
 
-:is(.field, .admin) :is(input, select):focus-visible {
-  outline: 1px solid var(--dim);
-}
-
 .rename-hint,
 .upload-hint {
   display: none;
