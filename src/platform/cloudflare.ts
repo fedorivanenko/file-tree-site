@@ -7,6 +7,7 @@ import type { Db, Files, Platform } from "./types.ts";
 import * as schema from "../db/schema.ts";
 
 export type Bindings = {
+  SITE_METRICS?: string;
   DB: D1Database;
   FILES?: R2Bucket;
   AI?: { run(model: string, input: object): Promise<{ data: number[][] }> };
@@ -42,6 +43,7 @@ export function createPlatform(env: Bindings, after: Platform["after"]): Platfor
     secret: env.BETTER_AUTH_SECRET,
     addressHeader: "cf-connecting-ip",
     https: true,
+    metrics: env.SITE_METRICS === "1",
     allowSearch: async (key) => (await env.SEARCH_LIMIT.limit({ key })).success,
     after,
   };

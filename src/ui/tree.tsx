@@ -1,7 +1,6 @@
 import { labels as copyLabels } from "./labels.ts";
 import { SyncNotice } from "./sync-notice.tsx";
 import { DraftList } from "./draft-list.tsx";
-import { TreeTools } from "./tree-tools.tsx";
 import { dropFolder } from "./organize.ts";
 import { Feedback } from "./feedback.tsx";
 import { template } from "./template.ts";
@@ -26,7 +25,7 @@ import { useRest } from "./deferred-content.ts";
 import { useSearch } from "./search.ts";
 import { useSite } from "./site-store.ts";
 import { Shortcuts } from "./shortcuts.tsx";
-import { Status } from "./status.tsx";
+import { SaveScope, Status } from "./status.tsx";
 import { NoThemeSwitch, ThemeSwitch } from "./theme.tsx";
 import { Toolbar } from "./toolbar.tsx";
 
@@ -46,7 +45,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
   const search = useSearch(site, query, place.result, listing);
   const children = useMemo(() => Map.groupBy(site.nodes, ({ parent }) => parent), [site]);
 
-  const { type, step, jump, showRow, onClick, revealed, motion, fill } = useTreeNavigation(site, place, search, listing, store.loadBranch);
+  const { pending, type, step, jump, showRow, onClick, revealed, motion, fill } = useTreeNavigation(site, place, search, listing, store.loadBranch);
   const { desk, stop } = useDesk(site, store, place, jump, showRow);
   const mode = useMode(site.isEditing, store, listing, async () => {
     jump();
@@ -74,6 +73,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
     children,
     open,
     revealed,
+    pending,
     result: { url: search.current, line: search.line },
     motion,
     fill,
@@ -120,11 +120,13 @@ export function Tree({ loaded }: { loaded: SiteData }) {
             ))}
           </datalist>
         )}
-        <div className="root" {...dropFolder(desk, root)}>
-          {desk && root.state && <Status node={root} desk={desk} />}
-          {desk && root.state && <Menu node={root} desk={desk} />}
-          <Text node={root} desk={desk} isOpen className="prose intro" />
-        </div>
+        <SaveScope>
+          <div className="root" {...dropFolder(desk, root)}>
+            {desk && root.state && <Status node={root} desk={desk} />}
+            {desk && root.state && <Menu node={root} desk={desk} />}
+            <Text node={root} desk={desk} isOpen className="prose intro" />
+          </div>
+        </SaveScope>{" "}
         {!features.search && viewer && <Shortcuts search={false} editor />}
         {features.search && (
           <search className="search">
@@ -213,8 +215,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
           </p>
         )}
         {search.searching && !search.count && search.isComplete && (!site.isPartial || site.indexed) && <p>{copyLabels.hint}</p>}
-        {!site.nodes.length && <p>{desk ? "Use [+ file] to create your first note. End a name with / to create a folder." : copyLabels.first}</p>}
-        <TreeTools site={site} store={store} place={place} />
+        {!site.nodes.length && <p>{desk ? "Start with [+ file] or [+ folder]." : copyLabels.first}</p>}
         <View value={view}>
           <ul ref={listing} className="listing" aria-label="Contents of /" data-searching={search.searching || undefined}>
             {children.get("/")?.map((node) => (

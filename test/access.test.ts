@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { handle } from "../src/server/handler.ts";
 import { hashPassword, stretch } from "../src/auth/password.ts";
-import { setFeature } from "../src/content/changes.ts";
+import { setFeature, setSiteMetadata } from "../src/content/changes.ts";
 import { featuresFor } from "../src/content/features.ts";
 import { getSettings } from "../src/content/tree.ts";
 import { addFile } from "../src/content/uploads.ts";
@@ -151,4 +151,42 @@ test("owners decide which parts of the site are there, and for whom", async () =
   await assert.rejects(setFeature(platform, person("owner"), "search", "maybe"), /no longer exists/);
   // What nobody has set, or what an older version wrote, is as it was described.
   assert.equal(featuresFor(new Map([["feature:search", "maybe"]]), false).search, true);
+});
+
+test("request identifiers are unique even for reused HTML and timing is optional", async () => {
+  const { platform } = await createPlatform();
+  const read = () => handle(platform, new Request("https://site.example/"), async () => new Response("test", { headers: { "content-type": "text/html" } }));
+  const first = await read();
+  assert.ok(first.headers.get("x-request-id"));
+  assert.equal(first.headers.get("server-timing"), null);
+  platform.metrics = true;
+  const second = await read();
+  assert.notEqual(first.headers.get("x-request-id"), second.headers.get("x-request-id"));
+  assert.match(second.headers.get("server-timing") ?? "", /^app;dur=/);
+});
+
+test("every flag combination preserves public, team and disabled states", async () => {
+  const { FEATURE_NAMES, STATES, keyOf } = await import("../src/content/features.ts");
+  for (let i = 0; i < STATES.length ** FEATURE_NAMES.length; i++) {
+    const settings = new Map(FEATURE_NAMES.map((name, j) => [keyOf(name), STATES[Math.floor(i / STATES.length ** j) % STATES.length]]));
+    for (const loggedIn of [false, true]) {
+      const flags = featuresFor(settings, loggedIn);
+      for (const name of FEATURE_NAMES) {
+        const state = settings.get(keyOf(name));
+        assert.equal(flags[name], state === "on" || (loggedIn && state === "team"));
+      }
+    }
+  }
+});
+
+test("site metadata is owner-only and accepts local image paths", async () => {
+  const { platform } = await createPlatform();
+  const meta = { title: "Site title", description: "A short description", image: "/share.png" };
+  await assert.rejects(setSiteMetadata(platform, person("editor"), meta), /Only owners/);
+  await assert.rejects(setSiteMetadata(platform, person("owner"), { ...meta, image: "//other.test/path" }), /path on this site/);
+  await setSiteMetadata(platform, person("owner"), meta);
+  const settings = await getSettings(platform.db);
+  assert.equal(settings.get("meta.title"), meta.title);
+  assert.equal(settings.get("meta.description"), meta.description);
+  assert.equal(settings.get("meta.image"), meta.image);
 });

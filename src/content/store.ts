@@ -10,10 +10,10 @@ import { kindOf, urlOf } from "./paths.ts";
 export const isLive = isNull(entry.deletedAt);
 
 /** Every server reads the tree again once this number has changed; see `snapshot` in tree.ts. */
-const bump = (db: Db) =>
+const bump = (db: Db, key: string) =>
   db
     .insert(setting)
-    .values({ key: "revision", value: "1" })
+    .values({ key, value: "1" })
     .onConflictDoUpdate({ target: setting.key, set: { value: sql`${setting.value} + 1` } });
 
 const isTaken = (error: unknown): boolean => error instanceof Error && (/UNIQUE|constraint/i.test(error.message) || isTaken(error.cause));
@@ -24,11 +24,16 @@ type Written = { id: string }[];
  * Runs statements together or not at all. Returns the rows of those that end in
  * `returning`. `taken` explains the one failure that people can cause.
  */
-export async function write(db: Db, queries: BatchItem<"sqlite">[], taken = "This address is already taken."): Promise<Written[]> {
+export async function write(
+  db: Db,
+  queries: BatchItem<"sqlite">[],
+  taken = "This address is already taken.",
+  scope: "revision" | "draftRevision" = "revision",
+): Promise<Written[]> {
   try {
-    return ((await db.batch([bump(db), ...queries])) as Written[]).slice(1);
+    return ((await db.batch([bump(db, scope), ...queries])) as Written[]).slice(1);
   } catch (error) {
-    throw isTaken(error) ? new Problem(taken) : error;
+    throw isTaken(error) ? new Problem(taken, "conflict") : error;
   }
 }
 
@@ -37,7 +42,7 @@ export const sizeOf = (source: string) => new TextEncoder().encode(source).lengt
 const LARGEST_NOTE = 1_000_000;
 
 export function mustFit(source: string) {
-  if (sizeOf(source) > LARGEST_NOTE) throw new Problem("This text is too long. Split it into two notes.");
+  if (sizeOf(source) > LARGEST_NOTE) throw new Problem("This text is too long. Split it into two notes.", "limit");
   return source;
 }
 
