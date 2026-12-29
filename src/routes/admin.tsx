@@ -119,7 +119,7 @@ function Admin() {
           )}
           {invites.length > 0 && (
             <>
-              <p>Links that still work:</p>
+              <p>Active links</p>
               <table>
                 <tbody>
                   {invites.map(({ id, role, passwordOf, expiresAt }) => (
@@ -139,13 +139,13 @@ function Admin() {
               </table>
             </>
           )}
-          <p>Writers make drafts. Editors change and publish everything. Owners also manage people.</p>
+          <p>Writers draft. Editors publish. Owners also manage access.</p>
         </section>
       )}
       {people && (
         <section className="site-meta">
           <h1>Site metadata</h1>
-          <p>Leave fields blank to use the homepage heading, summary and default sharing image.</p>
+          <p>Blank fields use the homepage heading, summary and default image.</p>
           <form
             onInput={() => setSaved(false)}
             onSubmit={async (event) => {
@@ -175,7 +175,7 @@ function Admin() {
           </form>
           <details>
             <summary>Advanced</summary>
-            <p>Preferred domain for search and sharing when you use several domains.</p>
+            <p>Preferred domain for sites with multiple addresses.</p>
             <form
               onSubmit={(event) => {
                 event.preventDefault();
@@ -193,7 +193,7 @@ function Admin() {
       {features && (
         <section>
           <h1>Features</h1>
-          <table>
+          <table className="features">
             <tbody>
               {features.map(({ name, state }) => (
                 <tr key={name}>
@@ -215,7 +215,7 @@ function Admin() {
               ))}
             </tbody>
           </table>
-          <p>On is for everyone. Team is only for people who are logged in, to try something before visitors see it.</p>
+          <p>On enables a feature for everyone. Team limits it to signed-in users.</p>
         </section>
       )}
       <section>
@@ -231,12 +231,12 @@ function Admin() {
           </tbody>
         </table>
         <p>
-          Claude can write drafts here for you. Add this address to it as a connector: <strong>{origin}/mcp</strong>
+          To draft with Claude, connect it to <strong>{origin}/mcp</strong>
         </p>
       </section>
       <section>
         <h1>Trash</h1>
-        {trash.length === 0 && <p>Empty</p>}
+        {trash.length === 0 && <p>Trash is empty.</p>}
         <table>
           <tbody>
             {trash.map(({ id, path, deletedAt }) => (
