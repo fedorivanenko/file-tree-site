@@ -33,7 +33,7 @@ export async function write(
   try {
     return ((await db.batch([bump(db, scope), ...queries])) as Written[]).slice(1);
   } catch (error) {
-    throw isTaken(error) ? new Problem(taken) : error;
+    throw isTaken(error) ? new Problem(taken, "conflict") : error;
   }
 }
 
@@ -42,7 +42,7 @@ export const sizeOf = (source: string) => new TextEncoder().encode(source).lengt
 const LARGEST_NOTE = 1_000_000;
 
 export function mustFit(source: string) {
-  if (sizeOf(source) > LARGEST_NOTE) throw new Problem("This text is too long. Split it into two notes.");
+  if (sizeOf(source) > LARGEST_NOTE) throw new Problem("This text is too long. Split it into two notes.", "limit");
   return source;
 }
 

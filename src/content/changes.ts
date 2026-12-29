@@ -22,12 +22,12 @@ async function find(db: Db, id: string) {
     .select()
     .from(entry)
     .where(and(eq(entry.id, id), isLive));
-  if (!item) throw new Problem("This no longer exists. Reload the page.");
+  if (!item) throw new Problem("This no longer exists. Reload the page.", "missing");
   return item;
 }
 
 export function mustChange(person: Person, item: Entry) {
-  if (!canChange(person.role, item)) throw new Problem("Writers can only change drafts. Ask an editor.");
+  if (!canChange(person.role, item)) throw new Problem("Writers can only change drafts. Ask an editor.", "access");
 }
 
 /** Moving or deleting a folder affects everything in it. */
