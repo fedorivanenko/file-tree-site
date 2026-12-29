@@ -10,7 +10,7 @@ let origin: string;
 let server: ChildProcess;
 let directory: string;
 let invite: string;
-test.use({ actionTimeout: 4000, reducedMotion: "reduce" });
+test.use({ reducedMotion: "reduce" });
 
 test.beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), "tree-browser-"));

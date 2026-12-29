@@ -192,8 +192,8 @@ a feature that is off still reaches browsers, so this is not a way to keep secre
 
 ## Browser tests
 
-Run `pnpm exec playwright install chromium --only-shell` once, then `pnpm test:browser`.
-This builds the Node target and runs Chromium against a temporary database on
+Run `pnpm exec playwright install chromium firefox webkit` once, then `pnpm test:browser`.
+This builds the Node target and runs Chromium, Firefox and WebKit against a temporary database on
 an automatically assigned loopback port. Tests use the notes in `test/fixtures/content/` and discard their edits.
 
 ## Cache lifecycle
