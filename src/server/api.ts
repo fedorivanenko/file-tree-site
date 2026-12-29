@@ -15,7 +15,7 @@ import { Problem } from "../db/problem.ts";
 import { canManage, type Person, type Role } from "../auth/roles.ts";
 import { updateIndex } from "../search/index.ts";
 import { loadDraft, withPatch } from "../content/site-diff.ts";
-import { findEntryByPath, loadSite, getSettings } from "../content/tree.ts";
+import { searchable, findEntryByPath, loadSite, getSettings } from "../content/tree.ts";
 import { readMode } from "./mode.ts";
 
 /** Problems are answers, not crashes: the page shows them next to the button. */
@@ -57,13 +57,15 @@ export const getSite = createServerFn({ method: "GET" }).handler(async () => {
   const features = featuresFor(await getSettings(platform.db), person !== null);
   if (!person) return { ...(await loadSite(platform.db, "public")), origin, features, isEditing: false as const, viewer: null };
   const viewer = { id: person.id, name: person.name, role: person.role, largest: platform.files.largest };
-  if (!readMode(getRequest().headers.get("cookie")))
-    return { ...(await loadSite(platform.db, "preview")), origin, features, isEditing: false as const, viewer };
+  if (!readMode(getRequest().headers.get("cookie"))) {
+    const preview = await loadSite(platform.db, "preview");
+    return { ...preview, nodes: preview.nodes.map((node): typeof node => searchable(node)), origin, features, isEditing: false as const, viewer };
+  }
   return { ...(await loadDraft(platform.db)), origin, features, isEditing: true as const, viewer };
 });
 
 /** With `isPartial`, only the texts that were open when the page was asked for; see ui/deferred-content.ts. */
-export type SiteData = Awaited<ReturnType<typeof getSite>> & { isPartial?: boolean; loadedUrls?: string[] };
+export type SiteData = Awaited<ReturnType<typeof getSite>> & { isPartial?: boolean; loadedUrls?: string[]; indexed?: boolean };
 
 /** Only public nodes may be hydrated into a visitor's partial tree. */
 export const getBranch = createServerFn({ method: "GET" })
@@ -73,6 +75,10 @@ export const getBranch = createServerFn({ method: "GET" })
     return site.nodes.filter((node) => node.kind !== "file" && data.url.startsWith(node.url));
   });
 
+export const getIndex = createServerFn({ method: "GET" }).handler(async () => {
+  const site = await loadSite(platform.db, "public");
+  return site.nodes.map((node) => ({ id: node.id, passages: searchable(node).passages }));
+});
 const post = createServerFn({ method: "POST" });
 
 export const createEntry = post

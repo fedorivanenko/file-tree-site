@@ -74,7 +74,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
       : null
     : search.count
       ? `${search.index + 1}/${search.count}`
-      : search.isComplete && !site.isPartial
+      : search.isComplete && (!site.isPartial || site.indexed)
         ? "no results"
         : failed
           ? "incomplete"
@@ -164,7 +164,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
             </button>
           </p>
         )}
-        {search.searching && !search.count && search.isComplete && !site.isPartial && <p>Try fewer words or the beginning of a name.</p>}
+        {search.searching && !search.count && search.isComplete && (!site.isPartial || site.indexed) && <p>Try fewer words or the beginning of a name.</p>}
         {!site.nodes.length && (
           <p>{desk ? "Use [+ file] to create your first note. End a name with / to create a folder." : "Nothing has been published here yet."}</p>
         )}

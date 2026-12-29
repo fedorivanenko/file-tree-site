@@ -1,5 +1,5 @@
 // The server only sends the texts that are open at an address, so that every page has
-// its own content for search engines. Opening a row loads its branch. Search requests the remaining content.
+// its own content for search engines. Opening a row loads its branch. Search requests only plain text.
 import { useEffect, useRef, useState } from "react";
 import type { SiteData } from "../server/api.ts";
 import { parseSearch, readAddress } from "./address.ts";
@@ -17,7 +17,7 @@ export function withoutRest(site: SiteData, { pathname, searchStr }: Location): 
     ...site,
     isPartial: true,
     loadedUrls: [...address.open, ...(address.full ? [address.full] : [])],
-    nodes: site.nodes.map((node) => (open.has(node.url) ? node : { ...node, html: "", metadata: [] })),
+    nodes: site.nodes.map((node) => (open.has(node.url) ? node : { ...node, html: "", metadata: [], passages: undefined })),
   };
 }
 
@@ -26,7 +26,7 @@ export function useRest({ isPartial }: SiteData, store: Store, isNeeded: boolean
   const [failed, setFailed] = useState(false);
   const loading = useRef<Promise<boolean> | null>(null);
   const load = () =>
-    (loading.current ??= store.reload().then(
+    (loading.current ??= store.index().then(
       () => true,
       () => {
         setFailed(true);

@@ -48,6 +48,7 @@ type Common = {
   detail: string;
   /** Label and HTML. */
   metadata: [string, string][];
+  passages?: string[];
   html: string;
 };
 
@@ -196,6 +197,9 @@ function compare(a: Entry, b: Entry) {
   return Number(b.kind === "folder") - Number(a.kind === "folder") || dated(b) - dated(a) || (dated(a) ? -order : order);
 }
 
+// Retain search text for the lifetime of its rendered node, outside page and patch JSON.
+const plain = new WeakMap<Node, string[]>();
+export const searchable = <T extends Node>(node: T) => ({ ...node, passages: plain.get(node) ?? [] });
 const labelOf = (name: string) => name[0].toUpperCase() + name.slice(1).replaceAll("-", " ");
 
 const toTarget = (item: Entry) => ({ ...item, raw: rawOf(item) });
@@ -293,7 +297,15 @@ function buildSite<N extends Node>(
       metadata: attributes.filter(([key]) => key && key !== "summary").map(([key, value]) => [labelOf(key), render.line(value)]),
       html,
     };
-    return finish(node, () => ({ published: item.published, edited: item.draft !== null, edits: item.edits, text: openSafely(find, item) }));
+    const completed = finish(node, () => ({ published: item.published, edited: item.draft !== null, edits: item.edits, text: openSafely(find, item) }));
+    if (!withDrafts)
+      plain.set(
+        completed,
+        [...attributes.filter(([key]) => key && key !== "summary").map(([key, value]) => labelOf(key) + " " + textOf(value)), ...content.map(textOf)].filter(
+          (line) => line.trim(),
+        ),
+      );
+    return completed;
   };
 
   const top = entries.find(({ path }) => path === "");

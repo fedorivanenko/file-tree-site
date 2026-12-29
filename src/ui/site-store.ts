@@ -4,7 +4,7 @@ import { notifyManager, QueryClient, useMutation, useQuery, useQueryClient } fro
 import { useRouter } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { applyPatch, type Patch } from "../content/patch.ts";
-import { getBranch, getSite, type Result, type SiteData } from "../server/api.ts";
+import { getIndex, getBranch, getSite, type Result, type SiteData } from "../server/api.ts";
 
 const KEY = ["site"];
 /** Changes run one after the other, so that each starts from what the last one did. */
@@ -31,6 +31,7 @@ export type Store = {
   change: <T>(request: (now: SiteData) => Promise<Result<{ value: T; patch: Patch }>>) => Promise<Result<T>>;
   /** Reads everything again. Throws if the site can't be reached. */
   reload: () => Promise<void>;
+  index: () => Promise<void>;
   loadBranch: (url: string) => Promise<boolean>;
 };
 
@@ -49,6 +50,20 @@ export function useSite(loaded: SiteData): { site: SiteData; store: Store } {
     return {
       now,
       reload: () => inTurn(read),
+      index: () =>
+        inTurn(async () => {
+          const before = now();
+          if (before.viewer || before.indexed || !before.isPartial) return;
+          const index = new Map((await getIndex()).map(({ id, passages }) => [id, passages]));
+          if (before.nodes.length !== index.size || before.nodes.some((node) => !index.has(node.id))) {
+            await read();
+            const fresh = now();
+            if (fresh.viewer) return;
+            cache.setQueryData<SiteData>(KEY, { ...fresh, indexed: true, nodes: fresh.nodes.map((node) => ({ ...node, passages: index.get(node.id) })) });
+            return;
+          }
+          cache.setQueryData<SiteData>(KEY, { ...before, indexed: true, nodes: before.nodes.map((node) => ({ ...node, passages: index.get(node.id) })) });
+        }),
       loadBranch: (url) =>
         inTurn(async () => {
           const before = now();
@@ -60,7 +75,7 @@ export function useSite(loaded: SiteData): { site: SiteData; store: Store } {
             cache.setQueryData<SiteData>(KEY, {
               ...before,
               loadedUrls: [...(before.loadedUrls ?? []), ...received.keys()],
-              nodes: before.nodes.map((old) => received.get(old.url) ?? old),
+              nodes: before.nodes.map((old) => (received.has(old.url) ? { ...received.get(old.url)!, passages: old.passages } : old)),
             });
           return true;
         }),

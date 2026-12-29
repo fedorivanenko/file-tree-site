@@ -2,8 +2,9 @@
 // the words appear at once. Matches by meaning are added after them when the
 // server answers; without it, search still works.
 import { type RefObject, useEffect, useMemo, useState } from "react";
+import { textOf } from "../content/document.ts";
 import type { Site } from "../content/tree.ts";
-import { useSearchEntries, useHighlight } from "./search-view.ts";
+import { useHighlight } from "./search-view.ts";
 import { find, type Match, rank } from "./rank.ts";
 
 /** How long typing has to pause before the server is asked. */
@@ -24,7 +25,19 @@ type Related = { query: string; found: { url: string; text: string }[] };
 export function useSearch(site: Site, query: string, result: number, listing: RefObject<HTMLElement | null>) {
   const text = query.trim();
   const searching = text.length >= 2;
-  const items = useSearchEntries(listing, site, searching);
+  const items = useMemo(
+    () =>
+      searching
+        ? site.nodes.map((node) => ({
+            url: node.url,
+            title: node.name + " " + node.summary,
+            passages: node.state?.text
+              ? [...node.state.text.attributes.map(([key, value]) => key + " " + textOf(value)), ...node.state.text.content.map(textOf)]
+              : (node.passages ?? []),
+          }))
+        : [],
+    [site, searching],
+  );
   const [related, setRelated] = useState<Related | null>(null);
 
   useEffect(() => {
@@ -68,6 +81,6 @@ export function useSearch(site: Site, query: string, result: number, listing: Re
   const item = match && items.find(({ url }) => url === match.url);
   const line = item && match.passage !== -1 ? excerpt(item.passages[match.passage] ?? "", match.words) : null;
 
-  useHighlight(item, match);
+  useHighlight(listing, item, match);
   return { searching, isComplete, count: results.length, index, current: match?.url, line };
 }
