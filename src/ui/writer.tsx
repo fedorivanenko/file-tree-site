@@ -6,7 +6,7 @@ import { BehaviorPlugin, EditorRefPlugin, EventListenerPlugin, NodePlugin } from
 import { getFocusTextBlock } from "@portabletext/editor/selectors";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Block, type Document, isBlank, textOf, splitTitle } from "../content/document.ts";
-import { MEDIA } from "../content/paths.ts";
+import { IMAGE, MEDIA } from "../content/paths.ts";
 import { definition } from "../content/schema.ts";
 import type { EditorNode, Node } from "../content/tree.ts";
 import { endOf, linkBehaviors, nodes, Shortcuts, Tools } from "./blocks.tsx";
@@ -163,6 +163,10 @@ function Rich({ body, node, desk, className, onWrite, save, children }: RichProp
   };
   const writeNow = useRef(write);
   writeNow.current = write;
+  const altFor = (url: string) =>
+    IMAGE.test(url)
+      ? (window.prompt("Describe the image for people who cannot see it. Leave blank for a decorative image.", describe(url)) ?? describe(url))
+      : describe(url);
   const insert = (urls: string[]) => {
     const { current } = editor;
     if (!current) return;
@@ -171,11 +175,11 @@ function Rich({ body, node, desk, className, onWrite, save, children }: RichProp
     if (path) {
       current.send(
         path.length > 1
-          ? { type: "child.set", at: path, props: { src: urls[0], alt: describe(urls[0]) } }
-          : { type: "block.set", at: path, props: { src: urls[0], alt: describe(urls[0]) } },
+          ? { type: "child.set", at: path, props: { src: urls[0], alt: altFor(urls[0]) } }
+          : { type: "block.set", at: path, props: { src: urls[0], alt: altFor(urls[0]) } },
       );
     } else {
-      for (const url of urls) current.send({ type: "insert.block", block: { _type: "image", src: url, alt: describe(url) }, placement: "auto", select: "end" });
+      for (const url of urls) current.send({ type: "insert.block", block: { _type: "image", src: url, alt: altFor(url) }, placement: "auto", select: "end" });
     }
     current.send({ type: "focus" });
   };
