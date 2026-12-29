@@ -9,7 +9,11 @@
 [![Better Auth](https://img.shields.io/badge/Better_Auth-111111?logo=betterauth&logoColor=white)](https://better-auth.com)
 [![MCP server](https://img.shields.io/badge/MCP_server-111111?logo=modelcontextprotocol&logoColor=white)](#edit-with-agents)
 [![Node.js 22.18 or newer](https://img.shields.io/badge/Node.js_%E2%89%A5_22.18-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org)
+[![Latest release](https://img.shields.io/github/v/release/fedorivanenko/file-tree-site?include_prereleases&label=release)](https://github.com/fedorivanenko/file-tree-site/releases)
 [![MIT license](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
+
+> [!WARNING]
+> **Public alpha.** Things can still change between versions, so read the [release notes](https://github.com/fedorivanenko/file-tree-site/releases) and [make a backup](docs/operations.md#backups) before you update.
 
 A website organized like a file browser.
 
