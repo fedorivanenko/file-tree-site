@@ -5,9 +5,13 @@ updates:
     schedule:
       interval: weekly
     groups:
-      patches:
-        update-types: [patch]
+      # Together, because packages like TanStack's only work in matching versions.
+      minor-and-patch:
+        update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
