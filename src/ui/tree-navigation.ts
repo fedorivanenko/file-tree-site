@@ -1,0 +1,141 @@
+import { type MouseEvent, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { canonical, isMedium } from "../content/paths.ts";
+import type { SiteData } from "../server/api.ts";
+import { canFill, pathTo } from "./address.ts";
+import { isPlainClick } from "./input.ts";
+import { isMotionReduced, settle } from "./motion.ts";
+import type { Place } from "./place.ts";
+import type { useSearch } from "./search.ts";
+
+export function useTreeNavigation(
+  site: SiteData,
+  place: Place,
+  search: ReturnType<typeof useSearch>,
+  listing: RefObject<HTMLUListElement | null>,
+  loadRest: () => Promise<boolean>,
+) {
+  const { features } = site;
+  const { urls, open, go } = place;
+  const clicked = useRef<string | null>(null);
+  /** What changes next happens at once, without motion. */
+  const jump = () => {
+    settle();
+    clicked.current = null;
+  };
+  const showRow = (url: string) =>
+    requestAnimationFrame(() =>
+      listing.current?.querySelector(`li[data-url="${CSS.escape(url)}"] .row`)?.scrollIntoView({ block: "nearest" }),
+    );
+  /** Folders around a result that someone has closed again. */
+  const [folded, setFolded] = useState<{ result?: string; urls: string[] }>({ urls: [] });
+  const revealed = useMemo(() => {
+    const around = search.current ? pathTo(urls, search.current).filter((url) => url !== search.current) : [];
+    const closed = folded.result === search.current ? folded.urls : [];
+    return new Set(around.filter((url) => !open.has(url) && !closed.includes(url)));
+  }, [urls, search.current, open, folded]);
+
+  const [closing, setClosing] = useState<string | null>(null);
+  // At once, or the rows would show again for a moment after they have faded.
+  const finishClosing = useCallback(() => flushSync(() => setClosing(null)), []);
+
+  const type = (text: string) => {
+    jump();
+    place.setQuery(text);
+    // An opened result keeps the folders around it open when the search ends.
+    const kept = text.trim() ? [...open] : [...open].flatMap((url) => pathTo(urls, url));
+    go({ query: text, result: 0, open: kept }, true);
+  };
+
+  const step = (direction: number) => {
+    if (!search.count) return;
+    jump();
+    go({ result: (search.index + direction + search.count) % search.count }, true);
+  };
+
+  const toggle = (url: string) => {
+    settle();
+    clicked.current = url;
+    const isClosing = open.has(url) || revealed.has(url);
+    setClosing(isClosing && !isMotionReduced() ? url : null);
+    // The search would open it again.
+    if (isClosing && search.current) {
+      setFolded({ result: search.current, urls: [...(folded.result === search.current ? folded.urls : []), url] });
+    }
+    go({ open: isClosing ? [...open].filter((each) => each !== url) : [...open, url] });
+  };
+
+  const latest = useRef(toggle);
+  latest.current = toggle;
+  /** Does what needs the text of an entry. If that can't be loaded, the browser opens the page instead. */
+  const withText = (url: string, next: () => void) => {
+    if (!site.isPartial) return next();
+    loadRest().then((isLoaded) => (isLoaded ? next() : window.location.assign(url)));
+  };
+
+  const onClick = (event: MouseEvent) => {
+    if (event.defaultPrevented || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const target = event.target as Element;
+    if (target.closest("[data-writing], [data-field]")) {
+      // Until the editor is ready, the text in its place still has real links.
+      if (target.closest("a")) event.preventDefault();
+      return;
+    }
+    const row = target.closest("summary");
+    if (row) {
+      event.preventDefault();
+      if (target.closest("[data-tool]")) return;
+      // Keys have no clicks to count. Selecting something in a row doesn't open it.
+      if (event.detail > 0 && !isPlainClick(event)) return;
+      const url = (row.closest("li") as HTMLElement).dataset.url as string;
+      if (open.has(url)) toggle(url);
+      else withText(url, () => latest.current(url));
+      return;
+    }
+    const link = target.closest<HTMLAnchorElement>("a[href]");
+    const picture = target.closest<HTMLImageElement>(".content img");
+    const isLive = link?.matches(".live");
+    const { origin, pathname } = new URL(link?.href ?? picture?.src ?? "", window.location.href);
+    if ((picture || isLive) && origin === window.location.origin && isMedium(pathname) && canFill(features, pathname)) {
+      event.preventDefault();
+      place.fill(canonical(pathname));
+      return;
+    }
+    if (!link || link.origin !== window.location.origin || link.hash) return;
+    const url = canonical(link.pathname);
+    if (url !== "/" && !urls.includes(url)) return;
+    event.preventDefault();
+    if (url === "/") {
+      jump();
+      go({ open: [], full: null });
+      window.scrollTo(0, 0);
+    } else {
+      withText(url, () => {
+        jump();
+        place.show(url);
+        showRow(url);
+      });
+    }
+  };
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when the page opens
+  useEffect(() => {
+    showRow(canonical(window.location.pathname));
+  }, []);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the result changes
+  useEffect(() => {
+    if (search.current) showRow(search.current);
+  }, [search.current, place.result]);
+
+  return {
+    type, step, jump, showRow, onClick, revealed,
+    motion: { clicked: clicked.current, closing, finishClosing },
+    fill: (url: string) => {
+      for (const video of listing.current?.querySelectorAll("video") ?? []) video.pause();
+      if (isMedium(url)) place.fill(url);
+      else withText(url, () => place.fill(url));
+    },
+  };
+}
