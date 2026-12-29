@@ -250,3 +250,5 @@ export const acceptInvite = post
 export const compareText = post
   .validator(fields({ id: "string", version: "number" }))
   .handler(({ data }) => asPerson(() => content.compareText(platform, data.id, data.version)));
+
+export const draftVersion = createServerFn({ method: "GET" }).handler(() => asPerson(async () => (await loadDraft(platform.db)).version));

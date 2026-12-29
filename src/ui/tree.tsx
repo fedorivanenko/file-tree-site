@@ -1,3 +1,4 @@
+import { SyncNotice } from "./sync-notice.tsx";
 import { DraftList } from "./draft-list.tsx";
 import { useTreeKeys } from "./tree-keys.ts";
 import { useEffect, useMemo, useRef } from "react";
@@ -91,14 +92,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
         onPointerDownCapture={(event) => void (pointer.type = event.pointerType)}
       >
         {features.theme ? <ThemeSwitch /> : <NoThemeSwitch />}
-        {site.isEditing && site.outOfSync && (
-          <p role="alert">
-            Your change was saved. Other changes may be missing.{" "}
-            <button type="button" onClick={() => store.reload().catch(() => {})}>
-              [retry sync]
-            </button>
-          </p>
-        )}
+        {site.isEditing && <SyncNotice store={store} stale={!!site.outOfSync} version={site.version} save={stop} />}
         {desk && (
           <DraftList
             site={site}
