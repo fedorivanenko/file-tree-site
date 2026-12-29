@@ -1,0 +1,121 @@
+/* Fingers need taller rows and larger buttons than a mouse pointer does. Only what
+   can be pressed grows: the buttons reach into the space around them. */
+@media (pointer: coarse) {
+  :root {
+    --middle: var(--row);
+    --tap: 2.75rem;
+    --reach: calc((var(--row) - var(--tap)) / 2);
+  }
+
+  .new .entry button {
+    height: var(--tap);
+    margin: var(--reach) 0;
+  }
+
+  .search button {
+    flex: none;
+    width: var(--tap);
+    height: var(--tap);
+    margin: var(--reach) 0;
+  }
+
+  .search {
+    gap: 0;
+  }
+
+  .search label {
+    min-width: 0;
+  }
+
+  .search .clear {
+    margin-right: -0.6rem;
+  }
+
+  :is(.theme, .copy) .icon {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .theme {
+    right: calc(var(--edge) - 0.6rem);
+    gap: 0;
+  }
+
+  .full header button {
+    width: var(--tap);
+    height: var(--tap);
+    margin: var(--reach) -0.6rem var(--reach) 0;
+  }
+
+  .theme button {
+    display: grid;
+    place-items: center;
+    width: var(--tap);
+    height: var(--tap);
+    margin: var(--reach) 0;
+  }
+
+  .row > .actions {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .row {
+    padding: calc(var(--row) / 2) 0;
+  }
+
+  .metadata:has(.remove) > div > * {
+    padding-block: calc(var(--row) / 2);
+  }
+
+  .remove {
+    display: grid;
+    place-items: center end;
+    width: var(--tap);
+    height: calc(var(--row) * 2);
+  }
+
+  .actions > button {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--tap);
+    height: var(--tap);
+    margin: var(--reach) -0.6rem;
+  }
+
+  .copy > button:not(:last-child) {
+    margin-right: 0;
+  }
+
+  .actions > .menu > * {
+    padding-block: calc(var(--row) / 2);
+  }
+}
+
+@media (pointer: coarse) and (max-width: 900px) {
+  .intro h1 {
+    padding-right: 11ch;
+  }
+
+  .root > .actions {
+    right: 11ch;
+    left: auto;
+  }
+
+  .root > .status {
+    right: 11ch;
+  }
+
+  .root > .status:has(+ .actions) {
+    right: 16ch;
+  }
+}
+
+/* The narrowest phones have no room beside the title, but an empty line below it. */
+@media (pointer: coarse) and (max-width: 370px) {
+  .root > .status:has(+ .actions) {
+    top: var(--row);
+    right: 0;
+  }
+}

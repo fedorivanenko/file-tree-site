@@ -1,0 +1,76 @@
+/* One thing that fills the window */
+
+.full {
+  position: fixed;
+  z-index: 6;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0 var(--edge) max(var(--row), env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  background: var(--page);
+  color: var(--text);
+}
+
+.full[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+:root:has(.full[open]) {
+  overflow: hidden;
+}
+
+.full header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  flex: none;
+  gap: 2ch;
+  justify-content: space-between;
+  padding: var(--row) 0;
+  background: var(--page);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.full header button {
+  flex: none;
+  height: var(--row);
+}
+
+.full article {
+  --depth: 0;
+  width: 100%;
+  max-width: 80ch;
+}
+
+.full > iframe {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+
+/* As large as fits, but never larger than it is. */
+.full > :is(img, video) {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: scale-down;
+}
+
+.full > video {
+  object-fit: contain;
+}
+
+/* Images in texts are links already. */
+[data-features~="full"] .content > img {
+  cursor: pointer;
+}

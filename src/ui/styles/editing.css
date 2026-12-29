@@ -1,0 +1,479 @@
+/* Editing, for people who are logged in */
+
+.field-value {
+  display: block;
+}
+
+/* What people write in looks like what it was before. */
+[contenteditable] {
+  outline: none;
+  cursor: text;
+}
+
+.writer {
+  position: relative;
+}
+
+/* Behind the text, until it can take its place. The editor sets its own position on the element. */
+.preparing > .content + .content,
+.preparing > .intro + .intro {
+  position: absolute !important;
+  top: 0;
+  width: 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+details > div > .writer:first-child > .content,
+details > div > .writer:first-child > div > .content {
+  margin-top: var(--row);
+}
+
+/* Lists are single lines in the editor. */
+.item {
+  position: relative;
+  padding-left: calc(var(--level) * 2ch);
+}
+
+.item[data-list="number"] {
+  padding-left: calc(var(--level) * 4ch);
+  counter-increment: item;
+}
+
+.prose > :not(.item[data-list="number"]) + .item[data-list="number"],
+.prose > .item[data-list="number"]:first-child {
+  counter-reset: item;
+}
+
+.prose > .item:has(+ .item) {
+  margin-bottom: 0;
+}
+
+/* Another kind of list on the same level is a new list. */
+.prose > .item[data-list="number"][style*="--level: 1"]:has(+ .item:not([data-list="number"])[style*="--level: 1"]),
+.prose > .item:not([data-list="number"]):has(+ .item[data-list="number"][style*="--level: 1"]) {
+  margin-bottom: var(--row);
+}
+
+.item::before {
+  position: absolute;
+  content: "- ";
+  margin-left: -2ch;
+}
+
+.item[data-list="number"]::before {
+  content: counter(item) ". ";
+  margin-left: -3ch;
+}
+
+.item[data-list="task"]::before {
+  content: "☐";
+}
+
+.item[data-checked]::before {
+  content: "☑";
+}
+
+.link {
+  color: var(--strong);
+  text-decoration: underline;
+  text-decoration-color: var(--dim);
+}
+
+[data-selected] > :is(img, video, iframe) {
+  outline: 1px solid var(--strong);
+}
+
+.media {
+  position: relative;
+  display: block;
+}
+
+.media > button:last-child {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0 1ch;
+  background: var(--page);
+}
+
+/* Editors keep a place for the cursor beside every picture. */
+.writer [data-pt-spacer] {
+  position: absolute;
+  height: 0;
+}
+
+.prose textarea {
+  display: block;
+  width: 100%;
+  overflow: hidden auto;
+  background: none;
+  white-space: pre;
+  resize: none;
+}
+
+.line {
+  position: relative;
+}
+
+/* An editor that is not ready yet, behind the value it is about to replace. */
+.behind {
+  position: absolute !important;
+  top: 0;
+  width: 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.link-field {
+  position: absolute;
+  z-index: 2;
+  width: 40ch;
+  max-width: 100%;
+  padding: 0 1ch;
+  background: var(--page);
+}
+
+.link-field,
+.menu,
+.sheet,
+.notice {
+  box-shadow:
+    0 0 0 1px var(--strong),
+    3px 3px 0 1px var(--strong);
+}
+
+.sheet,
+.notice {
+  position: fixed;
+  z-index: 3;
+  left: 50%;
+  translate: -50%;
+  width: min(80ch, 100vw - 4ch);
+  padding: var(--row) 2ch;
+  background: var(--page);
+}
+
+.sheet {
+  overflow-y: auto;
+  top: calc(var(--row) * 3);
+  max-height: calc(100dvh - var(--row) * 6);
+}
+
+.notice {
+  bottom: calc(var(--row) * 4);
+  width: max-content;
+  max-width: calc(100vw - 4ch);
+  padding-block: calc(var(--row) / 4);
+}
+
+/* The mark on a row, and what can be done about it. */
+.status {
+  position: relative;
+}
+
+.root {
+  position: relative;
+}
+
+.root > .status {
+  position: absolute;
+  z-index: 1;
+}
+
+@media (min-width: 901px) {
+  .root > .status {
+    right: 0;
+  }
+}
+
+.menu {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: calc(100% + 1ch);
+  display: flex;
+  background: var(--page);
+  white-space: nowrap;
+}
+
+.menu > * {
+  padding: 0 1ch;
+}
+
+/* The menu for the entry as a whole. It is beside the row, so nothing moves when the mode changes. */
+.row {
+  position: relative;
+}
+
+.actions {
+  position: absolute;
+  top: 0;
+  left: 100%;
+  padding-left: 1ch;
+}
+
+.copy {
+  display: flex;
+  gap: 1ch;
+}
+
+/* Two of them only just fit beside the page. */
+@media (max-width: 800px) {
+  .copy {
+    gap: 0;
+    padding-left: 0;
+  }
+}
+
+.actions > button {
+  display: block; /* or the line it sits on makes the row taller */
+  color: var(--muted);
+}
+
+.actions > button:is(:hover, [aria-expanded="true"]) {
+  color: var(--strong);
+}
+
+@media (hover: hover) {
+  :is(.row, .root) > .actions:not([data-open], :has(:focus-visible)) {
+    opacity: 0;
+  }
+
+  :is(.row, .root):hover > .actions {
+    opacity: 1;
+  }
+}
+
+/* Without a pointer to hover with, only for what is open, or every row would have one. */
+@media (hover: none) {
+  details:not([open]) > .row > .copy {
+    display: none;
+  }
+}
+
+.actions > .menu {
+  top: 100%;
+  right: 0;
+  flex-direction: column;
+  overflow-y: auto;
+  width: max-content;
+  min-width: 14ch;
+  max-width: 40ch;
+  max-height: calc(var(--row) * 14);
+  outline: none;
+  color: var(--muted);
+}
+
+.actions > .menu[data-above] {
+  top: auto;
+  bottom: 100%;
+}
+
+.actions > .menu > * {
+  flex: none;
+  padding-left: calc(1ch + var(--depth) * 2ch);
+  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: normal;
+}
+
+.actions > .menu > :not([style]) {
+  --depth: 0;
+}
+
+.actions > .menu > strong {
+  font-weight: inherit;
+}
+
+/* What is empty says what could be there. */
+[data-placeholder]:empty::before {
+  content: attr(data-placeholder);
+}
+
+[data-placeholder]:empty::before,
+.empty {
+  color: var(--dim);
+}
+
+.new-attribute {
+  color: var(--muted);
+}
+
+form.new-attribute input {
+  width: 40ch;
+  max-width: 100%;
+}
+
+.metadata > div:last-child > dt:last-child {
+  grid-column: 1 / -1;
+}
+
+/* In the space that the tree leaves before the names. */
+.metadata dt {
+  position: relative;
+}
+
+.remove {
+  position: absolute;
+  top: 0;
+  right: 100%;
+  padding: 0 0.5ch;
+  color: var(--muted);
+}
+
+.remove:hover {
+  background: none;
+  color: var(--strong);
+}
+
+@media (hover: hover) {
+  .metadata > div:not(:hover) .remove:not(:focus-visible) {
+    opacity: 0;
+  }
+}
+
+.waiting {
+  position: fixed;
+  top: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+details:has(> div > .writer:focus-within) > .row {
+  background: var(--panel);
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1ch;
+  color: var(--muted);
+}
+
+.new .row {
+  width: 100%;
+  text-align: left;
+}
+
+.new .entry button {
+  color: var(--muted);
+}
+
+.new .entry button:hover {
+  color: var(--strong);
+}
+
+.new input:not([hidden]) {
+  flex: 1;
+}
+
+/* Phones zoom in on fields with smaller letters. */
+@media (pointer: coarse) {
+  .gallery input {
+    font-size: 1rem;
+  }
+}
+
+.gallery {
+  color: var(--muted);
+}
+
+.gallery .tools input {
+  flex: 1;
+  padding: 0 1ch;
+}
+
+.gallery ul {
+  margin: var(--row) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gallery li {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 2ch;
+  margin-bottom: var(--row);
+}
+
+.medium {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 16ch 1fr;
+  gap: 2ch;
+  color: var(--muted);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.thumb {
+  height: calc(var(--row) * 4);
+  background: var(--panel);
+}
+
+.thumb > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.versions {
+  margin: var(--row) 0;
+  padding-left: calc(var(--depth) * var(--indent));
+  outline: none;
+  color: var(--muted);
+}
+
+.version {
+  display: grid;
+  grid-template-columns: 24ch 1fr 9ch;
+  gap: 2ch;
+  width: 100%;
+  color: var(--muted);
+  text-align: left;
+}
+
+.version[aria-expanded="true"] {
+  background: var(--panel);
+  color: var(--strong);
+}
+
+.versions .past {
+  margin: 0 0 var(--row);
+}
+
+.past {
+  --depth: 0;
+  overflow: auto;
+  padding: var(--row) 2ch;
+  background: var(--panel);
+}
+
+.conflict .past {
+  max-height: calc(var(--row) * 12);
+  margin: var(--row) 0;
+}
+
+input,
+textarea,
+select {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: var(--panel);
+  color: var(--strong);
+  font: inherit;
+}
+
+.field input {
+  flex: 1;
+}
+
+:is(.field, .admin) :is(input, select):focus-visible {
+  outline: 1px solid var(--dim);
+}

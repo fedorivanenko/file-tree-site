@@ -1,0 +1,78 @@
+/* Floats over the page, for people who are logged in */
+
+.toolbar {
+  position: fixed;
+  z-index: 2;
+  bottom: max(var(--row), env(safe-area-inset-bottom));
+  left: 50%;
+  translate: -50%;
+  max-width: calc(100vw - 2ch);
+  padding: calc(var(--row) / 4) 1ch;
+  border: 1px solid var(--dim);
+  background: var(--page);
+  color: var(--muted);
+}
+
+.toolbar p {
+  margin: 0;
+}
+
+.toolbar div {
+  display: flex;
+  gap: 2ch;
+  white-space: nowrap;
+}
+
+.toolbar a {
+  text-decoration: none;
+}
+
+.switch button {
+  padding: 0 1ch;
+  color: var(--muted);
+}
+
+.switch button[aria-pressed="true"] {
+  background: var(--strong);
+  color: var(--page);
+}
+
+/* The end of the page can be scrolled out from under it. tree.tsx keeps the place when the mode changes. */
+body:has(.toolbar) {
+  overflow-anchor: none;
+  padding-bottom: calc(var(--row) * 5);
+}
+
+@media (max-width: 640px) {
+  .person {
+    display: none;
+  }
+
+  .version {
+    grid-template-columns: 1fr 9ch;
+  }
+
+  .version span:nth-child(2) {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .toolbar :is(a, button) {
+    padding-block: calc(var(--row) / 2);
+  }
+}
+
+@media print {
+  .toolbar {
+    display: none;
+  }
+}
+
+.draft {
+  color: var(--alert);
+}
+
+.broken {
+  text-decoration: underline dotted;
+}

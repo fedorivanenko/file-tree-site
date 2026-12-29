@@ -1,0 +1,241 @@
+/* Tree */
+
+.listing,
+details > div > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 28ch 1fr auto;
+  gap: 0 2ch;
+  color: var(--muted);
+  scroll-margin: calc(var(--row) * 3) 0 var(--row);
+}
+
+.row:hover {
+  background: var(--panel);
+}
+
+summary.row {
+  cursor: pointer;
+}
+
+.entry {
+  display: flex;
+  gap: 1ch;
+  padding-left: calc(var(--depth) * var(--indent));
+  overflow-wrap: anywhere;
+  color: var(--strong);
+}
+
+a.name {
+  color: inherit;
+  text-decoration: none;
+}
+
+.icon {
+  display: block;
+  flex: none;
+  width: 2ch;
+  height: var(--row);
+  fill: currentColor;
+}
+
+details[open]:not([data-closing]) > summary .closed,
+details:is(:not([open]), [data-closing]) > summary .opened {
+  display: none;
+}
+
+.description,
+.metadata dt {
+  color: var(--muted);
+}
+
+.summary:empty + .detail {
+  grid-column: 3;
+}
+
+.summary:empty,
+.detail:empty {
+  display: none;
+}
+
+/* Search */
+
+.search {
+  display: flex;
+  gap: 1ch;
+  margin: calc(var(--row) * -1) 0 0;
+  padding: var(--row) 0;
+  background: var(--page);
+  color: var(--muted);
+}
+
+/* The buttons stay within reach while moving through results. */
+.search:has(input:not(:placeholder-shown)) {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+}
+
+.search button {
+  width: 3ch;
+  height: var(--row);
+}
+
+.search:has(input:placeholder-shown) .clear {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .search output span {
+    display: none;
+  }
+}
+
+.search label {
+  display: flex;
+  flex: 1;
+  gap: 2ch;
+}
+
+.search input {
+  flex: 1;
+  height: var(--row);
+  background: none;
+}
+
+.search input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.search label:focus-within > span {
+  color: var(--strong);
+}
+
+[data-searching] li:not([data-current]) > .row,
+[data-searching] li:not([data-current]) > details > .row {
+  &,
+  .entry {
+    color: var(--dim);
+  }
+}
+
+[data-current] > .row,
+[data-current] > details > .row {
+  background: var(--panel);
+}
+
+.match {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  padding-left: calc(var(--depth) * var(--indent) + 3ch);
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The full text is already in view. */
+details[open]:not([data-revealed]) > summary .match {
+  display: none;
+}
+
+/* Opened by a search only to show what is inside. */
+details[data-revealed] > div > :not(ul) {
+  display: none;
+}
+
+::highlight(word) {
+  background-color: var(--strong);
+  color: var(--page);
+}
+
+::highlight(passage) {
+  background-color: var(--panel);
+  color: var(--strong);
+}
+
+/* Inside an open entry: blocks are separated by one empty line. */
+
+/* Keeps margins inside, so the height can be animated. */
+details > div {
+  display: flow-root;
+}
+
+.content,
+.metadata,
+.original {
+  margin: 0 0 var(--row);
+  padding-left: calc(var(--depth) * var(--indent));
+}
+
+details > div > :first-child:not(ul) {
+  margin-top: var(--row);
+}
+
+.metadata {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0 2ch;
+}
+
+.metadata > div {
+  display: contents;
+}
+
+.metadata dd {
+  margin: 0;
+}
+
+/* Lines from an open folder to what is in it. They start under the middle of its icon. */
+[data-features~="lines"] {
+  details > div > ul > li,
+  details > div:has(> ul) > :not(ul) {
+    position: relative;
+  }
+
+  /* Down along everything that is inside, and beside the summary when that has its own line. */
+  details > div > ul > li::after,
+  details > div:has(> ul) > :not(ul)::after,
+  li:has(> details[open] > div > ul) > details > .row::after {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc((var(--depth) - 1) * var(--indent) + 1ch);
+    border-left: 1px solid var(--line);
+    pointer-events: none;
+    content: "";
+  }
+
+  /* Over the empty lines around a text. */
+  details > div:has(> ul) > :not(ul)::after {
+    top: calc(var(--row) * -1);
+    bottom: calc(var(--row) * -1);
+  }
+
+  li:has(> details[open] > div > ul) > details > .row::after {
+    top: calc(var(--middle) + var(--row) / 2);
+    left: calc(var(--depth) * var(--indent) + 1ch);
+  }
+
+  details > div > ul > li:last-child::after {
+    bottom: auto;
+    height: var(--middle);
+  }
+
+  /* Across to the icon of each entry. */
+  details > div > ul > li > .row::before,
+  details > div > ul > li > details > .row::before {
+    position: absolute;
+    top: var(--middle);
+    left: calc((var(--depth) - 1) * var(--indent) + 1ch);
+    width: calc(var(--indent) - 1.5ch);
+    border-top: 1px solid var(--line);
+    pointer-events: none;
+    content: "";
+  }
+}
