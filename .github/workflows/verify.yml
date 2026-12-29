@@ -21,3 +21,10 @@ jobs:
       - run: pnpm verify
       - run: pnpm benchmark
       - run: TREE_BENCH=500 pnpm exec playwright test --project=chromium -g 'tree performance'
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-diffs
+          path: test-results/**/*.png
+          retention-days: 3
+          if-no-files-found: ignore
