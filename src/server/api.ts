@@ -1,3 +1,4 @@
+import { siteMetadata } from "../content/metadata.ts";
 // What pages can ask the server for. Every function finds out who is asking;
 // what they may do is decided in content/ and auth/.
 import { platform } from "#platform";
@@ -11,7 +12,7 @@ import * as media from "../content/media.ts";
 import * as uploads from "../content/uploads.ts";
 import * as people from "../auth/people.ts";
 import { disconnectApp, listApps, readRequest } from "../auth/apps.ts";
-import { Problem } from "../db/problem.ts";
+import { type ProblemCode, Problem } from "../db/problem.ts";
 import { canManage, type Person, type Role } from "../auth/roles.ts";
 import { updateIndex } from "../search/index.ts";
 import { loadDraft, withPatch } from "../content/site-diff.ts";
@@ -19,22 +20,22 @@ import { searchable, findEntryByPath, loadSite, getSettings } from "../content/t
 import { readMode } from "./mode.ts";
 
 /** Problems are answers, not crashes: the page shows them next to the button. */
-export type Result<T> = { ok: true; value: T } | { ok: false; problem: string };
+export type Result<T> = { ok: true; value: T } | { ok: false; problem: string; code?: ProblemCode };
 
 async function answer<T>(work: () => Promise<T>): Promise<Result<T>> {
   try {
     return { ok: true, value: await work() };
   } catch (error) {
-    if (error instanceof Problem) return { ok: false, problem: error.message };
+    if (error instanceof Problem) return { ok: false, code: error.code, problem: error.message };
     console.error(error);
-    return { ok: false, problem: "Something went wrong. Nothing was changed." };
+    return { ok: false, code: "internal", problem: "Something went wrong. Refresh to check your changes before trying again." };
   }
 }
 
 const asPerson = <T>(work: (person: Person) => Promise<T>) =>
   answer(async () => {
     const person = await whoIs(platform, getRequest());
-    if (!person) throw new Problem("You are not logged in any more. Log in on another tab, then try again.");
+    if (!person) throw new Problem("You are not logged in any more. Log in on another tab, then try again.", "session");
     return work(person);
   });
 
@@ -55,7 +56,10 @@ export const getSite = createServerFn({ method: "GET" }).handler(async () => {
   const person = await whoIs(platform, getRequest());
   const { origin } = new URL(getRequest().url);
   const features = featuresFor(await getSettings(platform.db), person !== null);
-  if (!person) return { ...(await loadSite(platform.db, "public")), origin, features, isEditing: false as const, viewer: null };
+  if (!person) {
+    const site = await loadSite(platform.db, "public");
+    return { ...site, nodes: site.nodes.map((node): typeof node => searchable(node)), origin, features, isEditing: false as const, viewer: null };
+  }
   const viewer = { id: person.id, name: person.name, role: person.role, largest: platform.files.largest };
   if (!readMode(getRequest().headers.get("cookie"))) {
     const preview = await loadSite(platform.db, "preview");
@@ -101,6 +105,10 @@ export const saveBody = post
     return data;
   })
   .handler(({ data }) => asEditor((person) => content.saveBody(platform, person, data)));
+
+export const setPageMetadata = post
+  .validator(fields({ id: "string", edits: "number", title: "string", description: "string" }))
+  .handler(({ data }) => asEditor((person) => content.setPageMetadata(platform, person, data)));
 
 export const setAttribute = post
   .validator((data: { id: string; name: string; value: Block }) => {
@@ -191,6 +199,7 @@ export const getAdmin = createServerFn({ method: "GET" }).handler(async () => {
     apps: await listApps(platform, person),
     people: isOwner ? await people.listPeople(platform, person) : null,
     invites: isOwner ? await people.listInvites(platform, person) : [],
+    meta: siteMetadata(settings),
     domain: settings.get("domain") ?? "",
     features: isOwner ? FEATURE_NAMES.map((name) => ({ name, state: stateOf(settings, name) })) : null,
   };
@@ -228,6 +237,10 @@ export const getRequestOfApp = createServerFn({ method: "GET" })
     return app && person && { ...app, person: { name: person.name, email: person.email } };
   });
 
+export const setSiteMetadata = post
+  .validator(fields({ title: "string", description: "string", image: "string" }))
+  .handler(({ data }) => asPerson((person) => content.setSiteMetadata(platform, person, data)));
+
 export const setDomain = post
   .validator(fields({ domain: "string" }))
   .handler(({ data }) => asPerson((person) => content.setDomain(platform, person, data.domain)));
@@ -250,3 +263,5 @@ export const acceptInvite = post
 export const compareText = post
   .validator(fields({ id: "string", version: "number" }))
   .handler(({ data }) => asPerson(() => content.compareText(platform, data.id, data.version)));
+
+export const draftVersion = createServerFn({ method: "GET" }).handler(() => asPerson(async () => (await loadDraft(platform.db)).version));

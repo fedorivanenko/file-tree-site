@@ -1,3 +1,10 @@
+import { labels as copyLabels } from "./labels.ts";
+import { SyncNotice } from "./sync-notice.tsx";
+import { DraftList } from "./draft-list.tsx";
+import { dropFolder } from "./organize.ts";
+import { Feedback } from "./feedback.tsx";
+import { template } from "./template.ts";
+import { Welcome } from "./welcome.tsx";
 import { useTreeKeys } from "./tree-keys.ts";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useTreeNavigation } from "./tree-navigation.ts";
@@ -18,7 +25,7 @@ import { useRest } from "./deferred-content.ts";
 import { useSearch } from "./search.ts";
 import { useSite } from "./site-store.ts";
 import { Shortcuts } from "./shortcuts.tsx";
-import { Status } from "./status.tsx";
+import { SaveScope, Status } from "./status.tsx";
 import { NoThemeSwitch, ThemeSwitch } from "./theme.tsx";
 import { Toolbar } from "./toolbar.tsx";
 
@@ -38,7 +45,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
   const search = useSearch(site, query, place.result, listing);
   const children = useMemo(() => Map.groupBy(site.nodes, ({ parent }) => parent), [site]);
 
-  const { type, step, jump, showRow, onClick, revealed, motion, fill } = useTreeNavigation(site, place, search, listing, store.loadBranch);
+  const { pending, type, step, jump, showRow, onClick, revealed, motion, fill } = useTreeNavigation(site, place, search, listing, store.loadBranch);
   const { desk, stop } = useDesk(site, store, place, jump, showRow);
   const mode = useMode(site.isEditing, store, listing, async () => {
     jump();
@@ -66,21 +73,22 @@ export function Tree({ loaded }: { loaded: SiteData }) {
     children,
     open,
     revealed,
+    pending,
     result: { url: search.current, line: search.line },
     motion,
     fill,
   };
   const status = !search.searching
     ? query.trim()
-      ? "2+ characters"
+      ? copyLabels.short
       : null
     : search.count
       ? `${search.index + 1}/${search.count}`
       : search.isComplete && (!site.isPartial || site.indexed)
-        ? "no results"
+        ? copyLabels.none
         : failed
-          ? "incomplete"
-          : "searching";
+          ? copyLabels.incomplete
+          : copyLabels.loading;
 
   return (
     <>
@@ -92,24 +100,38 @@ export function Tree({ loaded }: { loaded: SiteData }) {
         onPointerDownCapture={(event) => void (pointer.type = event.pointerType)}
       >
         {features.theme ? <ThemeSwitch /> : <NoThemeSwitch />}
-        {site.isEditing && site.outOfSync && (
-          <p role="alert">
-            Your change was saved. Other changes may be missing.{" "}
-            <button type="button" onClick={() => store.reload().catch(() => {})}>
-              [retry sync]
-            </button>
-          </p>
+        {desk && <Welcome user={desk.viewer.id} />}
+        {site.isEditing && <SyncNotice store={store} stale={!!site.outOfSync} version={site.version} save={stop} />}
+        {desk && (
+          <DraftList
+            site={site}
+            show={(url) => {
+              if (url === "/") window.scrollTo(0, 0);
+              else void place.show(url).then(() => showRow(url));
+            }}
+          />
         )}
-        <div className="root">
-          {desk && root.state && <Status node={root} desk={desk} />}
-          {desk && root.state && <Menu node={root} desk={desk} />}
-          <Text node={root} desk={desk} isOpen className="prose intro" />
-        </div>
+        {desk && (
+          <datalist id="internal-links">
+            {site.nodes.map((node) => (
+              <option key={node.id} value={node.url}>
+                {node.title}
+              </option>
+            ))}
+          </datalist>
+        )}
+        <SaveScope>
+          <div className="root" {...dropFolder(desk, root)}>
+            {desk && root.state && <Status node={root} desk={desk} />}
+            {desk && root.state && <Menu node={root} desk={desk} />}
+            <Text node={root} desk={desk} isOpen className="prose intro" />
+          </div>
+        </SaveScope>{" "}
         {!features.search && viewer && <Shortcuts search={false} editor />}
         {features.search && (
           <search className="search">
             <label>
-              <span aria-hidden="true">/</span>
+              <span aria-hidden="true">{template.keys.search}</span>
               <input
                 ref={input}
                 disabled={!ready}
@@ -123,8 +145,8 @@ export function Tree({ loaded }: { loaded: SiteData }) {
                   if (query) type("");
                   else event.currentTarget.blur();
                 }}
-                placeholder="search"
-                aria-label="Search"
+                placeholder={copyLabels.search.toLowerCase()}
+                aria-label={copyLabels.search}
                 autoComplete="off"
                 autoCapitalize="off"
                 spellCheck={false}
@@ -132,23 +154,23 @@ export function Tree({ loaded }: { loaded: SiteData }) {
               />
             </label>
             {search.count > 1 && (
-              <button type="button" aria-label="Previous result" onClick={() => step(-1)}>
+              <button type="button" aria-label={copyLabels.previous} onClick={() => step(-1)}>
                 ↑
               </button>
             )}
             <output>
               {status}
-              {search.count > 0 && <span>{search.count === 1 ? " result" : " results"}</span>}
+              {search.count > 0 && <span>{search.count === 1 ? " " + copyLabels.result : " " + copyLabels.results}</span>}
             </output>
             {search.count > 1 && (
-              <button type="button" aria-label="Next result" onClick={() => step(1)}>
+              <button type="button" aria-label={copyLabels.next} onClick={() => step(1)}>
                 ↓
               </button>
             )}
             <button
               className="clear"
               type="button"
-              aria-label="Clear search"
+              aria-label={copyLabels.clear}
               onClick={() => {
                 type("");
                 input.current?.focus();
@@ -159,10 +181,12 @@ export function Tree({ loaded }: { loaded: SiteData }) {
             <Shortcuts search editor={Boolean(viewer)} />
           </search>
         )}
-        {search.searching && site.isPartial && !site.indexed && !failed && <span role="status">Loading searchable text…</span>}
+        {search.searching && site.isPartial && !site.indexed && !failed && <span role="status">{copyLabels.fetching}</span>}
         {search.count > 1 && (
           <details className="results">
-            <summary>All matches ({search.count})</summary>
+            <summary>
+              {copyLabels.more} ({search.count})
+            </summary>
             <ol>
               {search.overview.map(({ url, sample }, i) => (
                 <li key={url}>
@@ -184,16 +208,14 @@ export function Tree({ loaded }: { loaded: SiteData }) {
         )}
         {failed && search.searching && (
           <p role="alert">
-            Some text couldn’t load. Results may be incomplete.{" "}
+            {copyLabels.failed}{" "}
             <button type="button" onClick={retry}>
-              [retry search]
+              [{copyLabels.retry}]
             </button>
           </p>
         )}
-        {search.searching && !search.count && search.isComplete && (!site.isPartial || site.indexed) && <p>Try fewer words or the beginning of a name.</p>}
-        {!site.nodes.length && (
-          <p>{desk ? "Use [+ file] to create your first note. End a name with / to create a folder." : "Nothing has been published here yet."}</p>
-        )}
+        {search.searching && !search.count && search.isComplete && (!site.isPartial || site.indexed) && <p>{copyLabels.hint}</p>}
+        {!site.nodes.length && <p>{desk ? "Start with [+ file] or [+ folder]." : copyLabels.first}</p>}
         <View value={view}>
           <ul ref={listing} className="listing" aria-label="Contents of /" data-searching={search.searching || undefined}>
             {children.get("/")?.map((node) => (
@@ -204,6 +226,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
         </View>
         {full && <Full key={full} url={full} node={site.nodes.find(({ url, raw }) => full === url || full === raw)} onClose={place.leaveFull} />}
       </main>
+      <Feedback />
       {desk?.panels.removed && <Undo key={desk.panels.removed.id} name={desk.panels.removed.name} desk={desk} />}
       {viewer && <Toolbar viewer={viewer} isPreview={!site.isEditing} busy={mode.busy} problem={mode.problem} onSwitch={mode.toggle} />}
     </>

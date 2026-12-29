@@ -34,6 +34,7 @@ export function createPlatform(env: Env, host: Host, after: Platform["after"]): 
     addressHeader: ADDRESS_HEADER,
     https: true,
     // Each copy that the host starts counts for itself, so this is only a rough limit.
+    metrics: env.SITE_METRICS === "1",
     allowSearch: createLimit(),
     after,
   };

@@ -19,6 +19,7 @@ function choose(theme: string) {
 
 /** Which one is on is up to the stylesheet, because the server can't know it. */
 export const ThemeSwitch = () => (
+  // biome-ignore lint/a11y/useSemanticElements: two standalone theme buttons outside of a form
   <div className="theme" role="group" aria-label="Colors">
     {THEMES.map((theme) => (
       <button key={theme} type="button" data-theme-name={theme} aria-label={theme} title={theme} onClick={() => choose(theme)}>

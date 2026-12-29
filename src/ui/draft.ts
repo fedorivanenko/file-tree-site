@@ -9,6 +9,7 @@ import type { Commands } from "./commands.ts";
 const SAVE_AFTER = 800;
 const RETRY_AFTER = 5000;
 
+export type SaveState = "saving" | "saved" | "offline" | "unsaved" | null;
 type Conflict = Extract<Saved, { saved: false }>;
 const isSame = (a: Block[], b: Block[]) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
@@ -16,18 +17,19 @@ export function useDraft({ id, state }: EditorNode, text: Document, saveBody: Co
   // Tab-scoped so independent tabs cannot erase each other's pending changes.
   const key = JSON.stringify(["draft", viewer, id]);
   const [recovery, setRecovery] = useState<Block[] | null>(null);
+  const [initial] = useState(text.content);
   const [storageError, setStorageError] = useState(false);
   useEffect(() => {
     try {
       const value = JSON.parse(sessionStorage.getItem(key) ?? "null");
       if (isDocument(value)) {
-        if (!isSame(value.content, text.content)) setRecovery(value.content);
+        if (!isSame(value.content, initial)) setRecovery(value.content);
         else sessionStorage.removeItem(key);
       }
     } catch {
       setStorageError(true);
     }
-  }, [key]);
+  }, [key, initial]);
   const remember = (content: Block[] | null) => {
     try {
       if (content) sessionStorage.setItem(key, JSON.stringify({ attributes: [], content }));
@@ -39,7 +41,12 @@ export function useDraft({ id, state }: EditorNode, text: Document, saveBody: Co
   };
   /** What the editor starts with. It starts again when `round` changes. */
   const [start, setStart] = useState(() => ({ body: text.content, round: 0 }));
-  const [status, setStatus] = useState<"saving" | "saved" | "offline" | "unsaved" | null>(null);
+  const [status, setStatus] = useState<SaveState>(null);
+  useEffect(() => {
+    if (status !== "saved") return;
+    const timer = window.setTimeout(() => setStatus(null), 1200);
+    return () => window.clearTimeout(timer);
+  }, [status]);
   const [problem, setProblem] = useState<string | null>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
   /** What the timers and requests need, which outlive a render. */
@@ -80,6 +87,7 @@ export function useDraft({ id, state }: EditorNode, text: Document, saveBody: Co
         return send();
       }
       work.isBlocked = true;
+      setStatus("unsaved");
       setConflict(value);
       return false;
     }
