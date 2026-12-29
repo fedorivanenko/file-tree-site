@@ -1,3 +1,4 @@
+import { labels as copyLabels } from "./labels.ts";
 import { dragSource, dropFolder } from "./organize.ts";
 import { Outline } from "./outline.tsx";
 // One entry of the tree: its row, and what is inside once it is open.
@@ -268,7 +269,7 @@ function Details({ node, view, children: summary }: { node: Node; view: View; ch
             <a href={node.raw}>Original</a>
           </p>
         )}
-        {isFolder && !inside?.length && !node.html && <p className="content">{desk ? "Add a note or upload a file below." : "This folder is empty."}</p>}
+        {isFolder && !inside?.length && !node.html && <p className="content">{desk ? "Add a note or upload a file below." : copyLabels.empty}</p>}
         {(inside || (isFolder && desk)) && (
           <ul aria-label={`Contents of ${node.url}`}>
             {inside?.map((child) => (

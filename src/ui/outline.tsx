@@ -1,3 +1,4 @@
+import { labels as copyLabels } from "./labels.ts";
 import { useEffect, useRef, useState } from "react";
 /** Use the displayed headings, including headings inside a full-window note. */
 export function Outline() {
@@ -9,7 +10,7 @@ export function Outline() {
   }, []);
   return (
     <details className="outline" hidden={labels.length < 3} ref={ref}>
-      <summary>On this page</summary>
+      <summary>{copyLabels.outline}</summary>
       <ol>
         {labels.map((label, index) => (
           <li key={index}>

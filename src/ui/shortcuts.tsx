@@ -1,12 +1,13 @@
+import { labels as copyLabels } from "./labels.ts";
 import { template } from "./template.ts";
 export function Shortcuts({ search, editor }: { search: boolean; editor: boolean }) {
   return (
     <>
-      <button type="button" popoverTarget="shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">
+      <button type="button" popoverTarget="shortcuts" aria-label={copyLabels.shortcuts} title={copyLabels.shortcuts}>
         [?]
       </button>
-      <aside id="shortcuts" popover="auto" aria-label="Keyboard shortcuts">
-        <strong>Keyboard shortcuts</strong>
+      <aside id="shortcuts" popover="auto" aria-label={copyLabels.shortcuts}>
+        <strong>{copyLabels.shortcuts}</strong>
         <p>On a row, ↑ and ↓ move, → opens or enters, ← closes or goes up. Home and End jump to the first and last rows.</p>
         {search && (
           <p>
@@ -21,7 +22,7 @@ export function Shortcuts({ search, editor }: { search: boolean; editor: boolean
           </p>
         )}
         <button type="button" popoverTarget="shortcuts" popoverTargetAction="hide">
-          [close]
+          [{copyLabels.close}]
         </button>
       </aside>
     </>

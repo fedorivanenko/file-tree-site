@@ -1,3 +1,4 @@
+import { labels as copyLabels } from "./labels.ts";
 import { useEffect, useState } from "react";
 
 const key = "tree-reading";
@@ -33,7 +34,7 @@ export function Bookmark() {
     <span>
       {" "}
       <button type="button" onClick={() => update({ address: location.pathname + location.search, y: scrollY })}>
-        [save place]
+        [{copyLabels.save}]
       </button>
       {mark && (
         <>
@@ -45,10 +46,10 @@ export function Bookmark() {
               location.assign(mark.address);
             }}
           >
-            [resume]
+            [{copyLabels.resume}]
           </button>
           <button type="button" onClick={() => update(null)}>
-            [forget]
+            [{copyLabels.forget}]
           </button>
         </>
       )}

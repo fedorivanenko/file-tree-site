@@ -1,3 +1,4 @@
+import { labels as copyLabels } from "./labels.ts";
 import { Bookmark } from "./bookmark.tsx";
 import { useState } from "react";
 import { pathTo } from "./address.ts";
@@ -21,17 +22,17 @@ export function TreeTools({ site, store, place }: { site: SiteData; store: Store
     }
   };
   return (
-    <nav className="tree-tools" aria-label="Tree navigation">
+    <nav className="tree-tools" aria-label={copyLabels.tree}>
       {folders.length > 0 && (
         <>
           <button type="button" onClick={expand}>
-            [expand folders]
+            [{copyLabels.expand}]
           </button>{" "}
         </>
       )}
       {place.open.size > 0 && (
         <button type="button" onClick={() => place.go({ open: [] })}>
-          [collapse all]
+          [{copyLabels.collapse}]
         </button>
       )}
       {!site.viewer && <Bookmark />}
