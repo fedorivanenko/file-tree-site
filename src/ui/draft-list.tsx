@@ -3,10 +3,11 @@ import { Comparison } from "./comparison.tsx";
 export function DraftList({ site, show }: { site: Site; show: (url: string) => void }) {
   const pending = [site.root, ...site.nodes].filter((n) => n.state && (n.state.edited || !n.state.published));
   const broken = [site.root, ...site.nodes].filter((n) => [n.html, ...n.metadata.map(([, value]) => value)].some((html) => html.includes('class="broken"')));
+  if (!pending.length && !broken.length) return null;
   return (
     <details className="draft-list">
       <summary>
-        Drafts ({pending.length}){broken.length > 0 && " · Check links (" + broken.length + ")"}
+        {[pending.length ? `Drafts (${pending.length})` : "", broken.length ? `Check links (${broken.length})` : ""].filter(Boolean).join(" · ")}
       </summary>
       {broken.length > 0 && (
         <>
@@ -22,7 +23,6 @@ export function DraftList({ site, show }: { site: Site; show: (url: string) => v
           </ul>
         </>
       )}
-      {!pending.length && <p>All changes are published.</p>}
       <ul>
         {pending.map((n) => (
           <li key={n.id}>
