@@ -112,6 +112,8 @@ To connect another domain:
 pnpm site domain add example.com --site my-site
 ```
 
+To update a site to a new [release](https://github.com/fedorivanenko/file-tree-site/releases), get the new code and run the same deploy command. During the alpha, read the release notes and make a backup first.
+
 Use the CLI to deploy, rather than connecting the repository directly to a hosting provider. Deployment also applies database migrations. Afterwards, `pnpm site verify --site my-site` checks the public page, and `pnpm site doctor --site my-site` checks the configuration and database.
 
 ### Docker without the setup CLI
@@ -183,6 +185,7 @@ The main division in the code is between site behavior and the infrastructure it
 | `src/auth` | Accounts, sessions, invitations and connected apps |
 | `src/db` | Database schema |
 | `src/platform` | Host-specific database, storage and AI adapters |
+| `cloudflare.config.ts` | Cloudflare bindings and limits that all sites share |
 
 Dependency boundaries are checked by a test. If you change `src/db/schema.ts`, generate a migration:
 

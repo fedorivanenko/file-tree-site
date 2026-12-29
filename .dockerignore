@@ -3,6 +3,7 @@ dist
 data
 sites
 .git
+.cloudflare
 .wrangler
 .tanstack
 .dev.vars*

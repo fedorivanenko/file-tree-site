@@ -2,39 +2,31 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import test from "node:test";
-import { combine, readConfig } from "../cli/config.ts";
+import { configOf } from "../cli/config.ts";
 import { checkDomain, checkServer, findToken, plain } from "../cli/hosts/text.ts";
 
-const template = readConfig();
 const site = (...args: string[]) => {
   const { SITE_TARGET: _, ...env } = process.env;
   const { status, stderr } = spawnSync("node", [path.resolve(import.meta.dirname, "../cli/site.ts"), ...args], { encoding: "utf8", env });
   return { status, stderr };
 };
 
-test("a site gets its own settings and the rest of the template", () => {
-  const made = combine(template, "one", { account_id: "a", database_id: "d", bucket: "files", domains: ["example.com"] });
-  assert.equal(made.name, "one");
-  assert.equal(made.account_id, "a");
-  assert.deepEqual(made.d1_databases, [{ ...template.d1_databases[0], database_name: "one", database_id: "d" }]);
-  assert.deepEqual(made.r2_buckets, [{ binding: "FILES", bucket_name: "files" }]);
-  assert.deepEqual(made.routes, [{ pattern: "example.com", custom_domain: true }]);
-  assert.equal(made.main, template.main);
+test("a site gets its own settings", () => {
+  const made = configOf("one", { account_id: "a", database_id: "d", bucket: "files", domains: ["example.com"], rate_limit_id: "7" });
+  assert.deepEqual(made, { name: "one", account_id: "a", database_id: "d", bucket: "files", domains: ["example.com"], rate_limit_id: "7" });
 });
 
-test("nothing of the template's own storage reaches a site", () => {
-  const made = combine(template, "one", {});
-  assert.equal(made.d1_databases[0].database_id, undefined);
-  assert.equal(made.r2_buckets, undefined);
-  assert.equal(made.routes, undefined);
+test("nothing of the storage on this computer reaches a site", () => {
+  const { account_id, database_id, bucket, domains } = configOf("one", { domains: [] });
+  assert.deepEqual([account_id, database_id, bucket, domains], [undefined, undefined, undefined, undefined]);
 });
 
 test("sites have different search limits unless they say so", () => {
-  const limit = (name: string, id?: string) => combine(template, name, { rate_limit_id: id }).ratelimits[0].namespace_id;
+  const limit = (name: string) => configOf(name, {}).rate_limit_id;
   assert.match(limit("one"), /^[1-9]\d*$/);
   assert.equal(limit("one"), limit("one"));
   assert.notEqual(limit("one"), limit("two"));
-  assert.equal(limit("one", "4001"), "4001");
+  assert.equal(configOf("one", { rate_limit_id: "4001" }).rate_limit_id, "4001");
 });
 
 test("commands for an online site refuse to guess which one", () => {
