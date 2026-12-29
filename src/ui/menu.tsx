@@ -57,16 +57,26 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
   return (
     // The keyboard has Esc and the buttons.
     // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: see above
-    <span className="actions" data-tool="" ref={box} data-open={shown !== null || undefined} onClick={(event) => event.target === event.currentTarget && close()}>
-      <button ref={button} type="button" aria-expanded={shown !== null} aria-label={`Actions for ${node.name || "the front page"}`} onClick={() => (shown ? close() : setShown("actions"))}>
+    <span
+      className="actions"
+      data-tool=""
+      ref={box}
+      data-open={shown !== null || undefined}
+      onClick={(event) => event.target === event.currentTarget && close()}
+    >
+      <button
+        ref={button}
+        type="button"
+        aria-expanded={shown !== null}
+        aria-label={`Actions for ${node.name || "the front page"}`}
+        onClick={() => (shown ? close() : setShown("actions"))}
+      >
         […]
       </button>
       {shown && (
         <span className="menu" ref={list} tabIndex={-1} data-above={isAbove || undefined}>
           <strong>{shown === "folders" ? `move ${node.name} to` : node.name || "front page"}</strong>
-          {node.state.published && can.move && (
-            <span className="immediate">Renaming, moving, hiding or deleting changes the public site immediately.</span>
-          )}
+          {node.state.published && can.move && <span className="immediate">Renaming, moving, hiding or deleting changes the public site immediately.</span>}
           {shown === "actions" && (
             <>
               {can.move &&
@@ -84,7 +94,11 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
                   if (await copyLink(node.url)) close();
                   else setProblem("The browser did not allow copying.");
                 })}
-              {can.history && tool("history", leave(() => desk.commands.openHistory(node)))}
+              {can.history &&
+                tool(
+                  "history",
+                  leave(() => desk.commands.openHistory(node)),
+                )}
               {/* Only editors can take things out of the trash again, so the others are asked first. */}
               {can.move && tool(isAsking ? "really delete?" : "delete", desk.canUndo || isAsking ? remove : () => setAsking(true))}
             </>

@@ -31,9 +31,7 @@ export function getRouter() {
         <a href="/">Back to the root directory</a>
       </Message>
     ),
-    defaultErrorComponent: ({ error }) => (
-      <Message title="Something went wrong">{import.meta.env.DEV ? String(error) : "Try again in a moment."}</Message>
-    ),
+    defaultErrorComponent: ({ error }) => <Message title="Something went wrong">{import.meta.env.DEV ? String(error) : "Try again in a moment."}</Message>,
   });
 }
 

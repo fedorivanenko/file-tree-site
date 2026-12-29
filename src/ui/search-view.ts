@@ -8,14 +8,13 @@ function readItems(listing: Element) {
   const rows = new Map<Element, Item>();
   for (const row of listing.querySelectorAll("[data-search-row]")) {
     const entry = row.closest<HTMLElement>("[data-url]")!;
-    const title = [...row.querySelectorAll("[data-search-title]")].map(label => label.textContent).join(" ");
+    const title = [...row.querySelectorAll("[data-search-title]")].map((label) => label.textContent).join(" ");
     rows.set(entry, { url: entry.dataset.url!, title, passages: [], row, blocks: [] });
   }
   for (const source of listing.querySelectorAll("[data-search-field], [data-search-body]")) {
     const item = rows.get(source.closest("[data-url]")!);
     if (!item) continue;
-    const blocks = source.hasAttribute("data-search-field") ? [source]
-      : source.querySelectorAll(":scope > :not(ul, ol), :scope > :is(ul, ol) > li");
+    const blocks = source.hasAttribute("data-search-field") ? [source] : source.querySelectorAll(":scope > :not(ul, ol), :scope > :is(ul, ol) > li");
     for (const block of blocks) {
       if (!block.textContent?.trim()) continue;
       item.blocks.push(block);
@@ -94,5 +93,4 @@ export function useHighlight(item: Item | undefined, match: Match | undefined) {
       CSS.highlights.delete("passage");
     };
   }, [item, match]);
-
 }

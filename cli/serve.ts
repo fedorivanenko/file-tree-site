@@ -26,7 +26,13 @@ const hasProxy = env.TRUST_PROXY === "1";
 function addressOf(request: ServerRequest) {
   if (!hasProxy) return request.ip;
   // Visitors can send this header too. The last address is the one the proxy added.
-  return request.headers.get(env.ADDRESS_HEADER || "x-forwarded-for")?.split(",").at(-1)?.trim() ?? request.ip;
+  return (
+    request.headers
+      .get(env.ADDRESS_HEADER || "x-forwarded-for")
+      ?.split(",")
+      .at(-1)
+      ?.trim() ?? request.ip
+  );
 }
 
 const server = serve({

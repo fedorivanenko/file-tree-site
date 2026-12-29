@@ -29,7 +29,9 @@ function Connect() {
       <h1>
         Connect {app.name} from {app.from}?
       </h1>
-      <p>It will work on this site as {app.person.name} ({app.person.email}).</p>
+      <p>
+        It will work on this site as {app.person.name} ({app.person.email}).
+      </p>
       <p>
         It can read everything, drafts included, and write drafts.
         <br />

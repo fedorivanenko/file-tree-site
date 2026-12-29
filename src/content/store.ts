@@ -16,8 +16,7 @@ const bump = (db: Db) =>
     .values({ key: "revision", value: "1" })
     .onConflictDoUpdate({ target: setting.key, set: { value: sql`${setting.value} + 1` } });
 
-const isTaken = (error: unknown): boolean =>
-  error instanceof Error && (/UNIQUE|constraint/i.test(error.message) || isTaken(error.cause));
+const isTaken = (error: unknown): boolean => error instanceof Error && (/UNIQUE|constraint/i.test(error.message) || isTaken(error.cause));
 
 type Written = { id: string }[];
 

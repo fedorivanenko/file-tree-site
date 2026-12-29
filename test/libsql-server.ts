@@ -2,19 +2,25 @@
 import { createServer } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 
-type Value = { type: "null" } | { type: "integer"; value: string } | { type: "float"; value: number } | { type: "text"; value: string } | { type: "blob"; base64: string };
+type Value =
+  { type: "null" } | { type: "integer"; value: string } | { type: "float"; value: number } | { type: "text"; value: string } | { type: "blob"; base64: string };
 type Statement = { sql?: string; sql_id?: number; args?: Value[]; named_args?: { name: string; value: Value }[]; want_rows?: boolean };
-type Condition = { type: "ok" | "error"; step: number } | { type: "not"; cond: Condition } | { type: "and" | "or"; conds: Condition[] } | { type: "is_autocommit" };
+type Condition =
+  { type: "ok" | "error"; step: number } | { type: "not"; cond: Condition } | { type: "and" | "or"; conds: Condition[] } | { type: "is_autocommit" };
 type Ask = { type: string; stmt?: Statement; batch?: { steps: { stmt: Statement; condition?: Condition | null }[] }; sql?: string; sql_id?: number };
 
 const read = (value: Value) =>
   value.type === "null" ? null : value.type === "integer" ? BigInt(value.value) : value.type === "blob" ? Buffer.from(value.base64, "base64") : value.value;
 const write = (value: unknown): Value =>
-  value === null ? { type: "null" }
-  : typeof value === "bigint" ? { type: "integer", value: String(value) }
-  : typeof value === "number" ? { type: "float", value }
-  : typeof value === "string" ? { type: "text", value }
-  : { type: "blob", base64: Buffer.from(value as Uint8Array).toString("base64") };
+  value === null
+    ? { type: "null" }
+    : typeof value === "bigint"
+      ? { type: "integer", value: String(value) }
+      : typeof value === "number"
+        ? { type: "float", value }
+        : typeof value === "string"
+          ? { type: "text", value }
+          : { type: "blob", base64: Buffer.from(value as Uint8Array).toString("base64") };
 
 export async function startLibsql(token: string) {
   const db = new DatabaseSync(":memory:");
@@ -27,7 +33,15 @@ export async function startLibsql(token: string) {
     const before = db.prepare("select total_changes() as n").get() as { n: number };
     const rows = cols.length ? (statement.all(...values) as unknown as unknown[][]) : (statement.run(...values), []);
     const after = db.prepare("select total_changes() as n, last_insert_rowid() as id").get() as { n: number; id: number };
-    return { cols, rows: rows.map((row) => row.map(write)), affected_row_count: after.n - before.n, last_insert_rowid: String(after.id), rows_read: 0, rows_written: 0, query_duration_ms: 0 };
+    return {
+      cols,
+      rows: rows.map((row) => row.map(write)),
+      affected_row_count: after.n - before.n,
+      last_insert_rowid: String(after.id),
+      rows_read: 0,
+      rows_written: 0,
+      query_duration_ms: 0,
+    };
   }
   function batch(texts: Map<number, string>, steps: NonNullable<Ask["batch"]>["steps"]) {
     const results: unknown[] = [];

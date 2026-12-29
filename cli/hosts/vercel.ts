@@ -50,7 +50,9 @@ export const onVercel: Host = {
       await vercel(inTeam("project", "create", name));
       writeSite({ created: true });
     }
-    const secrets = Object.entries(readSecrets()).map(([key, value]) => `${key}=${value}\n`).join("");
+    const secrets = Object.entries(readSecrets())
+      .map(([key, value]) => `${key}=${value}\n`)
+      .join("");
     await vercel(inTeam("env", "set", "--file", "-", "--environment", "production", "--force", "--project", name), { input: secrets });
     writeSite({ address: await deploy(name) });
     return withData(false, firstRun);

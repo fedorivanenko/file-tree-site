@@ -19,7 +19,6 @@ export function withoutRest(site: SiteData, { pathname, searchStr }: Location): 
 /** Crawlers do none of these. Something like scrolling or a timer could load the rest for them too. */
 const SIGNS = ["pointermove", "pointerdown", "keydown"];
 
-
 /** `isNeeded` loads the rest right away. The function answers whether everything is there. */
 export function useRest({ isPartial }: SiteData, store: Store, isNeeded: boolean) {
   const [failed, setFailed] = useState(false);

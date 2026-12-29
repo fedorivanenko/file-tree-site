@@ -50,7 +50,9 @@ export function Text({ node, desk, isOpen, className }: { node: Node; desk: Desk
   const text = desk && own && desk.can(own).write ? own.state.text : null;
   if (desk && own && desk.panels.isOpen("history", node)) return <History node={own} desk={desk} />;
   if (!node.html && text === null) return null;
-  const rendered = <div data-search-body="" className={className} data-placeholder={node.html ? undefined : "text"} dangerouslySetInnerHTML={{ __html: node.html }} />;
+  const rendered = (
+    <div data-search-body="" className={className} data-placeholder={node.html ? undefined : "text"} dangerouslySetInnerHTML={{ __html: node.html }} />
+  );
   if (!desk || !own || text === null || !isLive) return rendered;
   return (
     <Suspense fallback={rendered}>
@@ -96,7 +98,14 @@ function Tools({ node, onFill, canCopy }: { node: Node; onFill?: () => void; can
 
 const NameField = ({ node, desk, isStarted }: { node: Node; desk: Desk; isStarted: boolean }) => (
   <>
-    <Field desk={desk} name="name" value={node.name.replace(/\/$/, "")} onSave={(name) => desk.commands.rename(node, name)} isStarted={isStarted} onClose={desk.panels.close} />
+    <Field
+      desk={desk}
+      name="name"
+      value={node.name.replace(/\/$/, "")}
+      onSave={(name) => desk.commands.rename(node, name)}
+      isStarted={isStarted}
+      onClose={desk.panels.close}
+    />
     {node.state?.published && <span className="rename-hint">Renaming changes the public address immediately.</span>}
   </>
 );
@@ -110,13 +119,23 @@ export function Row({ node }: { node: Node }) {
   const isPublic = !node.state || (node.state.published && !node.state.edited);
   const cells = (
     <>
-      <span data-search-title="" className="summary">{node.summary}</span>
+      <span data-search-title="" className="summary">
+        {node.summary}
+      </span>
       <span className="detail">{!desk || isPublic || !node.state ? node.detail : <Status node={node} desk={desk} />}</span>
       {desk && node.state ? <Menu node={node} desk={desk} onFill={onFill} /> : <Tools node={node} onFill={onFill} canCopy={view.features.copyLink} />}
-      {isCurrent && result.line !== null && <span data-search-match="" className="match">{result.line}</span>}
+      {isCurrent && result.line !== null && (
+        <span data-search-match="" className="match">
+          {result.line}
+        </span>
+      )}
     </>
   );
-  const name = <span data-search-title="" className="name">{node.name}</span>;
+  const name = (
+    <span data-search-title="" className="name">
+      {node.name}
+    </span>
+  );
   // The row does the same for a plain click. The link is for new tabs, crawlers and pages without scripts.
   const link = (
     <a data-search-title="" className="name" href={node.url} tabIndex={-1} draggable={false}>
@@ -293,7 +312,13 @@ function Attributes({ node, desk, isOpen }: { node: EditorNode; desk: Desk; isOp
             <RemoveAttribute name={label} onRemove={() => desk.commands.setAttribute(node, written[at][0], toBlock(""))} />
           </dt>
           <dd>
-            <Value desk={desk} isOpen={isOpen} name={written[at][0]} value={written[at][1]} onSave={(value) => desk.commands.setAttribute(node, written[at][0], value)}>
+            <Value
+              desk={desk}
+              isOpen={isOpen}
+              name={written[at][0]}
+              value={written[at][1]}
+              onSave={(value) => desk.commands.setAttribute(node, written[at][0], value)}
+            >
               <span dangerouslySetInnerHTML={{ __html: html }} />
             </Value>
           </dd>

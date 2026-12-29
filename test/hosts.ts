@@ -90,11 +90,18 @@ for (const host of ["vercel", "netlify"] as const) {
     assert.equal((await ask("/api/preview.png")).headers.get("content-type"), "image/png");
 
     const logIn = (secret: string) =>
-      ask("/api/auth/sign-in/email", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: EMAIL, password: secret }) });
+      ask("/api/auth/sign-in/email", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: EMAIL, password: secret }),
+      });
     assert.equal((await logIn("0".repeat(64))).status, 401);
     const login = await logIn(password);
     assert.equal(login.status, 200, await login.clone().text());
-    const cookie = login.headers.getSetCookie().map((each) => each.split(";")[0]).join("; ");
+    const cookie = login.headers
+      .getSetCookie()
+      .map((each) => each.split(";")[0])
+      .join("; ");
     assert.match(cookie, /session_token/);
 
     const video = Buffer.alloc(9_000_001, "0123456789");

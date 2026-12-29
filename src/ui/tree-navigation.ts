@@ -24,9 +24,7 @@ export function useTreeNavigation(
     clicked.current = null;
   };
   const showRow = (url: string) =>
-    requestAnimationFrame(() =>
-      listing.current?.querySelector(`li[data-url="${CSS.escape(url)}"] .row`)?.scrollIntoView({ block: "nearest" }),
-    );
+    requestAnimationFrame(() => listing.current?.querySelector(`li[data-url="${CSS.escape(url)}"] .row`)?.scrollIntoView({ block: "nearest" }));
   /** Folders around a result that someone has closed again. */
   const [folded, setFolded] = useState<{ result?: string; urls: string[] }>({ urls: [] });
   const revealed = useMemo(() => {
@@ -130,7 +128,12 @@ export function useTreeNavigation(
   }, [search.current, place.result]);
 
   return {
-    type, step, jump, showRow, onClick, revealed,
+    type,
+    step,
+    jump,
+    showRow,
+    onClick,
+    revealed,
     motion: { clicked: clicked.current, closing, finishClosing },
     fill: (url: string) => {
       for (const video of listing.current?.querySelectorAll("video") ?? []) video.pause();

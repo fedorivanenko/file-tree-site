@@ -52,7 +52,8 @@ export default function Writer({ node, text, desk, className, children }: Props)
     // biome-ignore lint/a11y/noStaticElementInteractions: the keys are for the editor inside
     <div
       data-writing=""
-      data-search-editor="" className="writer"
+      data-search-editor=""
+      className="writer"
       onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && draft.save()}
       onKeyDown={(event) => {
         if ((event.metaKey || event.ctrlKey) && event.key === "s") event.preventDefault();
@@ -146,7 +147,11 @@ function Rich({ body, node, desk, className, onWrite, save, children }: RichProp
     const path = gallery?.path;
     setGallery(null);
     if (path) {
-      current.send(path.length > 1 ? { type: "child.set", at: path, props: { src: urls[0], alt: describe(urls[0]) } } : { type: "block.set", at: path, props: { src: urls[0], alt: describe(urls[0]) } });
+      current.send(
+        path.length > 1
+          ? { type: "child.set", at: path, props: { src: urls[0], alt: describe(urls[0]) } }
+          : { type: "block.set", at: path, props: { src: urls[0], alt: describe(urls[0]) } },
+      );
     } else {
       for (const url of urls) current.send({ type: "insert.block", block: { _type: "image", src: url, alt: describe(url) }, placement: "auto", select: "end" });
     }
@@ -168,7 +173,12 @@ function Rich({ body, node, desk, className, onWrite, save, children }: RichProp
         on: "insert.text",
         guard: ({ event, snapshot }) => {
           const block = getFocusTextBlock(snapshot);
-          return event.text === "/" && !isSlash.current && block?.path.length === 1 && block.node.children.every((child) => child._type === "span" && child.text === "");
+          return (
+            event.text === "/" &&
+            !isSlash.current &&
+            block?.path.length === 1 &&
+            block.node.children.every((child) => child._type === "span" && child.text === "")
+          );
         },
         actions: [() => [effect(() => setGallery({ isTyped: true }))]],
       }),
@@ -218,17 +228,19 @@ function Rich({ body, node, desk, className, onWrite, save, children }: RichProp
               hasChanged.current = true;
             }}
           />
-          <PortableTextEditable data-search-body={isReady ? "" : undefined} className={className} renderPlaceholder={() => <span className="empty">text</span>} aria-label={`Text of ${node.name || "the front page"}`} spellCheck />
+          <PortableTextEditable
+            data-search-body={isReady ? "" : undefined}
+            className={className}
+            renderPlaceholder={() => <span className="empty">text</span>}
+            aria-label={`Text of ${node.name || "the front page"}`}
+            spellCheck
+          />
           <LinkField />
         </EditorProvider>
       </Tools>
       {gallery && (
         // biome-ignore lint/a11y/useSemanticElements: `dialog` would need a script to open
-        <div
-          className="sheet"
-          role="dialog"
-          aria-label="Images, videos and HTML files"
-        >
+        <div className="sheet" role="dialog" aria-label="Images, videos and HTML files">
           <Gallery save={save} remove={desk.commands.removeMedium} onPick={(url) => insert([url])} onFiles={uploads.upload} />
         </div>
       )}

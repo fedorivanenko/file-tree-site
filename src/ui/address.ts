@@ -17,7 +17,12 @@ export const parseSearch = (search: string): Values => Object.fromEntries(new UR
 export function stringifySearch(values: Values) {
   const text = Object.entries(values)
     .filter(([, value]) => value)
-    .map(([key, value]) => `${key}=${encodeURIComponent(value as string).replaceAll("%2C", ",").replaceAll("%2F", "/")}`)
+    .map(
+      ([key, value]) =>
+        `${key}=${encodeURIComponent(value as string)
+          .replaceAll("%2C", ",")
+          .replaceAll("%2F", "/")}`,
+    )
     .join("&");
   return text && `?${text}`;
 }

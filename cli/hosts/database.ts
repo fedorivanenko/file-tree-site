@@ -28,7 +28,10 @@ This host has no database, so the site needs one somewhere else. Turso has a fre
 export async function prepareDatabase(name: string) {
   const known = readSecrets();
   if (!known.DATABASE_URL) {
-    const hasTurso = await call("turso", ["--version"]).then(() => true, () => false);
+    const hasTurso = await call("turso", ["--version"]).then(
+      () => true,
+      () => false,
+    );
     const canMake = hasTurso && /^y/i.test(await ask(`Create a new Turso database called ${name}? yes or no`, "yes"));
     const made = canMake ? await makeWithTurso(name) : await askForOne(name);
     if (!/^(libsql|https|http|wss):\/\/\S+$/.test(made.DATABASE_URL)) throw new Error("The URL has to start with libsql:// or https://");

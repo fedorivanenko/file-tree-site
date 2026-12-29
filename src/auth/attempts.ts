@@ -14,7 +14,10 @@ const COOKIE = "known-login";
 const keyFor = async (email: string) => `login:${await sha256(email)}`;
 
 export async function isBlocked({ db }: Platform, email: string) {
-  const [found] = await db.select().from(rateLimit).where(eq(rateLimit.key, await keyFor(email)));
+  const [found] = await db
+    .select()
+    .from(rateLimit)
+    .where(eq(rateLimit.key, await keyFor(email)));
   return found !== undefined && found.count >= MOST_FAILURES && found.lastRequest > Date.now() - HOUR;
 }
 

@@ -5,10 +5,7 @@ import { readable } from "./links.ts";
 import { linesOf, nameOf, PAGE, VIDEO } from "./paths.ts";
 
 export const escape = (text: string) =>
-  text.replace(
-    /[&<>"']/g,
-    (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] as string,
-  );
+  text.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] as string);
 
 export type Target = { url: string; raw: string; width?: number | null; height?: number | null };
 /** Finds what a relative link points to, or nothing if it is missing or hidden. */
@@ -57,8 +54,7 @@ export function createRenderer(resolve: Resolve) {
     return `<a href="${escape(target.raw)}">${renderMedia(target, text)}</a>`;
   };
   const table = ({ rows, headerRows }: Block): string => {
-    const cells = (row: Block, tag: string) =>
-      (row.cells as Block[]).map(({ value }) => `<${tag}>${render(value as Block[], true)}</${tag}>`).join("");
+    const cells = (row: Block, tag: string) => (row.cells as Block[]).map(({ value }) => `<${tag}>${render(value as Block[], true)}</${tag}>`).join("");
     return `<table><tbody>${(rows as Block[]).map((row, at) => `<tr>${cells(row, at < Number(headerRows ?? 0) ? "th" : "td")}</tr>`).join("")}</tbody></table>`;
   };
   const render = (content: Block[], isInline = false): string =>
@@ -118,8 +114,6 @@ export function passagesOf({ title, attributes, content }: { title: string } & D
   const texts = content.filter(({ _type, style }) => _type === "block" && !/^h\d$/.test(style ?? "")).map((block) => tidy(textOf(block)));
   return [
     ...(summary ? [{ text: "", content: `${title}. ${summary}` }] : []),
-    ...texts
-      .filter((text) => legible(text).length >= SHORTEST)
-      .map((text) => ({ text, content: `${title}. ${legible(text)}` })),
+    ...texts.filter((text) => legible(text).length >= SHORTEST).map((text) => ({ text, content: `${title}. ${legible(text)}` })),
   ];
 }

@@ -14,13 +14,17 @@ const MUTED = 0.55;
 
 type Line = { icon?: (typeof ICONS)[number]; indent?: number; text?: string; detail?: string; muted?: boolean };
 
-const iconOf = ({ kind }: Node): Line["icon"] => (({ folder: "folder", note: "document", image: "image", video: "movie", page: undefined, file: undefined }) as const)[kind];
+const iconOf = ({ kind }: Node): Line["icon"] =>
+  (({ folder: "folder", note: "document", image: "image", video: "movie", page: undefined, file: undefined }) as const)[kind];
 
 const places = new Map([...CHARS].map((char, at) => [char, at]));
 
 /** Only what the font can show. */
 const known = (text: string) =>
-  [...text.normalize("NFC").replace(/\s+/g, " ")].filter((char) => char === " " || places.has(char)).join("").trim();
+  [...text.normalize("NFC").replace(/\s+/g, " ")]
+    .filter((char) => char === " " || places.has(char))
+    .join("")
+    .trim();
 
 const cut = (text: string, length: number) => (text.length > length ? `${text.slice(0, length - 1).trimEnd()}…` : text);
 
@@ -50,12 +54,14 @@ export function previewLines({ name, root, nodes }: Site, url: string): Line[] |
   const node = nodes.find((each) => each.url === url);
   if (!node || node.kind === "file") return null;
   const around = nodes.filter((each) => each.kind === "folder" && each !== node && url.startsWith(each.url)).slice(-3);
-  const path = [...around, node].map((each, indent): Line => ({
-    icon: each.kind === "folder" ? "folderOpen" : iconOf(each),
-    indent,
-    text: each.name,
-    detail: each === node ? each.detail : "",
-  }));
+  const path = [...around, node].map(
+    (each, indent): Line => ({
+      icon: each.kind === "folder" ? "folderOpen" : iconOf(each),
+      indent,
+      text: each.name,
+      detail: each === node ? each.detail : "",
+    }),
+  );
   const isNamed = node.title !== node.name.replace(/\/$/, "");
   const title = isNamed ? wrap(node.title, 2).map((text) => ({ text })) : [];
   const above = [...head, ...path, {}, ...title];
@@ -68,7 +74,10 @@ async function transform(data: Uint8Array<ArrayBuffer>, stream: CompressionStrea
 
 let pictures: Promise<Uint8Array> | undefined;
 const loadPictures = () =>
-  (pictures ??= transform(Uint8Array.from(atob(PICTURES), (char) => char.charCodeAt(0)), new DecompressionStream("deflate-raw")));
+  (pictures ??= transform(
+    Uint8Array.from(atob(PICTURES), (char) => char.charCodeAt(0)),
+    new DecompressionStream("deflate-raw"),
+  ));
 
 const CRC = Uint32Array.from({ length: 256 }, (_, value) => {
   for (let bit = 0; bit < 8; bit++) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;

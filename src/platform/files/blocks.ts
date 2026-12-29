@@ -20,8 +20,7 @@ export function createBlockFiles(store: Pick<Files, "get" | "put" | "delete">, l
     const found = await read(`${key}.count`);
     return found && Number(new TextDecoder().decode(found));
   };
-  const setCount = (key: string, count: number) =>
-    store.put(`${key}.count`, new Uint8Array(new TextEncoder().encode(String(count))).buffer, "text/plain");
+  const setCount = (key: string, count: number) => store.put(`${key}.count`, new Uint8Array(new TextEncoder().encode(String(count))).buffer, "text/plain");
   async function putBlocks(key: string, first: number, data: ArrayBuffer, mime: string) {
     let at = 0;
     for (; at * block < data.byteLength; at++) {

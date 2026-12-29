@@ -77,7 +77,10 @@ async function handleFile(platform: Platform, request: Request, url: URL) {
   if (request.headers.get("if-none-match")?.includes(tag)) return new Response(null, { status: 304, headers });
   const mime = item.mime ?? "";
   const shown = isLive || SHOWN.test(mime);
-  headers.set("content-type", isLive ? "text/html; charset=utf-8" : shown ? (mime === "text/plain" ? `${mime}; charset=utf-8` : mime) : "application/octet-stream");
+  headers.set(
+    "content-type",
+    isLive ? "text/html; charset=utf-8" : shown ? (mime === "text/plain" ? `${mime}; charset=utf-8` : mime) : "application/octet-stream",
+  );
   if (!shown) headers.set("content-disposition", "attachment");
   // Chrome's PDF viewer does not work inside a sandbox, and PDFs can't reach the site.
   if (mime === "application/pdf") headers.delete("content-security-policy");
@@ -285,9 +288,7 @@ export async function handle(platform: Platform, request: Request, renderPage: R
   if (isPublic && url.protocol === "http:") return toHttps(request, url);
   const nonce = newNonce();
   const small = await withSmallBody(platform, request, url);
-  const response = small
-    ? ((await answer(platform, small, url)) ?? (await reusePage(platform, small, renderPage, nonce)))
-    : plain(413, "This is too large");
+  const response = small ? ((await answer(platform, small, url)) ?? (await reusePage(platform, small, renderPage, nonce))) : plain(413, "This is too large");
   const headers = new Headers(response.headers);
   headers.set("referrer-policy", "strict-origin-when-cross-origin");
   if (!headers.has("content-security-policy")) {

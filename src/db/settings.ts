@@ -2,8 +2,7 @@ import { eq } from "drizzle-orm";
 import type { Db } from "../platform/types.ts";
 import { setting } from "./schema.ts";
 
-export const readSettings = async (db: Db) =>
-  new Map((await db.select().from(setting)).map(({ key, value }) => [key, value]));
+export const readSettings = async (db: Db) => new Map((await db.select().from(setting)).map(({ key, value }) => [key, value]));
 
 /** A random value that is made on first use and stays the same from then on. */
 export async function readOrCreate(db: Db, key: string) {

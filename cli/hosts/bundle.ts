@@ -43,11 +43,7 @@ export async function bundleForVercel(name: string) {
   });
   write(path.join(output, "config.json"), {
     version: 3,
-    routes: [
-      { src: "^/assets/(.*)$", headers: { "cache-control": FOREVER }, continue: true },
-      { handle: "filesystem" },
-      { src: "/.*", dest: "/site" },
-    ],
+    routes: [{ src: "^/assets/(.*)$", headers: { "cache-control": FOREVER }, continue: true }, { handle: "filesystem" }, { src: "/.*", dest: "/site" }],
   });
   return directory;
 }
@@ -63,4 +59,3 @@ export async function bundleForNetlify(name: string) {
   );
   return directory;
 }
-

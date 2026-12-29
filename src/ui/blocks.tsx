@@ -32,7 +32,8 @@ function Media({ node, path, selected }: Pick<BlockObjectRenderProps, "node" | "
   const { src = "", alt = "" } = node as unknown as { src?: string; alt?: string };
   const url = resolve(src);
   const editor = useEditor();
-  const onResize = (src: string) => editor.send(path.length > 1 ? { type: "child.set", at: path, props: { src } } : { type: "block.set", at: path, props: { src } });
+  const onResize = (src: string) =>
+    editor.send(path.length > 1 ? { type: "child.set", at: path, props: { src } } : { type: "block.set", at: path, props: { src } });
   return (
     <span className="media" contentEditable={false} data-selected={selected || undefined}>
       {PAGE.test(url) ? (
@@ -59,7 +60,12 @@ function Page({ src, alt, onResize }: { src: string; alt: string; onResize?: (sr
   const url = resolve(src);
   const name = decodeURIComponent(nameOf(url));
   const button = (label: string, change: number) => (
-    <button type="button" onPointerDown={(event) => event.stopPropagation()} onMouseDown={(event) => event.preventDefault()} onClick={() => onResize?.(withLines(src, linesOf(`#height=${lines + change}`)))}>
+    <button
+      type="button"
+      onPointerDown={(event) => event.stopPropagation()}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => onResize?.(withLines(src, linesOf(`#height=${lines + change}`)))}
+    >
       {label}
     </button>
   );
@@ -128,7 +134,7 @@ const object = (type: string, Tag: "p" | "pre" | "div", render: (props: BlockObj
   defineBlockObject({
     type,
     render: (props) => (
-      <Tag {...props.attributes} >
+      <Tag {...props.attributes}>
         {render(props)}
         {props.children}
       </Tag>
@@ -190,8 +196,19 @@ export const linkBehaviors = [
   }),
 ];
 
-type Known = { schema: { decorators: readonly { name: string }[]; styles: readonly { name: string }[]; lists: readonly { name: string }[]; annotations: readonly { name: string }[]; blockObjects: readonly { name: string }[] } };
-const known = (kind: keyof Known["schema"], name: string) => ({ context }: { context: Known }) => context.schema[kind].find((each) => each.name === name)?.name;
+type Known = {
+  schema: {
+    decorators: readonly { name: string }[];
+    styles: readonly { name: string }[];
+    lists: readonly { name: string }[];
+    annotations: readonly { name: string }[];
+    blockObjects: readonly { name: string }[];
+  };
+};
+const known =
+  (kind: keyof Known["schema"], name: string) =>
+  ({ context }: { context: Known }) =>
+    context.schema[kind].find((each) => each.name === name)?.name;
 export const Shortcuts = () => (
   <MarkdownShortcutsPlugin
     boldDecorator={known("decorators", "strong")}

@@ -45,8 +45,7 @@ async function mustBeFree(name: string) {
 async function createDatabase() {
   const { database_name: name, database_id: known } = readConfig().d1_databases[0];
   if (known) return;
-  const find = async () =>
-    parseJson<{ name: string; uuid: string }[]>(await wrangler("d1", "list", "--json")).find((each) => each.name === name);
+  const find = async () => parseJson<{ name: string; uuid: string }[]>(await wrangler("d1", "list", "--json")).find((each) => each.name === name);
   if (await find()) throw new Error(`This account already has a database called ${name}. Rename or delete it first.`);
   await wrangler("d1", "create", name);
   const made = await find();
@@ -59,9 +58,7 @@ async function createBucket(name: string) {
     if (!(await exists("r2", "bucket", "info", name))) await wrangler("r2", "bucket", "create", name);
   } catch (error) {
     if (!/10042|enable R2/i.test((error as Error).message)) throw error;
-    throw new Error(
-      "R2 is not turned on in this account. Turn it on in the dashboard under R2, or answer no to videos and large files. Then run setup again.",
-    );
+    throw new Error("R2 is not turned on in this account. Turn it on in the dashboard under R2, or answer no to videos and large files. Then run setup again.");
   }
 }
 
@@ -130,7 +127,9 @@ async function addDomain(_: string, domain: string) {
     await deploy();
   } catch (error) {
     writeSite({ domains });
-    throw new Error(`${(error as Error).message}\n\n${domain} was not connected. It has to be added to the same Cloudflare account first (dashboard, Add a domain).`);
+    throw new Error(
+      `${(error as Error).message}\n\n${domain} was not connected. It has to be added to the same Cloudflare account first (dashboard, Add a domain).`,
+    );
   }
   return "";
 }

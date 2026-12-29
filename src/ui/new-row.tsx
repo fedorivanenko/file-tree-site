@@ -69,7 +69,14 @@ export function NewRow({ folder, desk }: { folder: Node; desk: Desk }) {
             <button type="button" onClick={() => setName("")} aria-label={`New file or folder in ${folder.url}`}>
               [+ file]
             </button>
-            <button type="button" className="upload" title={hint} disabled={uploads.progress !== null} onClick={() => files.current?.click()} aria-label={`Upload files into ${folder.url}`}>
+            <button
+              type="button"
+              className="upload"
+              title={hint}
+              disabled={uploads.progress !== null}
+              onClick={() => files.current?.click()}
+              aria-label={`Upload files into ${folder.url}`}
+            >
               [upload]
             </button>
             <input
@@ -84,7 +91,9 @@ export function NewRow({ folder, desk }: { folder: Node; desk: Desk }) {
               }}
             />
           </span>
-          <span className="summary">{uploads.progress ?? (uploads.problem ? <Problem text={uploads.problem} /> : <span className="upload-hint">{hint}</span>)}</span>
+          <span className="summary">
+            {uploads.progress ?? (uploads.problem ? <Problem text={uploads.problem} /> : <span className="upload-hint">{hint}</span>)}
+          </span>
         </div>
       )}
     </li>

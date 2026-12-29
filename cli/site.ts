@@ -152,9 +152,7 @@ async function deployAll() {
       done.push(name);
     } catch (error) {
       const left = names.slice(done.length + 1);
-      throw new Error(
-        `${(error as Error).message}\n\n${name} failed. Updated: ${done.join(", ") || "none"}. Not tried: ${left.join(", ") || "none"}.`,
-      );
+      throw new Error(`${(error as Error).message}\n\n${name} failed. Updated: ${done.join(", ") || "none"}. Not tried: ${left.join(", ") || "none"}.`);
     }
   }
 }
@@ -180,11 +178,15 @@ const commands: Record<string, () => Promise<unknown>> = {
     await makeLink(["invite", role], () => withData(values.local, ({ db }) => createInvite(db, role)));
   },
   password: async () => {
-    const find = () => withData(values.local, async ({ db }) => {
-      const [person] = await db.select().from(user).where(eq(user.email, normalizeEmail(args[0] ?? "")));
-      if (!person) throw new Error("Nobody has this email address.");
-      return createInvite(db, person.role, person.id);
-    });
+    const find = () =>
+      withData(values.local, async ({ db }) => {
+        const [person] = await db
+          .select()
+          .from(user)
+          .where(eq(user.email, normalizeEmail(args[0] ?? "")));
+        if (!person) throw new Error("Nobody has this email address.");
+        return createInvite(db, person.role, person.id);
+      });
     await makeLink(["password", args[0] ?? ""], find);
   },
   export: async () => {

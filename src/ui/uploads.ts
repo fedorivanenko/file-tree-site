@@ -4,7 +4,10 @@ import { sendFile } from "./upload.ts";
 
 /** "/media/red-car-2.png" → "red car" */
 export const describe = (url: string) =>
-  url.replace(/^.*\/|\.[^.]*$/g, "").replace(/-\d+$/, "").replaceAll("-", " ");
+  url
+    .replace(/^.*\/|\.[^.]*$/g, "")
+    .replace(/-\d+$/, "")
+    .replaceAll("-", " ");
 
 /** `folder` is the path of a folder, or MEDIA for what belongs to a text. */
 export function useUploads(folder: string, largest: number, onDone: (urls: string[]) => void) {

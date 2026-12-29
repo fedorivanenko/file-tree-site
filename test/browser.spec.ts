@@ -114,7 +114,7 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await name.press("Enter");
   const created = 'li[data-url="/another/"]';
   await expect(page.locator(created)).toBeVisible();
-  await other.route("**/_serverFn/**", route => route.request().method() === "GET" ? route.abort() : route.continue());
+  await other.route("**/_serverFn/**", (route) => (route.request().method() === "GET" ? route.abort() : route.continue()));
   await second.fill("Saved offline refresh");
   await second.press("Escape");
   const retry = other.getByRole("button", { name: /retry sync/ });
@@ -132,7 +132,7 @@ test("search keeps caret keys and cycles through results", async ({ page }) => {
   await field.fill("note");
   await expect(page.locator("output")).toContainText("1/");
   await field.press("ArrowLeft");
-  expect(await field.evaluate(input => (input as HTMLInputElement).selectionStart)).toBe(3);
+  expect(await field.evaluate((input) => (input as HTMLInputElement).selectionStart)).toBe(3);
   await field.press("ArrowDown");
   await expect(page.locator("output")).toContainText("2/");
   await field.press("ArrowUp");
@@ -142,7 +142,7 @@ test("search keeps caret keys and cycles through results", async ({ page }) => {
 });
 
 test("retry a failed search without losing the query", async ({ page }) => {
-  await page.route("**/_serverFn/**", route => route.abort());
+  await page.route("**/_serverFn/**", (route) => route.abort());
   await page.goto("/?q=restored");
   const retry = page.getByRole("button", { name: /retry search/ });
   await expect(retry).toBeVisible();

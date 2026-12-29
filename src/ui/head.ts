@@ -16,7 +16,12 @@ export function pageHead(site: SiteData | undefined, pathname: string) {
   return {
     meta: [
       { title: node ? `${title} — ${site.name}` : site.name },
-      ...(summary ? [{ name: "description", content: summary }, { property: "og:description", content: summary }] : []),
+      ...(summary
+        ? [
+            { name: "description", content: summary },
+            { property: "og:description", content: summary },
+          ]
+        : []),
       { property: "og:title", content: title },
       { property: "og:site_name", content: site.name },
       { property: "og:type", content: date ? "article" : "website" },
@@ -29,7 +34,20 @@ export function pageHead(site: SiteData | undefined, pathname: string) {
       ...(date ? [{ property: "article:published_time", content: date }] : []),
       ...(node ? [] : [{ "script:ld+json": { "@context": "https://schema.org", ...website, ...about } }]),
       ...(node && date
-        ? [{ "script:ld+json": { "@context": "https://schema.org", "@type": "BlogPosting", headline: title, ...about, datePublished: date, url: origin + url, image: origin + previewOf(url), isPartOf: website } }]
+        ? [
+            {
+              "script:ld+json": {
+                "@context": "https://schema.org",
+                "@type": "BlogPosting",
+                headline: title,
+                ...about,
+                datePublished: date,
+                url: origin + url,
+                image: origin + previewOf(url),
+                isPartOf: website,
+              },
+            },
+          ]
         : []),
       ...(folders.length
         ? [
@@ -37,7 +55,12 @@ export function pageHead(site: SiteData | undefined, pathname: string) {
               "script:ld+json": {
                 "@context": "https://schema.org",
                 "@type": "BreadcrumbList",
-                itemListElement: [...folders, node as (typeof folders)[number]].map((each, at) => ({ "@type": "ListItem", position: at + 1, name: each.title, item: origin + each.url })),
+                itemListElement: [...folders, node as (typeof folders)[number]].map((each, at) => ({
+                  "@type": "ListItem",
+                  position: at + 1,
+                  name: each.title,
+                  item: origin + each.url,
+                })),
               },
             },
           ]

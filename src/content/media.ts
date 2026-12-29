@@ -24,7 +24,10 @@ export type Medium = {
 /** Turns any file name into one that is easy to write in a text. */
 function tidy(name: string) {
   const [, base, extension] = /^(.*?)(\.[^.]*)?$/s.exec(name.normalize("NFC")) as RegExpExecArray;
-  const clean = base.replace(/[^\p{L}\p{N}_]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+  const clean = base
+    .replace(/[^\p{L}\p{N}_]+/gu, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
   return [clean || "file", (extension ?? "").toLowerCase()] as const;
 }
 
@@ -62,7 +65,10 @@ export async function listMedia({ db }: Platform): Promise<Medium[]> {
 
 /** Moves it to the trash. Texts that show it get a mark where it was. */
 export async function removeMedium({ db }: Platform, person: Person, id: string) {
-  const [item] = await db.select().from(entry).where(and(eq(entry.id, id), eq(entry.kind, "media"), isLive));
+  const [item] = await db
+    .select()
+    .from(entry)
+    .where(and(eq(entry.id, id), eq(entry.kind, "media"), isLive));
   if (!item) throw new Problem("This no longer exists. Open the gallery again.");
   const published = (await findOriginal(db, "public", item.url)) !== undefined;
   if (!canChange(person.role, { published })) throw new Problem("Visitors can see this. Ask an editor to delete it.");

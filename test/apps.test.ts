@@ -71,7 +71,10 @@ async function setup() {
     const first = await start();
     assert.equal(new URL(first.headers.get("location") ?? "", SITE).pathname, "/login");
     const login = await post("/api/auth/sign-in/email", { email: "ann@example.com", password, oauth_query: requestIn(first.headers.get("location")) });
-    const cookie = login.headers.getSetCookie().map((each) => each.split(";")[0]).join("; ");
+    const cookie = login.headers
+      .getSetCookie()
+      .map((each) => each.split(";")[0])
+      .join("; ");
     const { url } = (await login.json()) as { url: string };
     assert.equal(new URL(url, SITE).pathname, "/connect");
     const request = new URL(url, SITE).search.slice(1);
@@ -112,7 +115,10 @@ async function setup() {
     return JSON.parse(/^data: (.*)$/m.exec(body)?.[1] ?? body).result;
   };
   const use = (key: string) => async (name: string, values: object) => {
-    const { content: parts, isError } = (await read(await mcp(key, "tools/call", { name, arguments: values }))) as { content: { text: string }[]; isError?: boolean };
+    const { content: parts, isError } = (await read(await mcp(key, "tools/call", { name, arguments: values }))) as {
+      content: { text: string }[];
+      isError?: boolean;
+    };
     return { texts: parts.map(({ text }) => text), isError: isError === true };
   };
   return { platform, ask, start, connect, tryWrongVerifier, getKeys, mcp, read, use, form };
@@ -131,7 +137,8 @@ test("Claude finds out how to connect", async () => {
   assert.ok((server.token_endpoint_auth_methods_supported as string[]).includes("none"));
   assert.deepEqual(server.code_challenge_methods_supported, ["S256"]);
   assert.equal(server.registration_endpoint, undefined);
-  for (const field of ["authorization_endpoint", "token_endpoint"]) assert.notEqual((await ask(String(server[field]), { method: field[0] === "t" ? "POST" : "GET" })).status, 404, field);
+  for (const field of ["authorization_endpoint", "token_endpoint"])
+    assert.notEqual((await ask(String(server[field]), { method: field[0] === "t" ? "POST" : "GET" })).status, 404, field);
 });
 
 test("only trusted apps are let in, and only by the person", async () => {
@@ -149,7 +156,10 @@ test("only trusted apps are let in, and only by the person", async () => {
     assert.ok(status === 400 || (target.origin === SITE && target.pathname === "/connect"), JSON.stringify(changed));
     assert.equal(target.searchParams.get("request"), null);
   }
-  assert.ok(reached.every((address) => new URL(address).host === "claude.ai"), reached.join());
+  assert.ok(
+    reached.every((address) => new URL(address).host === "claude.ai"),
+    reached.join(),
+  );
 
   const { request, accept } = await connect();
   assert.deepEqual(await readRequest(platform, request), { name: "Claude Code", from: "claude.ai", to: "localhost:3118" });
@@ -202,7 +212,11 @@ test("an app reads and writes drafts, and never changes what visitors see", asyn
   const owner = person("owner");
   await create(platform, owner, "notes/");
   const shown = await create(platform, owner, "notes/shown");
-  const { edits } = await content.saveDraft(platform, owner, { id: shown.id, edits: 0, text: text([block("Shown", { style: "h1" }), "First words", "Second words"], { summary: "Old" }) });
+  const { edits } = await content.saveDraft(platform, owner, {
+    id: shown.id,
+    edits: 0,
+    text: text([block("Shown", { style: "h1" }), "First words", "Second words"], { summary: "Old" }),
+  });
   await content.publish(platform, owner, shown.id, edits);
   for (const id of [(await loadSite(platform.db, "drafts")).nodes[0].id]) await content.publish(platform, owner, id, 0);
   const before = JSON.stringify(await loadSite(platform.db, "public"));
@@ -213,7 +227,13 @@ test("an app reads and writes drafts, and never changes what visitors see", asyn
   assert.equal(tools.length, 9);
   assert.ok(!tools.some(({ name }) => /publish|hide/.test(name)));
 
-  const made = await run("create_entry", { folder: "/notes/", name: "made", kind: "note", markdown: "# Made\n\nWith a [link](/notes/shown/).", attributes: { summary: "By **Claude**", date: "2026-12-24" } });
+  const made = await run("create_entry", {
+    folder: "/notes/",
+    name: "made",
+    kind: "note",
+    markdown: "# Made\n\nWith a [link](/notes/shown/).",
+    attributes: { summary: "By **Claude**", date: "2026-12-24" },
+  });
   assert.match(made.texts[0], /https:\/\/site\.example\/notes\/made\//);
   const [about, markdown] = (await run("read_entry", { address: "/notes/made" })).texts;
   assert.equal(markdown, "# Made\n\nWith a [link](/notes/shown).");
@@ -254,7 +274,10 @@ test("Markdown changes only the blocks that it says something new about", () => 
   const markdown = toMarkdown(before);
   assert.deepEqual(fromMarkdown(markdown, before), { content: before, lost: [] });
   const { content: after } = fromMarkdown(markdown.replace("One", "Two"), before);
-  assert.deepEqual(after.filter((_, at) => at !== 2), before.filter((_, at) => at !== 2));
+  assert.deepEqual(
+    after.filter((_, at) => at !== 2),
+    before.filter((_, at) => at !== 2),
+  );
   assert.equal(after[2]._key, before[2]._key);
 
   const unsafe = fromMarkdown("<script>alert(1)</script>\n\n[x](javascript:alert(1))");

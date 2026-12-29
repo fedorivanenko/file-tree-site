@@ -57,7 +57,8 @@ export const getSite = createServerFn({ method: "GET" }).handler(async () => {
   const features = featuresFor(await getSettings(platform.db), person !== null);
   if (!person) return { ...(await loadSite(platform.db, "public")), origin, features, isEditing: false as const, viewer: null };
   const viewer = { name: person.name, role: person.role, largest: platform.files.largest };
-  if (!readMode(getRequest().headers.get("cookie"))) return { ...(await loadSite(platform.db, "preview")), origin, features, isEditing: false as const, viewer };
+  if (!readMode(getRequest().headers.get("cookie")))
+    return { ...(await loadSite(platform.db, "preview")), origin, features, isEditing: false as const, viewer };
   return { ...(await loadDraft(platform.db)), origin, features, isEditing: true as const, viewer };
 });
 
@@ -102,18 +103,14 @@ export const discardDraft = post
   .validator(fields({ id: "string", edits: "number" }))
   .handler(({ data }) => asEditor((person) => content.discard(platform, person, data.id, data.edits)));
 
-export const publishEntry = post
-  .validator(fields({ id: "string", edits: "number" }))
-  .handler(({ data }) =>
-    asEditor(async (person) => {
-      await content.publish(platform, person, data.id, data.edits);
-      platform.after(updateIndex(platform));
-    }),
-  );
+export const publishEntry = post.validator(fields({ id: "string", edits: "number" })).handler(({ data }) =>
+  asEditor(async (person) => {
+    await content.publish(platform, person, data.id, data.edits);
+    platform.after(updateIndex(platform));
+  }),
+);
 
-export const hideEntry = post
-  .validator(fields({ id: "string" }))
-  .handler(({ data }) => asEditor((person) => content.hide(platform, person, data.id)));
+export const hideEntry = post.validator(fields({ id: "string" })).handler(({ data }) => asEditor((person) => content.hide(platform, person, data.id)));
 
 export const renameEntry = post
   .validator(fields({ id: "string", name: "string" }))
@@ -124,9 +121,7 @@ export const moveEntry = post
   .validator(fields({ id: "string", folder: "string" }))
   .handler(({ data }) => asEditor((person) => content.move(platform, person, data.id, data.folder)));
 
-export const removeEntry = post
-  .validator(fields({ id: "string" }))
-  .handler(({ data }) => asEditor((person) => content.remove(platform, person, data.id)));
+export const removeEntry = post.validator(fields({ id: "string" })).handler(({ data }) => asEditor((person) => content.remove(platform, person, data.id)));
 
 /** Adds a file that fits in one request. Larger ones come in pieces; see handler.ts. */
 export const addFile = post
@@ -136,16 +131,12 @@ export const addFile = post
     return { folder, file, width: Number(width), height: Number(height) };
   })
   .handler(({ data: { file, ...about } }) =>
-    asPerson(async (person) =>
-      uploads.addFile(platform, person, { ...about, name: file.name, type: file.type }, await file.arrayBuffer()),
-    ),
+    asPerson(async (person) => uploads.addFile(platform, person, { ...about, name: file.name, type: file.type }, await file.arrayBuffer())),
   );
 
 export const getMedia = post.handler(() => asPerson(() => media.listMedia(platform)));
 
-export const removeMedium = post
-  .validator(fields({ id: "string" }))
-  .handler(({ data }) => asEditor((person) => media.removeMedium(platform, person, data.id)));
+export const removeMedium = post.validator(fields({ id: "string" })).handler(({ data }) => asEditor((person) => media.removeMedium(platform, person, data.id)));
 
 export const startUpload = post
   .validator(fields({ folder: "string", name: "string", type: "string", size: "number", width: "number", height: "number" }))
@@ -158,17 +149,13 @@ export const finishUpload = post
   })
   .handler(({ data }) => asPerson((person) => uploads.finishUpload(platform, person, data.id, data.tags)));
 
-export const getHistory = post
-  .validator(fields({ id: "string" }))
-  .handler(({ data }) => asPerson(() => content.history(platform, data.id)));
+export const getHistory = post.validator(fields({ id: "string" })).handler(({ data }) => asPerson(() => content.history(platform, data.id)));
 
 export const readVersion = post
   .validator(fields({ id: "string", version: "number" }))
   .handler(({ data }) => asPerson(() => content.readVersion(platform, data.id, data.version)));
 
-export const restoreEntry = post
-  .validator(fields({ id: "string" }))
-  .handler(({ data }) => asEditor((person) => content.restore(platform, person, data.id)));
+export const restoreEntry = post.validator(fields({ id: "string" })).handler(({ data }) => asEditor((person) => content.restore(platform, person, data.id)));
 
 export const emptyTrash = post.handler(() => asPerson((person) => content.emptyTrash(platform, person)));
 
@@ -210,9 +197,7 @@ export const removePerson = post
   .handler(({ data }) => asPerson((person) => people.removePerson(platform, person, data.id)));
 
 /** `id` is that of an app, which only disconnects from the person who asks. */
-export const removeApp = post
-  .validator(fields({ id: "string" }))
-  .handler(({ data }) => asPerson((person) => disconnectApp(platform, person, data.id)));
+export const removeApp = post.validator(fields({ id: "string" })).handler(({ data }) => asPerson((person) => disconnectApp(platform, person, data.id)));
 
 /** What someone sees before they let an app in. */
 export const getRequestOfApp = createServerFn({ method: "GET" })
@@ -236,9 +221,7 @@ export const getLogin = createServerFn({ method: "GET" }).handler(async () =>
   (await whoIs(platform, getRequest())) ? null : { salt: await people.readSalt(platform.db) },
 );
 
-export const readInvite = post
-  .validator(fields({ token: "string" }))
-  .handler(({ data }) => answer(() => people.readInvite(platform, data.token)));
+export const readInvite = post.validator(fields({ token: "string" })).handler(({ data }) => answer(() => people.readInvite(platform, data.token)));
 
 export const acceptInvite = post
   .validator(fields({ token: "string", name: "string", email: "string", password: "string" }))

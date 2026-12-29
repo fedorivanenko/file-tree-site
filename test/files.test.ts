@@ -90,8 +90,7 @@ for (const [name, start] of Object.entries(storages)) {
     assert.equal(node.kind, "video");
     assert.match(node.html, /<video src="\/demo.mp4"[^>]* width="1280" height="720" controls playsinline preload="none">/);
 
-    const ask = (headers = {}) =>
-      handle(platform, new Request("https://site.example/demo.mp4", { headers }), async () => new Response("page"));
+    const ask = (headers = {}) => handle(platform, new Request("https://site.example/demo.mp4", { headers }), async () => new Response("page"));
     const whole = await ask();
     assert.equal(whole.headers.get("accept-ranges"), "bytes");
     assert.ok((await text(whole.body))?.equals(large));

@@ -26,14 +26,9 @@ function measure(name: string, data: ArrayBuffer): Size {
   }
 }
 
-const formatLimit = (bytes: number) =>
-  bytes >= 1e9 ? `${Math.floor(bytes / 1e9)} GB` : `${Math.floor(bytes / 1e6)} MB`;
+const formatLimit = (bytes: number) => (bytes >= 1e9 ? `${Math.floor(bytes / 1e9)} GB` : `${Math.floor(bytes / 1e6)} MB`);
 
-async function check(
-  { db, files }: Platform,
-  person: Person,
-  { folder, name, size }: About,
-): Promise<{ path: string; existing?: Entry }> {
+async function check({ db, files }: Platform, person: Person, { folder, name, size }: About): Promise<{ path: string; existing?: Entry }> {
   const isMedia = folder === MEDIA;
   if (isMedia && !isMedium(name)) {
     throw new Problem(`${name} can't be shown in a text. Use PNG, JPEG, WebP, AVIF, GIF, SVG, MP4, WebM, MOV or HTML.`);
@@ -80,9 +75,7 @@ async function place(
 
 /** Browsers measure videos, because servers can't without extra tools. */
 const checkSize = (name: string, { width, height }: Size): Size =>
-  VIDEO.test(name) && Number.isInteger(width) && Number.isInteger(height) && Number(width) > 0 && Number(height) > 0
-    ? { width, height }
-    : {};
+  VIDEO.test(name) && Number.isInteger(width) && Number.isInteger(height) && Number(width) > 0 && Number(height) > 0 ? { width, height } : {};
 
 /** Adds a file that fits in one request. */
 export async function addFile(platform: Platform, person: Person, about: Omit<About, "size">, data: ArrayBuffer) {
@@ -107,16 +100,17 @@ export async function startUpload(platform: Platform, person: Person, about: Abo
   if (!Number.isSafeInteger(size)) throw new Problem("The size of the file is missing.");
   const { path } = await check(platform, person, about);
   if (!files.pieces) throw new Problem(`${name} is too large.`);
-  for (const old of await db.select().from(upload).where(lt(upload.startedAt, Date.now() - DAY))) {
+  for (const old of await db
+    .select()
+    .from(upload)
+    .where(lt(upload.startedAt, Date.now() - DAY))) {
     await files.pieces.abort(old.id, old.storageId).catch(() => {});
     await db.delete(upload).where(eq(upload.id, old.id));
   }
   const id = crypto.randomUUID();
   const mime = type || "application/octet-stream";
   const storageId = await files.pieces.start(id, mime, size);
-  await db
-    .insert(upload)
-    .values({ id, path, mime, size, ...checkSize(name, about), storageId, userId: person.id, startedAt: Date.now() });
+  await db.insert(upload).values({ id, path, mime, size, ...checkSize(name, about), storageId, userId: person.id, startedAt: Date.now() });
   return { id, part: files.part };
 }
 

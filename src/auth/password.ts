@@ -7,8 +7,7 @@ export const SHORTEST_PASSWORD = 12;
 const ROUNDS = 600_000;
 
 const encoder = new TextEncoder();
-const hex = (data: ArrayBuffer) =>
-  Array.from(new Uint8Array(data), (byte) => byte.toString(16).padStart(2, "0")).join("");
+const hex = (data: ArrayBuffer) => Array.from(new Uint8Array(data), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 

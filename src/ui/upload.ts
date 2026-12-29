@@ -71,12 +71,7 @@ async function sendWithRetries(...args: Parameters<typeof sendPiece>) {
 /** Files up to this size are sent whole. */
 const WHOLE = 4_000_000;
 
-export async function sendFile(
-  folder: string,
-  original: File,
-  largest: number,
-  onProgress: (percent: number) => void,
-): Promise<Result<string>> {
+export async function sendFile(folder: string, original: File, largest: number, onProgress: (percent: number) => void): Promise<Result<string>> {
   const file = await shrink(original, largest).catch(() => original);
   const size = await measure(file);
   if (file.size <= WHOLE) {

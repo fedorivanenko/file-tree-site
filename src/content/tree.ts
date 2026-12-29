@@ -85,11 +85,9 @@ async function snapshot(db: Db): Promise<Snapshot> {
 
 export const getRevision = async (db: Db) => (await snapshot(db)).revision;
 export const getSettings = async (db: Db): Promise<ReadonlyMap<string, string>> => (await snapshot(db)).settings;
-export const findEntryByPath = async (db: Db, path: string) =>
-  (await snapshot(db)).entries.find(item => item.path === path);
+export const findEntryByPath = async (db: Db, path: string) => (await snapshot(db)).entries.find((item) => item.path === path);
 
-const withText = (item: Entry, text: string | null | undefined): Entry =>
-  text == null ? item : { ...item, source: text, size: sizeOf(text) };
+const withText = (item: Entry, text: string | null | undefined): Entry => (text == null ? item : { ...item, source: text, size: sizeOf(text) });
 
 const withDrafts = (entries: Entry[]) => entries.map((item) => withText(item, item.draft));
 
@@ -174,11 +172,7 @@ export const passagesOfEntry = (row: Entry) => (row.kind === "file" ? [] : passa
 function compare(a: Entry, b: Entry) {
   const dated = (item: Entry) => Number(/^\d{4}-/.test(nameOf(item.path)));
   const order = nameOf(a.path).localeCompare(nameOf(b.path), "en");
-  return (
-    Number(b.kind === "folder") - Number(a.kind === "folder") ||
-    dated(b) - dated(a) ||
-    (dated(a) ? -order : order)
-  );
+  return Number(b.kind === "folder") - Number(a.kind === "folder") || dated(b) - dated(a) || (dated(a) ? -order : order);
 }
 
 const labelOf = (name: string) => name[0].toUpperCase() + name.slice(1).replaceAll("-", " ");
@@ -198,7 +192,12 @@ export async function renderVersion(db: Db, path: string, source: string) {
 }
 
 /** `finish` decides what a node has beyond what visitors may know. */
-function buildSite<N extends Node>({ settings, moved: before }: Snapshot, entries: Entry[], withDrafts: boolean, finish: (node: Common, state: () => State) => N): Built<N> {
+function buildSite<N extends Node>(
+  { settings, moved: before }: Snapshot,
+  entries: Entry[],
+  withDrafts: boolean,
+  finish: (node: Common, state: () => State) => N,
+): Built<N> {
   const contents = new Map<string, Entry[]>();
   for (const item of entries) {
     if (item.path === "" || item.kind === "media" || !(withDrafts || item.published)) continue;
@@ -270,9 +269,7 @@ function buildSite<N extends Node>({ settings, moved: before }: Snapshot, entrie
       title,
       summary,
       detail: date ?? (item.kind === "folder" ? "" : formatSize(item.size)),
-      metadata: attributes
-        .filter(([key]) => key && key !== "summary")
-        .map(([key, value]) => [labelOf(key), render.line(value)]),
+      metadata: attributes.filter(([key]) => key && key !== "summary").map(([key, value]) => [labelOf(key), render.line(value)]),
       html,
     };
     return finish(node, () => ({ published: item.published, edited: item.draft !== null, edits: item.edits, text: openSafely(find, item) }));
@@ -330,10 +327,12 @@ const escapeXml = (text: string) => text.replace(/[&<>]/g, (char) => ({ "&": "&a
 export async function renderSitemap(db: Db, origin: string) {
   const { root, nodes } = await loadSite(db, "public");
   const changed = new Map((await snapshot(db)).entries.map(({ id, updatedAt }) => [id, updatedAt]));
-  const pages = [root, ...nodes].filter(({ kind }) => kind === "folder" || kind === "note").map(({ id, url }) => {
-    const date = new Date(changed.get(id) ?? 0).toISOString().slice(0, 10);
-    return `<url><loc>${escapeXml(origin + url)}</loc><lastmod>${date}</lastmod></url>`;
-  });
+  const pages = [root, ...nodes]
+    .filter(({ kind }) => kind === "folder" || kind === "note")
+    .map(({ id, url }) => {
+      const date = new Date(changed.get(id) ?? 0).toISOString().slice(0, 10);
+      return `<url><loc>${escapeXml(origin + url)}</loc><lastmod>${date}</lastmod></url>`;
+    });
   return `<?xml version="1.0" encoding="utf-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${pages.join("\n")}

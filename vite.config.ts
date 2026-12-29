@@ -20,7 +20,8 @@ export default defineConfig(({ command }) => {
     resolve: { alias: { "#platform": path.resolve(import.meta.dirname, `src/platform/${target}-server.ts`) } },
     ...(isServerless && { ssr: { noExternal: true as const } }),
     plugins: [
-      target === "cloudflare" && cloudflare({
+      target === "cloudflare" &&
+        cloudflare({
           viteEnvironment: { name: "ssr" },
           remoteBindings: hasAi,
           // The settings of the site that `pnpm site deploy` builds for.

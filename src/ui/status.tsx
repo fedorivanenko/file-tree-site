@@ -32,7 +32,13 @@ export function Status({ node, desk }: { node: EditorNode; desk: Desk }) {
   );
   return (
     <span className="status" data-tool="" ref={box}>
-      <button type="button" className="draft" aria-expanded={isOpen} title={published ? "Visitors see the published text" : "Visitors can't see this"} onClick={() => setOpen(!isOpen)}>
+      <button
+        type="button"
+        className="draft"
+        aria-expanded={isOpen}
+        title={published ? "Visitors see the published text" : "Visitors can't see this"}
+        onClick={() => setOpen(!isOpen)}
+      >
         {published ? "edited" : "draft"}
       </button>
       {isOpen && (

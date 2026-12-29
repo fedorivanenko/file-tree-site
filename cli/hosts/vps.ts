@@ -59,7 +59,11 @@ export const onVps: Host = {
   async setup(name) {
     const known = readSite();
     const server = checkServer(await ask("Server, such as root@203.0.113.7", known.server));
-    const domains = (await ask("Domains, with commas between them", known.domains?.join(", "))).toLowerCase().split(/[\s,]+/).filter(Boolean).map(checkDomain);
+    const domains = (await ask("Domains, with commas between them", known.domains?.join(", ")))
+      .toLowerCase()
+      .split(/[\s,]+/)
+      .filter(Boolean)
+      .map(checkDomain);
     if (!domains.length) throw new Error("The site needs a domain, because logging in needs https. Point one to the server first.");
     if (!(await agree(`Put "${name}" online on ${server}?`))) return null;
     writeSite({ server, domains, address: `https://${domains[0]}` });

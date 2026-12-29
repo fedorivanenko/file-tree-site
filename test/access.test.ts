@@ -22,8 +22,16 @@ async function setup() {
   const token = await people.createInvite(platform.db, "owner");
   await people.acceptInvite(platform, { token, name: "Ann", email: "Ann@Example.com", password });
   const login = (origin: string, body: object = { email: "ann@example.com", password }, headers = {}) =>
-    ask(`${origin}/api/auth/sign-in/email`, { method: "POST", headers: { origin, "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
-  const cookieOf = (response: Response) => response.headers.getSetCookie().map((cookie) => cookie.split(";")[0]).join("; ");
+    ask(`${origin}/api/auth/sign-in/email`, {
+      method: "POST",
+      headers: { origin, "content-type": "application/json", ...headers },
+      body: JSON.stringify(body),
+    });
+  const cookieOf = (response: Response) =>
+    response.headers
+      .getSetCookie()
+      .map((cookie) => cookie.split(";")[0])
+      .join("; ");
   const who = (origin: string, cookie: string) => whoIs(platform, new Request(origin, { headers: { cookie } }));
   return { platform, ask, token, login, cookieOf, who };
 }
@@ -133,7 +141,11 @@ test("owners decide which parts of the site are there, and for whom", async () =
     await setFeature(platform, person("owner"), "search", state);
     states.push([state, await has(false), await has(true), await search(), await search({ cookie })]);
   }
-  assert.deepEqual(states, [["on", true, true, 200, 200], ["team", false, true, 404, 200], ["off", false, false, 404, 404]]);
+  assert.deepEqual(states, [
+    ["on", true, true, 200, 200],
+    ["team", false, true, 404, 200],
+    ["off", false, false, 404, 404],
+  ]);
   await assert.rejects(setFeature(platform, person("editor"), "search", "on"), /Only owners/);
   await assert.rejects(setFeature(platform, person("owner"), "nothing", "on"), /no longer exists/);
   await assert.rejects(setFeature(platform, person("owner"), "search", "maybe"), /no longer exists/);

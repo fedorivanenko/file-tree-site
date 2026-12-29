@@ -53,7 +53,9 @@ async function createDb(directory: string): Promise<Db> {
 export async function createPlatform() {
   const directory = temporary();
   const db = await createDb(directory);
-  await db.insert(schema.entry).values({ id: "root", path: "", url: "/", kind: "folder", source: "# Test site\n", published: true, updatedAt: 0, updatedBy: "test" });
+  await db
+    .insert(schema.entry)
+    .values({ id: "root", path: "", url: "/", kind: "folder", source: "# Test site\n", published: true, updatedAt: 0, updatedBy: "test" });
   const work: Promise<unknown>[] = [];
   const platform: Platform = {
     db,

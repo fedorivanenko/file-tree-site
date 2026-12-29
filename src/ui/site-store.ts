@@ -16,7 +16,10 @@ notifyManager.setScheduler(queueMicrotask);
 /** `networkMode` lets requests fail without a network. Otherwise they would wait for one without a word. */
 export const createCache = () =>
   new QueryClient({
-    defaultOptions: { queries: { staleTime: Number.POSITIVE_INFINITY, gcTime: Number.POSITIVE_INFINITY, retry: false, networkMode: "always" }, mutations: { networkMode: "always" } },
+    defaultOptions: {
+      queries: { staleTime: Number.POSITIVE_INFINITY, gcTime: Number.POSITIVE_INFINITY, retry: false, networkMode: "always" },
+      mutations: { networkMode: "always" },
+    },
   });
 
 export const cachedSite = (cache: QueryClient) => cache.getQueryData<SiteData>(KEY);

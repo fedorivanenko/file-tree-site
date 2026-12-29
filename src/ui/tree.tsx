@@ -74,17 +74,26 @@ export function Tree({ loaded }: { loaded: SiteData }) {
       ? `${search.index + 1}/${search.count}`
       : search.isComplete && !site.isPartial
         ? "no results"
-        : failed ? "incomplete" : "searching";
+        : failed
+          ? "incomplete"
+          : "searching";
 
   return (
     <>
       {/* The rows and links inside work with the keyboard by themselves. */}
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: see above */}
-      <main data-features={FEATURE_NAMES.filter((name) => features[name]).join(" ")} onClick={onClick} onPointerDownCapture={(event) => void (pointer.type = event.pointerType)}>
+      <main
+        data-features={FEATURE_NAMES.filter((name) => features[name]).join(" ")}
+        onClick={onClick}
+        onPointerDownCapture={(event) => void (pointer.type = event.pointerType)}
+      >
         {features.theme ? <ThemeSwitch /> : <NoThemeSwitch />}
         {site.isEditing && site.outOfSync && (
-          <p role="alert">Your change was saved. Other changes may be missing.{" "}
-            <button type="button" onClick={() => store.reload().catch(() => {})}>[retry sync]</button>
+          <p role="alert">
+            Your change was saved. Other changes may be missing.{" "}
+            <button type="button" onClick={() => store.reload().catch(() => {})}>
+              [retry sync]
+            </button>
           </p>
         )}
         <div className="root">
@@ -146,8 +155,11 @@ export function Tree({ loaded }: { loaded: SiteData }) {
           </search>
         )}
         {failed && search.searching && (
-          <p role="alert">Some text couldn’t load. Results may be incomplete.{" "}
-            <button type="button" onClick={retry}>[retry search]</button>
+          <p role="alert">
+            Some text couldn’t load. Results may be incomplete.{" "}
+            <button type="button" onClick={retry}>
+              [retry search]
+            </button>
           </p>
         )}
         <View value={view}>
@@ -158,20 +170,10 @@ export function Tree({ loaded }: { loaded: SiteData }) {
             {desk && <NewRow folder={root} desk={desk} />}
           </ul>
         </View>
-        {full && (
-          <Full key={full} url={full} node={site.nodes.find(({ url, raw }) => full === url || full === raw)} onClose={place.leaveFull} />
-        )}
+        {full && <Full key={full} url={full} node={site.nodes.find(({ url, raw }) => full === url || full === raw)} onClose={place.leaveFull} />}
       </main>
       {desk?.panels.removed && <Undo key={desk.panels.removed.id} name={desk.panels.removed.name} desk={desk} />}
-      {viewer && (
-        <Toolbar
-          viewer={viewer}
-          isPreview={!site.isEditing}
-          busy={mode.busy}
-          problem={mode.problem}
-          onSwitch={mode.toggle}
-        />
-      )}
+      {viewer && <Toolbar viewer={viewer} isPreview={!site.isEditing} busy={mode.busy} problem={mode.problem} onSwitch={mode.toggle} />}
     </>
   );
 }

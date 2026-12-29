@@ -36,8 +36,7 @@ function Admin() {
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
 
-  const showLink = (text: string, token: string) =>
-    setLink({ text, url: `${window.location.origin}/invite#${token}` });
+  const showLink = (text: string, token: string) => setLink({ text, url: `${window.location.origin}/invite#${token}` });
   const button = (label: string, onClick: () => unknown) => (
     <button type="button" disabled={busy} onClick={onClick}>
       [{label}]
@@ -216,9 +215,7 @@ function Admin() {
             ))}
           </tbody>
         </table>
-        {trash.length > 0 && canManage(person.role) && (
-          <p>{confirm("trash", "delete everything for good", () => change(() => emptyTrash()))}</p>
-        )}
+        {trash.length > 0 && canManage(person.role) && <p>{confirm("trash", "delete everything for good", () => change(() => emptyTrash()))}</p>}
       </section>
     </main>
   );
