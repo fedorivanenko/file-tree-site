@@ -495,7 +495,12 @@ test("a patch updates a page to what a fresh one shows", async () => {
   await run(() => create(platform, editor, "c/"));
   await run(() => content.hide(platform, editor, note.id));
   await create(platform, editor, "elsewhere");
-  assert.notEqual((await withPatch(db, async () => {})).patch.from, page.version);
+  const missed = (await withPatch(db, async () => {})).patch;
+  assert.notEqual(missed.from, page.version);
+  const stale = applyPatch(page, missed);
+  assert.equal(stale.outOfSync, true);
+  assert.equal(stale.version, page.version);
+  assert.equal(applyPatch(stale, { ...missed, from: page.version }).outOfSync, true);
 });
 
 test("texts that were .txt files become notes", async () => {

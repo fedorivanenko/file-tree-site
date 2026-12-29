@@ -223,6 +223,11 @@ export function Tree({ loaded }: { loaded: SiteData }) {
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: see above */}
       <main data-features={FEATURE_NAMES.filter((name) => features[name]).join(" ")} onClick={onClick} onPointerDownCapture={(event) => void (pointer.type = event.pointerType)}>
         {features.theme ? <ThemeSwitch /> : <NoThemeSwitch />}
+        {site.isEditing && site.outOfSync && (
+          <p role="alert">Your change was saved. Other changes may be missing.{" "}
+            <button type="button" onClick={() => store.reload().catch(() => {})}>[retry sync]</button>
+          </p>
+        )}
         <div className="root">
           {desk && root.state && <Status node={root} desk={desk} />}
           {desk && root.state && <Menu node={root} desk={desk} />}
