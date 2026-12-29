@@ -1,3 +1,4 @@
+import { Outline } from "./outline.tsx";
 // One entry of the tree: its row, and what is inside once it is open.
 import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toBlock } from "../content/document.ts";
@@ -53,7 +54,15 @@ export function Text({ node, desk, isOpen, className }: { node: Node; desk: Desk
   const rendered = (
     <div data-search-body="" className={className} data-placeholder={node.html ? undefined : "text"} dangerouslySetInnerHTML={{ __html: node.html }} />
   );
-  if (!desk || !own || text === null || !isLive) return rendered;
+  if (!desk || !own || text === null || !isLive)
+    return !desk && isOpen && node.kind === "note" ? (
+      <>
+        <Outline key={node.html} />
+        {rendered}
+      </>
+    ) : (
+      rendered
+    );
   return (
     <Suspense fallback={rendered}>
       <Writer node={own} text={text} desk={desk} className={className}>
