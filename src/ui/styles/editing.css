@@ -315,6 +315,7 @@ form.new-attribute input {
 }
 
 .remove {
+  white-space: nowrap;
   position: absolute;
   top: 0;
   right: 100%;
