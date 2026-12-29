@@ -12,7 +12,7 @@ export function useDismiss(isOpen: boolean, box: RefObject<Element | null>, clos
       latest.current();
     };
     const onClick = (event: Event) => !box.current?.contains(event.target as Element) && dismiss(event);
-    const onKeyDown = (event: KeyboardEvent) => event.key === "Escape" && dismiss(event);
+    const onKeyDown = (event: KeyboardEvent) => event.key === "Escape" && !box.current?.querySelector("dialog[open]") && dismiss(event);
     addEventListener("click", onClick, true);
     addEventListener("keydown", onKeyDown, true);
     return () => {

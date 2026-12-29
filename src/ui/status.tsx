@@ -1,4 +1,5 @@
 // The mark on everything that visitors don't see like this yet, and what to do about it.
+import { Comparison } from "./comparison.tsx";
 import { useRef, useState } from "react";
 import type { EditorNode } from "../content/tree.ts";
 import type { Result } from "../server/api.ts";
@@ -43,6 +44,7 @@ export function Status({ node, desk }: { node: EditorNode; desk: Desk }) {
       </button>
       {isOpen && (
         <span className="menu">
+          {node.state.text && <Comparison id={node.id} />}
           {can.publish && tool("publish", act(desk.commands.publish))}
           {edited && published && can.write && tool(isAsking ? "really discard?" : "discard", isAsking ? act(desk.commands.discard) : () => setAsking(true))}
           {problem && <Problem text={problem} />}

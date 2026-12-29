@@ -98,6 +98,10 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await summary.fill("Browser test summary");
   await summary.press("Escape");
   await row.getByRole("button", { name: "edited" }).click();
+  await row.getByRole("button", { name: /compare/ }).click();
+  const diff = page.getByRole("dialog", { name: "Compare saved text" });
+  await expect(diff).toContainText("Browser test summary");
+  await diff.getByRole("button", { name: /close/ }).click();
   const visitor = await browser.newPage();
   await visitor.goto(origin + "/notes/");
   await expect(visitor.locator("main")).not.toContainText("Browser test summary");

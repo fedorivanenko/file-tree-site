@@ -495,3 +495,9 @@ select {
 }
 
 .save-status { color: var(--muted); font: inherit; }
+
+.comparison { max-width: min(75ch, 92vw); max-height: 80dvh; color:var(--text); background:var(--page); border:1px solid var(--dim); text-align:left; white-space:normal; }
+.comparison pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+.comparison del { background:light-dark(#ffdedb,#572222); }
+.comparison ins { background:light-dark(#defadb,#20411e); }
+.comparison::backdrop { background:#0006; }

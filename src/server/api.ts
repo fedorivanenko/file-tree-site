@@ -232,3 +232,7 @@ export const readInvite = post.validator(fields({ token: "string" })).handler(({
 export const acceptInvite = post
   .validator(fields({ token: "string", name: "string", email: "string", password: "string" }))
   .handler(({ data }) => answer(() => people.acceptInvite(platform, data)));
+
+export const compareText = post
+  .validator(fields({ id: "string", version: "number" }))
+  .handler(({ data }) => asPerson(() => content.compareText(platform, data.id, data.version)));

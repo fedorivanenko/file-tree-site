@@ -5,6 +5,7 @@ import { Problem } from "../db/problem.ts";
 import { entry, moved as movedTable, passage, revision, setting } from "../db/schema.ts";
 import type { Db, Platform } from "../platform/types.ts";
 import { type Attribute, type Block, checkText, type Document, isBlank, mustBeWhole, readDocument, toBlock, toDocument } from "./document.ts";
+import { toMarkdown } from "./markdown.ts";
 import { isFeature, isState, keyOf } from "./features.ts";
 import { type Find, open, store } from "./links.ts";
 import { baseOf, checkPath, type Kind, kindOf, nameOf, parentOf, urlOf } from "./paths.ts";
@@ -419,4 +420,16 @@ export async function setFeature({ db }: Platform, person: Person, name: string,
       .values({ key: keyOf(name), value: state })
       .onConflictDoUpdate({ target: setting.key, set: { value: state } }),
   ]);
+}
+
+/** Compare a saved revision or the published copy against the latest draft. */
+export async function compareText({ db }: Platform, id: string, version: number) {
+  const item = await find(db, id);
+  if (!isText(item.kind)) throw new Problem("Choose a note or folder.");
+  const lookup = await finder(db);
+  const lines = (source: string) => {
+    const { attributes, content } = open(lookup, item.path, source);
+    return [...attributes.map(([key, value]) => key + " = " + toMarkdown([value])), toMarkdown(content)].join("\n");
+  };
+  return { before: version ? lines(await findVersion(db, id, version)) : item.published ? lines(item.source) : "", after: lines(item.draft ?? item.source) };
 }
