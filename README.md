@@ -1,12 +1,28 @@
 # file-tree-site
 
-A website organized like a file browser. 
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![React 19](https://img.shields.io/badge/React_19-20232A?logo=react&logoColor=61DAFB)](https://react.dev)
+[![TanStack Start](https://img.shields.io/badge/TanStack_Start-101828?logo=tanstack&logoColor=white)](https://tanstack.com/start)
+[![Vite 8](https://img.shields.io/badge/Vite_8-646CFF?logo=vite&logoColor=white)](https://vite.dev)
+[![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)](https://sqlite.org)
+[![Drizzle ORM](https://img.shields.io/badge/Drizzle_ORM-111111?logo=drizzle&logoColor=C5F74F)](https://orm.drizzle.team)
+[![Better Auth](https://img.shields.io/badge/Better_Auth-111111?logo=betterauth&logoColor=white)](https://better-auth.com)
+[![MCP server](https://img.shields.io/badge/MCP_server-111111?logo=modelcontextprotocol&logoColor=white)](#edit-with-agents)
+[![Node.js 22.18 or newer](https://img.shields.io/badge/Node.js_%E2%89%A5_22.18-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org)
+[![MIT license](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
+
+A website organized like a file browser.
 
 Create folders, write notes and upload files. The tree is the navigation.
 
 A small CMS included. You edit the site itself via editor mode.
 
 Built with TanStack Start, SQLite, Drizzle and Better Auth. You can run it locally, on Cloudflare, Vercel, Netlify, Railway or your own server. Several independent sites can run from the same codebase.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/reading-dark.png">
+  <img src="docs/images/reading-light.png" alt="A site shown as a file tree, with a note open in place below its row" width="720">
+</picture>
 
 ## Try it locally
 
@@ -29,14 +45,26 @@ Both commands seed an empty site from `content/`. Once the site is seeded, chang
 
 ## How the site works
 
-- Folders and notes open in place. Search highlights matching entries in the tree and can find notes by meaning as well as by words.
+- Folders and notes open in place. Search highlights matching entries in the tree and can find notes by meaning as well as by words. Move through the tree with the arrow keys and open `[?]` for all shortcuts.
 - Log in at `/login` and press Cmd+E or Ctrl+E to switch between preview and editing. Click the text, name or attribute you want to change. Clicking away or pressing Esc saves it.
-- Changes to note content are drafts. Click the orange `edited` or `draft` indicator to publish. Preview shows the site as it would look if your edits were published.
+- Changes to note content are drafts. Click the orange `edited` or `draft` indicator to publish. Preview shows the site as it would look if your edits were published. `[compare]` shows what changed before you publish, and earlier versions stay in the history.
+- If someone else changed the same text while you were writing, you see their version and choose which to keep. Unsaved writing can be recovered after a reload in the same tab.
+- Links to missing or hidden entries are listed next to the drafts, so you can fix them.
 - The menu at the end of each row lets you move, rename, hide, publish or delete an entry and see its history. Editors and owners can restore deleted entries from the trash. Renaming takes effect immediately; old URLs and links keep working.
 - Upload ordinary files into folders, or drop images, videos and HTML files into notes. Type `/` on an empty line to open the media gallery.
 - Invite people as owners, editors or writers with one-time links. No email service is needed.
 
-The public site is readable without JavaScript. Owners can configure site metadata and enable features for everyone, only logged-in users, or nobody, without deploying again.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/editing-dark.png">
+  <img src="docs/images/editing-light.png" alt="Edit mode, with actions to add files, folders, descriptions and attributes" width="720">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/search-dark.png">
+  <img src="docs/images/search-light.png" alt="Search results highlighted in the tree" width="720">
+</picture>
+
+The public site is readable without JavaScript, works on phones and has light and dark themes. Dated notes appear in an RSS feed at `/feed.xml`. The site also has a sitemap and generated social cards, and each note or folder can set its own page title and description. Owners can configure site metadata and enable features for everyone, only logged-in users, or nobody, without deploying again. Navigation and search are available in English and Spanish.
 
 ## Put a site online
 
@@ -64,6 +92,8 @@ Choose a host based on where you want the database and files to live:
 
 Cloudflare domains need to be in the same account; R2 can be added later by running setup again. R2 requires a payment card. Vercel and Netlify need a Turso database. If you want S3 storage, configure the `S3_` variables from `.env.example` in the site's environment file before uploading files and rerun setup.
 
+Search by meaning works out of the box on Cloudflare. Other hosts need Cloudflare credentials for the AI model; see `.env.example`. Without them, search finds exact words.
+
 Railway is paid. On a VPS you need Docker, SSH and a domain pointing to the server. Setup uploads the code and Caddy provisions HTTPS. The VPS setup supports one site per server.
 
 Deploy code changes with:
@@ -78,7 +108,7 @@ To connect another domain:
 pnpm site domain add example.com --site my-site
 ```
 
-Use the CLI to deploy, rather than connecting the repository directly to a hosting provider. Deployment also applies database migrations.
+Use the CLI to deploy, rather than connecting the repository directly to a hosting provider. Deployment also applies database migrations. Afterwards, `pnpm site verify --site my-site` checks the public page, and `pnpm site doctor --site my-site` checks the configuration and database.
 
 ### Docker without the setup CLI
 
@@ -106,12 +136,12 @@ Keep a private copy of `sites/` so you can deploy from another computer. The sit
 The site exposes an MCP server at `/mcp`. Add `https://your-site/mcp` as a custom connector in Claude, or use Claude Code:
 
 ```sh
-opencode mcp add --transport http my-site https://your-site/mcp
+claude mcp add --transport http my-site https://your-site/mcp
 ```
 
-Then use `/mcp` in your agent to connect your account.
+Then use `/mcp` in Claude Code to connect your account.
 
-Agents reads and writes Markdown. The site converts it to Portable Text and preserves blocks that haven't changed. An agents can search and read content, including drafts, and write drafts, but it can't publish or move or delete public content. Its edits are attributed to your account as `Your name (agent)`.
+Agents read and write Markdown. The site converts it to Portable Text and preserves blocks that haven't changed. An agent can search and read content, including drafts, and write drafts, but it can't publish, or move or delete public content. Its edits are attributed to your account as `Your name (Claude)`.
 
 Each user authorizes their own connection and can revoke it from the admin page. Only apps from claude.ai are trusted by default. Additional client metadata hosts must be explicitly allowed in `src/auth/apps.ts`. Connections require HTTPS except on localhost.
 
