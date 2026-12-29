@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, writeFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -15,8 +15,18 @@ test.use({ reducedMotion: "reduce" });
 
 test.beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), "tree-browser-"));
+  let seed = join(import.meta.dirname, "fixtures/content");
+  if (process.env.TREE_BENCH) {
+    seed = join(directory, "seed");
+    await mkdir(seed);
+    const { text } = await import("./text.ts");
+    const count = Number(process.env.TREE_BENCH);
+    if (![100, 500, 2000].includes(count)) throw new Error("Choose 100, 500 or 2000");
+    for (let i = 0; i < count; i++)
+      await writeFile(join(seed, "note-" + i + ".note.json"), JSON.stringify(text("A garden with ponds and trees. ".repeat(16) + (i === 0 ? "bluebell" : ""))));
+  }
   server = spawn(process.execPath, ["cli/serve.ts"], {
-    env: { DATA_DIR: directory, HOST: "127.0.0.1", PORT: "0", SEED_DIRECTORY: join(import.meta.dirname, "fixtures/content"), SITE_TARGET: "node" },
+    env: { DATA_DIR: directory, HOST: "127.0.0.1", PORT: "0", SEED_DIRECTORY: seed, SITE_TARGET: "node" },
     stdio: ["ignore", "pipe", "inherit"],
   });
   for await (const line of createInterface({ input: server.stdout! })) {
@@ -232,3 +242,31 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await expect(retry).toBeHidden();
   await expect(second).toHaveText("Saved offline refresh");
 });
+
+if (process.env.TREE_BENCH)
+  test("tree performance", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    const start = performance.now();
+    const response = await page.goto(origin);
+    await page.keyboard.press("/");
+    const input = page.getByLabel("Search", { exact: true });
+    await expect(async () => {
+      await page.keyboard.press("/");
+      await expect(input).toBeFocused({ timeout: 100 });
+    }).toPass({ timeout: 8000 });
+    const ready = performance.now();
+    await input.fill("bluebell");
+    await expect(page.locator(".match")).toContainText("bluebell", { timeout: 8000 });
+    const search = performance.now() - ready;
+    const bytes = (await response!.body()).length;
+    console.log({
+      notes: process.env.TREE_BENCH,
+      readyMs: Math.round(ready - start),
+      searchMs: Math.round(search),
+      htmlBytes: bytes,
+      dom: await page.locator("*").count(),
+    });
+    expect(ready - start).toBeLessThan(8000);
+    expect(search).toBeLessThan(5000);
+    expect(bytes).toBeLessThan(100000 + Number(process.env.TREE_BENCH) * 3500);
+  });

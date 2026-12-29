@@ -19,3 +19,5 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm verify
+      - run: pnpm benchmark
+      - run: TREE_BENCH=500 pnpm exec playwright test --project=chromium -g 'tree performance'
