@@ -614,7 +614,7 @@ test("a page only has the texts that are open at its address", async () => {
     site.nodes.map(({ name, summary, detail }) => [name, summary, detail]),
   );
   assert.equal(at("/").root.html, site.root.html);
-  const person = { ...site, viewer: { name: "a", role: "editor" as const, largest: 1 } };
+  const person = { ...site, viewer: { id: "editor", name: "a", role: "editor" as const, largest: 1 } };
   assert.equal(withoutRest(person, { pathname: "/", searchStr: "" }), person);
 });
 

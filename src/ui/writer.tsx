@@ -4,7 +4,7 @@ import { defineBehavior, effect } from "@portabletext/editor/behaviors";
 import { BehaviorPlugin, EditorRefPlugin, EventListenerPlugin, NodePlugin } from "@portabletext/editor/plugins";
 import { getFocusTextBlock } from "@portabletext/editor/selectors";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { type Block, type Document, isBlank, splitTitle } from "../content/document.ts";
+import { type Block, type Document, isBlank, textOf, splitTitle } from "../content/document.ts";
 import { MEDIA } from "../content/paths.ts";
 import { definition } from "../content/schema.ts";
 import type { EditorNode, Node } from "../content/tree.ts";
@@ -27,10 +27,23 @@ type Props = {
 };
 
 export default function Writer({ node, text, desk, className, children }: Props) {
-  const draft = useDraft(node, text, desk.commands.saveBody);
+  const draft = useDraft(node, text, desk.commands.saveBody, desk.viewer.id);
   const { conflict, start } = draft;
   useSaver(desk, draft.save);
 
+  if (draft.recovery)
+    return (
+      <section data-writing="" aria-label="Recover draft">
+        <p>Unsaved text from this tab. Restoring saves it as a draft over the current text.</p>
+        <blockquote>{draft.recovery.map(textOf).join(" ")}</blockquote>
+        <button type="button" onClick={() => draft.recover(true)}>
+          [restore draft]
+        </button>{" "}
+        <button type="button" onClick={() => draft.recover(false)}>
+          [discard local copy]
+        </button>
+      </section>
+    );
   if (conflict) {
     return (
       <div className={`${className} conflict`} data-writing="">
@@ -70,6 +83,7 @@ export default function Writer({ node, text, desk, className, children }: Props)
           {draft.status}
         </small>
       )}
+      {draft.storageError && draft.status && draft.status !== "saved" && <span role="alert">Local recovery unavailable. Keep this tab open until saved.</span>}
       {draft.problem && <Notice>{<Problem text={draft.problem} />}</Notice>}
     </div>
   );
