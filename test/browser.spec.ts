@@ -149,3 +149,13 @@ test("retry a failed search without losing the query", async ({ page }) => {
   await expect(page.locator(".match")).toContainText("restored");
   await expect(retry).toBeHidden();
 });
+
+test("visitor shortcuts explain search and omit editor commands", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
+  const panel = page.locator("#shortcuts");
+  await expect(panel).toContainText("focuses search");
+  await expect(panel).not.toContainText("Ctrl+E");
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+});

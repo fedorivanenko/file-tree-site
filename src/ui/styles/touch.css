@@ -27,10 +27,6 @@
     min-width: 0;
   }
 
-  .search .clear {
-    margin-right: -0.6rem;
-  }
-
   :is(.theme, .copy) .icon {
     width: 1.5rem;
     height: 1.5rem;

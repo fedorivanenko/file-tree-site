@@ -239,3 +239,24 @@ details > div > :first-child:not(ul) {
     content: "";
   }
 }
+
+.search :is(label, input) {
+  min-width: 0;
+}
+
+#shortcuts {
+  width: min(52ch, 90vw);
+  margin: auto;
+  padding: var(--row) 2ch;
+  border: 1px solid var(--dim);
+  background: var(--page);
+  color: var(--text);
+}
+
+#shortcuts button {
+  width: auto;
+}
+
+#shortcuts p {
+  margin: var(--row) 0;
+}

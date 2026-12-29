@@ -17,6 +17,7 @@ import { loadWriter, Row, Text, View } from "./row.tsx";
 import { useRest } from "./deferred-content.ts";
 import { useSearch } from "./search.ts";
 import { useSite } from "./site-store.ts";
+import { Shortcuts } from "./shortcuts.tsx";
 import { Status } from "./status.tsx";
 import { NoThemeSwitch, ThemeSwitch } from "./theme.tsx";
 import { Toolbar } from "./toolbar.tsx";
@@ -91,6 +92,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
           {desk && root.state && <Menu node={root} desk={desk} />}
           <Text node={root} desk={desk} isOpen className="prose intro" />
         </div>
+        {!features.search && viewer && <Shortcuts search={false} editor />}
         {features.search && (
           <search className="search">
             <label>
@@ -140,6 +142,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
             >
               [x]
             </button>
+            <Shortcuts search editor={Boolean(viewer)} />
           </search>
         )}
         {failed && search.searching && (
