@@ -289,8 +289,20 @@ a.name {
 }
 
 .results { margin-bottom:var(--row); }
-.results ol { max-height:35dvh; overflow:auto; }
-.results button { text-align:left; overflow-wrap:anywhere; }
+.results ol { max-height: 35dvh; overflow: auto; padding: 2px 1ch 2px 4ch; }
+.results button {
+  width: 100%;
+  text-align: left;
+  vertical-align: top;
+  padding: calc(var(--row) / 4) 1ch;
+  overflow-wrap: anywhere;
+}
+.results button span { display: block; color: var(--muted); }
+.results li::marker { color: var(--muted); }
+.results button:focus-visible { outline-offset: -2px; }
+@media (pointer: coarse) {
+  .results button, .results summary { min-height: var(--tap); }
+}
 .results [aria-current] { background:var(--panel); }
 .results summary { cursor:pointer; }
 

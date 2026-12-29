@@ -197,7 +197,8 @@ export function Tree({ loaded }: { loaded: SiteData }) {
                       input.current?.focus({ preventScroll: true });
                     }}
                   >
-                    {url} — {sample}
+                    {url}
+                    {sample && <span>{sample}</span>}
                   </button>
                 </li>
               ))}
