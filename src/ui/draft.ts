@@ -16,18 +16,19 @@ export function useDraft({ id, state }: EditorNode, text: Document, saveBody: Co
   // Tab-scoped so independent tabs cannot erase each other's pending changes.
   const key = JSON.stringify(["draft", viewer, id]);
   const [recovery, setRecovery] = useState<Block[] | null>(null);
+  const [initial] = useState(text.content);
   const [storageError, setStorageError] = useState(false);
   useEffect(() => {
     try {
       const value = JSON.parse(sessionStorage.getItem(key) ?? "null");
       if (isDocument(value)) {
-        if (!isSame(value.content, text.content)) setRecovery(value.content);
+        if (!isSame(value.content, initial)) setRecovery(value.content);
         else sessionStorage.removeItem(key);
       }
     } catch {
       setStorageError(true);
     }
-  }, [key]);
+  }, [key, initial]);
   const remember = (content: Block[] | null) => {
     try {
       if (content) sessionStorage.setItem(key, JSON.stringify({ attributes: [], content }));

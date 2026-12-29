@@ -228,7 +228,6 @@ function Rich({ body, node, desk, className, onWrite, save, children }: RichProp
 
   return (
     // Files can be pasted and dropped anywhere in the text.
-    // biome-ignore lint/a11y/noStaticElementInteractions: see above
     <div
       className={isReady ? undefined : "preparing"}
       onPasteCapture={(event) => take(event, event.clipboardData)}
@@ -265,7 +264,6 @@ function Rich({ body, node, desk, className, onWrite, save, children }: RichProp
         </EditorProvider>
       </Tools>
       {gallery && (
-        // biome-ignore lint/a11y/useSemanticElements: `dialog` would need a script to open
         <div className="sheet" role="dialog" aria-label="Images, videos and HTML files">
           <Gallery save={save} remove={desk.commands.removeMedium} onPick={(url) => insert([url])} onFiles={uploads.upload} />
         </div>
