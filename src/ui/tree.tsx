@@ -5,6 +5,7 @@ import { TreeTools } from "./tree-tools.tsx";
 import { dropFolder } from "./organize.ts";
 import { Feedback } from "./feedback.tsx";
 import { template } from "./template.ts";
+import { Welcome } from "./welcome.tsx";
 import { useTreeKeys } from "./tree-keys.ts";
 import { useEffect, useMemo, useRef } from "react";
 import { useTreeNavigation } from "./tree-navigation.ts";
@@ -97,6 +98,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
         onPointerDownCapture={(event) => void (pointer.type = event.pointerType)}
       >
         {features.theme ? <ThemeSwitch /> : <NoThemeSwitch />}
+        {desk && <Welcome user={desk.viewer.id} />}
         {site.isEditing && <SyncNotice store={store} stale={!!site.outOfSync} version={site.version} save={stop} />}
         {desk && (
           <DraftList
