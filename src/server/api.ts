@@ -142,6 +142,9 @@ export const startUpload = post
   .validator(fields({ folder: "string", name: "string", type: "string", size: "number", width: "number", height: "number" }))
   .handler(({ data }) => asPerson((person) => uploads.startUpload(platform, person, data)));
 
+export const cancelUpload = post
+  .validator(fields({ id: "string" }))
+  .handler(({ data }) => asPerson((person) => uploads.cancelUpload(platform, person, data.id)));
 export const finishUpload = post
   .validator((data: { id: string; tags: string[] }) => {
     if (typeof data?.id !== "string" || !Array.isArray(data.tags)) throw new Error("id and tags are needed");

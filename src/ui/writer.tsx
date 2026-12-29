@@ -1,3 +1,4 @@
+import { UploadStatus } from "./upload-status.tsx";
 // The text of an entry for people who can write in it.
 import { EditorProvider, type Editor, type Path, PortableTextEditable } from "@portabletext/editor";
 import { defineBehavior, effect } from "@portabletext/editor/behaviors";
@@ -265,7 +266,11 @@ function Rich({ body, node, desk, className, onWrite, save, children }: RichProp
           <Gallery save={save} remove={desk.commands.removeMedium} onPick={(url) => insert([url])} onFiles={uploads.upload} />
         </div>
       )}
-      {(uploads.progress || uploads.problem) && <Notice>{uploads.progress ?? <Problem text={uploads.problem ?? ""} />}</Notice>}
+      {(uploads.progress || uploads.failed.length > 0 || uploads.notice) && (
+        <Notice>
+          <UploadStatus jobs={uploads} />
+        </Notice>
+      )}
     </div>
   );
 }

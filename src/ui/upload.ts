@@ -1,5 +1,5 @@
 // Sends files to the site. Large ones go in pieces, with progress.
-import { addFile, finishUpload, type Result, startUpload } from "../server/api.ts";
+import { addFile, cancelUpload, finishUpload, type Result, startUpload } from "../server/api.ts";
 
 const VIDEO = /^video\//;
 /** What most phones and screens can show; tried in turn until the file is small enough. */
@@ -42,7 +42,7 @@ function measure(file: File): Promise<{ width: number; height: number }> {
 const ATTEMPTS = 3;
 
 /** Sends one piece. XMLHttpRequest, because fetch does not report progress. */
-function sendPiece(url: string, data: Blob, onProgress: (sent: number) => void) {
+function sendPiece(url: string, data: Blob, signal: AbortSignal, onProgress: (sent: number) => void) {
   return new Promise<Result<string>>((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open("PUT", url);
@@ -53,6 +53,11 @@ function sendPiece(url: string, data: Blob, onProgress: (sent: number) => void) 
       else if (request.status < 500) resolve({ ok: false, problem: request.responseText });
       else reject(new Error(request.responseText));
     };
+    signal.throwIfAborted();
+    const stop = () => request.abort();
+    signal.addEventListener("abort", stop, { once: true });
+    request.onabort = () => reject(signal.reason);
+    request.onloadend = () => signal.removeEventListener("abort", stop);
     request.send(data);
   });
 }
@@ -62,7 +67,7 @@ async function sendWithRetries(...args: Parameters<typeof sendPiece>) {
     try {
       return await sendPiece(...args);
     } catch (error) {
-      if (attempt === ATTEMPTS) throw error;
+      if (args[2].aborted || attempt === ATTEMPTS) throw error;
       await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
     }
   }
@@ -71,25 +76,37 @@ async function sendWithRetries(...args: Parameters<typeof sendPiece>) {
 /** Files up to this size are sent whole. */
 const WHOLE = 4_000_000;
 
-export async function sendFile(folder: string, original: File, largest: number, onProgress: (percent: number) => void): Promise<Result<string>> {
+export async function sendFile(
+  folder: string,
+  original: File,
+  largest: number,
+  signal: AbortSignal,
+  onProgress: (percent: number) => void,
+): Promise<Result<string>> {
   const file = await shrink(original, largest).catch(() => original);
   const size = await measure(file);
+  signal.throwIfAborted();
   if (file.size <= WHOLE) {
     const data = new FormData();
     for (const [name, value] of Object.entries({ folder, ...size })) data.set(name, String(value));
     data.set("file", file);
-    return addFile({ data });
+    return addFile({ data, signal });
   }
   const started = await startUpload({ data: { folder, name: file.name, type: file.type, size: file.size, ...size } });
   if (!started.ok) return started;
   const { id, part } = started.value;
-  const tags: string[] = [];
-  for (let at = 0; at < file.size; at += part) {
-    const sent = await sendWithRetries(`/api/upload/${id}/${tags.length + 1}`, file.slice(at, at + part), (loaded) =>
-      onProgress(Math.floor((100 * (at + loaded)) / file.size)),
-    );
-    if (!sent.ok) return sent;
-    tags.push(sent.value);
+  try {
+    const tags: string[] = [];
+    for (let at = 0; at < file.size; at += part) {
+      const sent = await sendWithRetries(`/api/upload/${id}/${tags.length + 1}`, file.slice(at, at + part), signal, (loaded) =>
+        onProgress(Math.floor((100 * (at + loaded)) / file.size)),
+      );
+      if (!sent.ok) return sent;
+      tags.push(sent.value);
+    }
+    signal.throwIfAborted();
+    return await finishUpload({ data: { id, tags } });
+  } finally {
+    if (signal.aborted) await cancelUpload({ data: { id } }).catch(() => {});
   }
-  return finishUpload({ data: { id, tags } });
 }

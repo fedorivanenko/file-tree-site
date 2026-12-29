@@ -1,3 +1,4 @@
+import { UploadStatus } from "./upload-status.tsx";
 import { useEffect, useRef, useState } from "react";
 import type { Node } from "../content/tree.ts";
 import { useAction } from "./action.ts";
@@ -92,7 +93,8 @@ export function NewRow({ folder, desk }: { folder: Node; desk: Desk }) {
             />
           </span>
           <span className="summary">
-            {uploads.progress ?? (uploads.problem ? <Problem text={uploads.problem} /> : <span className="upload-hint">{hint}</span>)}
+            <UploadStatus jobs={uploads} />
+            <span className="upload-hint">{hint}</span>
           </span>
         </div>
       )}

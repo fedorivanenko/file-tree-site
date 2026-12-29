@@ -150,3 +150,9 @@ export async function finishUpload(platform: Platform, person: Person, id: strin
   await platform.db.delete(upload).where(eq(upload.id, id));
   return url;
 }
+
+export async function cancelUpload(platform: Platform, person: Person, id: string) {
+  const { found, pieces } = await findUpload(platform, person, id);
+  await pieces.abort(id, found.storageId);
+  await platform.db.delete(upload).where(eq(upload.id, id));
+}
