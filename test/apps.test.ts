@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { after, test } from "node:test";
-import { listApps, disconnectApp, readRequest } from "../src/auth/apps.ts";
+import { disconnectApp, forgetUnused, listApps, readRequest } from "../src/auth/apps.ts";
 import { stretch } from "../src/auth/password.ts";
 import * as people from "../src/auth/people.ts";
 import { whoIs } from "../src/auth/sessions.ts";
 import * as content from "../src/content/changes.ts";
 import { fromMarkdown, lineFromMarkdown, toMarkdown } from "../src/content/markdown.ts";
 import { loadSite } from "../src/content/tree.ts";
+import { oauthClient } from "../src/db/schema.ts";
 import { handle } from "../src/server/handler.ts";
 import { create, createPlatform, person } from "./setup.ts";
 import { block, image, link, text } from "./text.ts";
@@ -16,7 +17,7 @@ const SITE = "https://site.example";
 const APP = "https://claude.ai/oauth/claude-code-client-metadata";
 const BACK = "http://localhost:3118/callback";
 
-// What Claude Code says about itself. Nothing else on the internet can be reached.
+// What an app says about itself. Nothing on the internet is really reached.
 const realFetch = globalThis.fetch;
 const reached: string[] = [];
 globalThis.fetch = async (input) => {
@@ -66,9 +67,9 @@ async function setup() {
     );
   const requestIn = (address: string | null) => new URL(address ?? "", SITE).searchParams.get("request") ?? "";
 
-  /** The whole way from Claude to the site and back, like a person goes it. */
-  async function connect() {
-    const first = await start();
+  /** The whole way from an app to the site and back, like a person goes it. */
+  async function connect(changed: Record<string, string> = {}) {
+    const first = await start(changed);
     assert.equal(new URL(first.headers.get("location") ?? "", SITE).pathname, "/login");
     const login = await post("/api/auth/sign-in/email", { email: "ann@example.com", password, oauth_query: requestIn(first.headers.get("location")) });
     const cookie = login.headers
@@ -89,14 +90,14 @@ async function setup() {
     const about = { grant_type: "authorization_code", code, redirect_uri: BACK, client_id: APP, resource: `${SITE}/mcp` };
     assert.notEqual((await form({ ...about, code_verifier: "w".repeat(50) })).status, 200, "the wrong verifier");
   }
-  async function getKeys() {
-    const { accept, cookie } = await connect();
+  async function getKeys({ client_id = APP } = {}) {
+    const { accept, cookie } = await connect({ client_id });
     const back = new URL(((await (await accept(true)).json()) as { url: string }).url);
     const response = await form({
       grant_type: "authorization_code",
       code: back.searchParams.get("code") ?? "",
       redirect_uri: BACK,
-      client_id: APP,
+      client_id,
       resource: `${SITE}/mcp`,
       code_verifier: verifier,
     });
@@ -121,10 +122,16 @@ async function setup() {
     };
     return { texts: parts.map(({ text }) => text), isError: isError === true };
   };
-  return { platform, ask, start, connect, tryWrongVerifier, getKeys, mcp, read, use, form };
+  const register = (about: object) =>
+    ask("/api/auth/oauth2/register", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], ...about }),
+    });
+  return { platform, register, ask, start, connect, tryWrongVerifier, getKeys, mcp, read, use, form };
 }
 
-test("Claude finds out how to connect", async () => {
+test("an app finds out how to connect", async () => {
   const { ask, mcp } = await setup();
   const refused = await mcp("nothing", "tools/list");
   assert.equal(refused.status, 401);
@@ -136,18 +143,20 @@ test("Claude finds out how to connect", async () => {
   assert.equal(server.client_id_metadata_document_supported, true);
   assert.ok((server.token_endpoint_auth_methods_supported as string[]).includes("none"));
   assert.deepEqual(server.code_challenge_methods_supported, ["S256"]);
-  assert.equal(server.registration_endpoint, undefined);
+  assert.equal(server.registration_endpoint, `${SITE}/api/auth/oauth2/register`);
   for (const field of ["authorization_endpoint", "token_endpoint"])
     assert.notEqual((await ask(String(server[field]), { method: field[0] === "t" ? "POST" : "GET" })).status, 404, field);
 });
 
-test("only trusted apps are let in, and only by the person", async () => {
+test("apps are only let in by the person, and can't make the site reach private addresses", async () => {
   const { start, connect, tryWrongVerifier, ask, platform } = await setup();
   reached.length = 0;
   const others: Record<string, string>[] = [
-    { client_id: "https://evil.example/app" },
-    { client_id: "https://claude.ai.evil.example/app" },
     { client_id: "http://169.254.169.254/x" },
+    { client_id: "https://169.254.169.254/x" },
+    { client_id: "https://10.0.0.1/x" },
+    { client_id: "https://localhost/x" },
+    { client_id: "unknown" },
     { redirect_uri: "https://evil.example/" },
   ];
   for (const changed of others) {
@@ -168,7 +177,7 @@ test("only trusted apps are let in, and only by the person", async () => {
   assert.equal((await accept(true, { cookie: "" })).status, 401);
   assert.match(((await (await accept(false)).json()) as { url: string }).url, /error=access_denied/);
   await tryWrongVerifier();
-  for (const path of ["oauth2/register", "oauth2/create-client", "token", "oauth2/introspect"]) {
+  for (const path of ["oauth2/create-client", "token", "oauth2/introspect"]) {
     assert.equal((await ask(`/api/auth/${path}`, { method: "POST", headers: { origin: SITE } })).status, 404, path);
   }
   assert.equal((await ask("http://site.example/.well-known/oauth-protected-resource")).status, 308);
@@ -176,6 +185,30 @@ test("only trusted apps are let in, and only by the person", async () => {
   platform.https = false;
   assert.equal((await ask("http://site.example/.well-known/oauth-protected-resource")).status, 404);
   assert.equal((await ask("http://site.example/mcp", { method: "POST" })).status, 403);
+});
+
+test("an app without a document registers itself, and its name is not vouched for", async () => {
+  const { register, start, connect, getKeys, mcp, use, platform } = await setup();
+  for (const redirect_uris of [["javascript:alert(1)"], ["http://evil.example/"]]) assert.equal((await register({ redirect_uris })).status, 400);
+  for (const back of [BACK, "cursor://anysphere.cursor-mcp/oauth/callback", "https://agent.example/callback"]) {
+    const response = await register({ client_name: "Any Agent", redirect_uris: [back] });
+    assert.ok(response.ok, await response.clone().text());
+    const { client_id } = (await response.json()) as { client_id: string };
+    const { request } = await connect({ client_id, redirect_uri: back });
+    const to = back.startsWith("cursor") ? "cursor://anysphere.cursor-mcp" : new URL(back).host;
+    assert.deepEqual(await readRequest(platform, request), { name: "Any Agent", from: null, to });
+    const other = await start({ client_id, redirect_uri: "https://evil.example/" });
+    assert.ok(!other.headers.get("location")?.startsWith("https://evil.example"));
+    if (back !== BACK) continue;
+    const { access_token: key } = await getKeys({ client_id });
+    assert.equal((await mcp(key, "tools/list")).status, 200);
+    assert.equal((await use(key)("create_entry", { folder: "/", name: "made", kind: "note", markdown: "Text" })).isError, false);
+  }
+  assert.equal((await register({ redirect_uris: [BACK] })).status, 429, "too many in a minute");
+  // Only the first was let in.
+  await platform.db.update(oauthClient).set({ createdAt: new Date(0) });
+  await forgetUnused(platform);
+  assert.equal((await platform.db.select().from(oauthClient)).length, 1);
 });
 
 test("a key works for its site only, can be renewed, and ends when the app is disconnected", async () => {
@@ -242,7 +275,10 @@ test("an app reads and writes drafts, and never changes what visitors see", asyn
 
   assert.equal((await run("edit_text", { address: "/notes/shown/", old: "First", new: "Better" })).isError, false);
   assert.match((await run("edit_text", { address: "/notes/shown/", old: "words", new: "x" })).texts[0], /more than once/);
-  assert.match((await run("write_text", { address: "/notes/shown/", edits: 0, markdown: "x" })).texts[0], /changed this text/);
+  assert.match((await run("write_text", { address: "/notes/shown/", edits: 0, markdown: "x" })).texts[0], /^Ann \[Claude Code\] changed this text/);
+  await platform.db.update(oauthClient).set({ name: " [Other]\n agent " });
+  assert.equal((await run("edit_text", { address: "/notes/made/", old: "With a", new: "Has a" })).isError, false);
+  assert.match((await run("write_text", { address: "/notes/made/", edits: 0, markdown: "x" })).texts[0], /^Ann \[Other agent\] changed this text/);
   await run("set_attributes", { address: "/notes/shown/", attributes: { summary: "New", status: "Done" } });
   assert.match((await run("set_attributes", { address: "/notes/shown/", attributes: { date: "soon" } })).texts[0], /YYYY/);
   const draft = (await run("read_entry", { address: "/notes/shown/" })).texts;

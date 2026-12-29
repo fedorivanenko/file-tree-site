@@ -45,6 +45,8 @@ export function createPlatform(env: Bindings, after: Platform["after"]): Platfor
     https: true,
     metrics: env.SITE_METRICS === "1",
     allowSearch: async (key) => (await env.SEARCH_LIMIT.limit({ key })).success,
+    // Workers only reach the public internet.
+    fetchPublic: (input, init) => fetch(input, { ...init, redirect: "manual" }),
     after,
   };
 }

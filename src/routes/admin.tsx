@@ -231,7 +231,7 @@ function Admin() {
           </tbody>
         </table>
         <p>
-          To draft with Claude, connect it to <strong>{origin}/mcp</strong>
+          To draft with an agent, connect it to <strong>{origin}/mcp</strong>
         </p>
       </section>
       <section>

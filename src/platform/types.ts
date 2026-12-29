@@ -1,4 +1,5 @@
 // What a host has to provide. Everything else in the app is the same everywhere.
+import type { ClientMetadataResourceFetch } from "@better-auth/oauth-provider";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import type * as schema from "../db/schema.ts";
@@ -60,6 +61,8 @@ export type Platform = {
   https: boolean;
   /** Whether this visitor may search again now. */
   allowSearch(address: string): Promise<boolean>;
+  /** Reads what an app says about itself, at an address that anyone can choose. Never reaches a private network. */
+  fetchPublic: ClientMetadataResourceFetch;
   /** Lets work finish after the response is sent. */
   after(work: Promise<unknown>): void;
 };
