@@ -9,7 +9,7 @@ import { Problem } from "./problem.tsx";
 
 export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onFill?: () => void }) {
   const { busy, problem, setProblem, run } = useAction();
-  const [shown, setShown] = useState<"actions" | "folders" | null>(null);
+  const [shown, setShown] = useState<"actions" | "folders" | "metadata" | null>(null);
   const [isAsking, setAsking] = useState(false);
   const close = () => {
     setShown(null);
@@ -46,7 +46,31 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
       </button>
       {shown && (
         <MenuDialog key={shown} title={shown === "folders" ? `move ${node.name} to` : node.name || "front page"} close={close}>
-          {node.state.published && can.move && <span className="immediate">Renaming, moving, hiding or deleting changes the public site immediately.</span>}
+          {shown === "metadata" && (
+            <form
+              className="site-meta"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const form = new FormData(event.currentTarget);
+                void act(() => desk.commands.setPageMetadata(node.id, node.state.edits, String(form.get("title")), String(form.get("description"))));
+              }}
+            >
+              <label>
+                Page title
+                <input name="title" maxLength={200} defaultValue={node.pageMeta?.title} placeholder={node.title} />
+              </label>
+              <label>
+                Description
+                <textarea name="description" rows={3} maxLength={1000} defaultValue={node.pageMeta?.description} placeholder={node.summary} />
+              </label>
+              <button type="submit" disabled={busy}>
+                [save draft]
+              </button>
+            </form>
+          )}
+          {shown === "actions" && node.state.published && can.move && (
+            <span className="immediate">Renaming, moving, hiding or deleting changes the public site immediately.</span>
+          )}
           {shown === "actions" && (
             <>
               {can.move &&
@@ -54,6 +78,7 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
                   summonKeyboard();
                   leave(() => desk.commands.startNaming(node))();
                 })}
+              {can.write && node.url !== "/" && tool("metadata", () => setShown("metadata"))}
               {can.move && tool("move", () => setShown("folders"))}
               {node.state.published
                 ? can.hide && tool("hide", () => act(() => desk.commands.hide(node)))

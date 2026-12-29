@@ -269,6 +269,12 @@ test("save and publish an inline edit", async ({ page, browser }) => {
     expect(fits, `Menu trigger at ${width}px`).toBe(true);
   }
   await page.setViewportSize(viewport);
+  await actions.click();
+  await page.getByRole("button", { name: "metadata", exact: true }).click();
+  await page.getByLabel("Page title").fill("Reading guide");
+  await page.getByLabel("Description", { exact: true }).fill("Page description");
+  await page.getByRole("button", { name: "[save draft]" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await search.fill("restored");
   await expect(row.locator(".match")).toContainText("restored");
   await search.press("Escape");
@@ -289,6 +295,10 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await expect(row.locator(".draft")).toHaveCount(0);
   await visitor.reload();
   await expect(visitor.locator("main")).toContainText("Browser test summary");
+  await visitor.goto(origin + "/notes/how-it-works/");
+  await expect(visitor).toHaveTitle(/^Reading guide — /);
+  await expect(visitor.locator("meta[name=description]")).toHaveAttribute("content", "Page description");
+  await expect(visitor.locator("main")).not.toContainText("Page description");
   await visitor.close();
 
   await page.getByLabel("New folder in /", { exact: true }).click();
@@ -334,6 +344,7 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await expect(other.locator(".detail .save-status")).toHaveText("saved");
   await expect(other.locator(".save-status")).toHaveCount(0);
   await expect(other.locator('li[data-url="/notes/how-it-works/"] .detail .draft')).toHaveText("edited");
+  await checkSiteMetadata(page);
 });
 
 if (process.env.TREE_BENCH)
@@ -363,3 +374,17 @@ if (process.env.TREE_BENCH)
     expect(search).toBeLessThan(5000);
     expect(bytes).toBeLessThan(100000 + Number(process.env.TREE_BENCH) * 3500);
   });
+
+async function checkSiteMetadata(page: Page) {
+  await page.goto(origin + "/admin");
+  await page.getByLabel("Site title").fill("Browser title");
+  await page.getByLabel("Homepage description").fill("Site summary");
+  await page.getByLabel("Social image").fill("/share.png");
+  await page.getByRole("button", { name: /save metadata/ }).click();
+  await expect(page.locator(".site-meta [role=status]")).toHaveText("saved");
+  await page.goto(origin + "/");
+  await expect(page).toHaveTitle("Browser title");
+  await expect(page.locator("meta[name=description]")).toHaveAttribute("content", "Site summary");
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/share.png$/);
+  await expect(page.locator(".intro h1")).not.toHaveText("Browser title");
+}

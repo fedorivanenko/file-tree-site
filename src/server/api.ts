@@ -1,3 +1,4 @@
+import { siteMetadata } from "../content/metadata.ts";
 // What pages can ask the server for. Every function finds out who is asking;
 // what they may do is decided in content/ and auth/.
 import { platform } from "#platform";
@@ -105,6 +106,10 @@ export const saveBody = post
   })
   .handler(({ data }) => asEditor((person) => content.saveBody(platform, person, data)));
 
+export const setPageMetadata = post
+  .validator(fields({ id: "string", edits: "number", title: "string", description: "string" }))
+  .handler(({ data }) => asEditor((person) => content.setPageMetadata(platform, person, data)));
+
 export const setAttribute = post
   .validator((data: { id: string; name: string; value: Block }) => {
     if (typeof data?.id !== "string" || typeof data.name !== "string" || !isBlock(data.value)) throw new Error("id, name and value are needed");
@@ -194,6 +199,7 @@ export const getAdmin = createServerFn({ method: "GET" }).handler(async () => {
     apps: await listApps(platform, person),
     people: isOwner ? await people.listPeople(platform, person) : null,
     invites: isOwner ? await people.listInvites(platform, person) : [],
+    meta: siteMetadata(settings),
     domain: settings.get("domain") ?? "",
     features: isOwner ? FEATURE_NAMES.map((name) => ({ name, state: stateOf(settings, name) })) : null,
   };
@@ -230,6 +236,10 @@ export const getRequestOfApp = createServerFn({ method: "GET" })
     const app = data.request && person ? await readRequest(platform, data.request) : null;
     return app && person && { ...app, person: { name: person.name, email: person.email } };
   });
+
+export const setSiteMetadata = post
+  .validator(fields({ title: "string", description: "string", image: "string" }))
+  .handler(({ data }) => asPerson((person) => content.setSiteMetadata(platform, person, data)));
 
 export const setDomain = post
   .validator(fields({ domain: "string" }))

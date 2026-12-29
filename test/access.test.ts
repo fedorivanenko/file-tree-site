@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { handle } from "../src/server/handler.ts";
 import { hashPassword, stretch } from "../src/auth/password.ts";
-import { setFeature } from "../src/content/changes.ts";
+import { setFeature, setSiteMetadata } from "../src/content/changes.ts";
 import { featuresFor } from "../src/content/features.ts";
 import { getSettings } from "../src/content/tree.ts";
 import { addFile } from "../src/content/uploads.ts";
@@ -177,4 +177,16 @@ test("every flag combination preserves public, team and disabled states", async 
       }
     }
   }
+});
+
+test("site metadata is owner-only and accepts local image paths", async () => {
+  const { platform } = await createPlatform();
+  const meta = { title: "Site title", description: "A short description", image: "/share.png" };
+  await assert.rejects(setSiteMetadata(platform, person("editor"), meta), /Only owners/);
+  await assert.rejects(setSiteMetadata(platform, person("owner"), { ...meta, image: "//other.test/path" }), /path on this site/);
+  await setSiteMetadata(platform, person("owner"), meta);
+  const settings = await getSettings(platform.db);
+  assert.equal(settings.get("meta.title"), meta.title);
+  assert.equal(settings.get("meta.description"), meta.description);
+  assert.equal(settings.get("meta.image"), meta.image);
 });
