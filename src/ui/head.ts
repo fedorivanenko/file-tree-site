@@ -1,3 +1,4 @@
+import { template } from "./template.ts";
 import type { SiteData } from "../server/api.ts";
 import { canonical, previewOf } from "../content/paths.ts";
 
@@ -6,7 +7,7 @@ export function pageHead(site: SiteData | undefined, pathname: string) {
   if (!site) return { meta: [{ title: "Not found" }], links: [] };
   const url = canonical(pathname);
   const node = site.nodes.find((node) => node.url === url);
-  const { summary } = node ?? site.root;
+  const summary = (node ?? site.root).summary || template.description;
   const title = node ? node.title : site.name;
   const origin = site.domain ? `https://${site.domain}` : site.origin;
   const date = node?.kind === "note" && /^\d{4}-\d{2}-\d{2}$/.test(node.detail) ? node.detail : null;
@@ -26,7 +27,7 @@ export function pageHead(site: SiteData | undefined, pathname: string) {
       { property: "og:site_name", content: site.name },
       { property: "og:type", content: date ? "article" : "website" },
       { property: "og:url", content: origin + url },
-      { property: "og:image", content: origin + previewOf(url) },
+      { property: "og:image", content: origin + (template.socialImage || previewOf(url)) },
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
       { property: "og:image:alt", content: summary ? `${title}: ${summary}` : title },
@@ -43,7 +44,7 @@ export function pageHead(site: SiteData | undefined, pathname: string) {
                 ...about,
                 datePublished: date,
                 url: origin + url,
-                image: origin + previewOf(url),
+                image: origin + (template.socialImage || previewOf(url)),
                 isPartOf: website,
               },
             },
