@@ -208,3 +208,11 @@ The editor uses a separate version derived from the rendered draft tree.
 views before and after a mutation. The browser serializes mutations and applies
 their patches. A missing version triggers a full read. If that fails, the editor
 keeps the saved change visible and offers a retry until a full read succeeds.
+
+## Measuring tree size
+
+Run `pnpm benchmark` for 100, 500 and 2,000 synthetic notes on temporary local
+libSQL databases. Each row shows the first public tree load, median of nine
+cached loads, median of five single-note draft saves including patch generation,
+and the full uncompressed public JSON size. Compare runs on the same machine.
+Network, browser layout, HTML page rendering and host limits are outside this test.

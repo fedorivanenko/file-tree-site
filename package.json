@@ -15,6 +15,7 @@
     "test": "pnpm test:libsql && pnpm test:d1 && pnpm test:hosts",
     "test:libsql": "node --test \"test/*.test.ts\"",
     "test:d1": "TEST_DB=d1 node --test \"test/*.test.ts\"",
+    "benchmark": "TEST_DB=libsql node test/benchmark.ts",
     "test:browser": "SITE_TARGET=node vite build && playwright test test/browser.spec.ts",
     "test:hosts": "node --test test/hosts.ts",
     "start": "SITE_TARGET=node node cli/serve.ts"
