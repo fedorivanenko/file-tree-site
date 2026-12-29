@@ -15,6 +15,7 @@ const isSame = (a: Block[], b: Block[]) => a === b || JSON.stringify(a) === JSON
 export function useDraft({ id, state }: EditorNode, text: Document, saveBody: Commands["saveBody"]) {
   /** What the editor starts with. It starts again when `round` changes. */
   const [start, setStart] = useState(() => ({ body: text.content, round: 0 }));
+  const [status, setStatus] = useState<"saving" | "saved" | "offline" | "unsaved" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
   /** What the timers and requests need, which outlive a render. */
@@ -37,9 +38,11 @@ export function useDraft({ id, state }: EditorNode, text: Document, saveBody: Co
   };
 
   const send = async (): Promise<boolean> => {
+    setStatus("saving");
     const { body, keep } = work;
     const result = await saveBody(id, work.edits, body, keep).catch(() => null);
     if (!result?.ok) {
+      setStatus(navigator.onLine ? "unsaved" : "offline");
       setProblem(result ? result.problem : "Not saved: the site can't be reached. Trying again.");
       work.timer = window.setTimeout(save, RETRY_AFTER);
       return false;
@@ -56,6 +59,7 @@ export function useDraft({ id, state }: EditorNode, text: Document, saveBody: Co
       setConflict(value);
       return false;
     }
+    setStatus(body === work.body ? "saved" : "saving");
     Object.assign(work, { saved: body, known: value.text === null ? body : value.text.content, edits: value.edits, keep: false });
     return true;
   };
@@ -74,6 +78,7 @@ export function useDraft({ id, state }: EditorNode, text: Document, saveBody: Co
 
   const write = (next: Block[]) => {
     work.body = next;
+    setStatus(navigator.onLine ? "saving" : "offline");
     // Not started again with every key, or it would wait for a pause.
     if (!work.timer) work.timer = window.setTimeout(save, SAVE_AFTER);
   };
@@ -83,6 +88,7 @@ export function useDraft({ id, state }: EditorNode, text: Document, saveBody: Co
     const theirs = conflict.text.content;
     Object.assign(work, { edits: conflict.edits, isBlocked: false });
     setConflict(null);
+    setStatus(null);
     if (choice === "theirs") return restart(theirs);
     // The editor starts again after the choice, with what was written.
     Object.assign(work, { known: theirs, saved: theirs, keep: true });
@@ -108,14 +114,17 @@ export function useDraft({ id, state }: EditorNode, text: Document, saveBody: Co
       save();
       event.preventDefault();
     };
+    const retry = () => void save();
+    addEventListener("online", retry);
     document.addEventListener("visibilitychange", onHide);
     addEventListener("beforeunload", onLeave);
     return () => {
+      removeEventListener("online", retry);
       document.removeEventListener("visibilitychange", onHide);
       removeEventListener("beforeunload", onLeave);
       save();
     };
   }, [id]);
 
-  return { start, problem, conflict, write, save, resolve };
+  return { start, status, problem, conflict, write, save, resolve };
 }

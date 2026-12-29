@@ -56,13 +56,20 @@ export default function Writer({ node, text, desk, className, children }: Props)
       className="writer"
       onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && draft.save()}
       onKeyDown={(event) => {
-        if ((event.metaKey || event.ctrlKey) && event.key === "s") event.preventDefault();
-        else if (event.key === "Escape" && !event.nativeEvent.isComposing) (document.activeElement as HTMLElement | null)?.blur();
+        if ((event.metaKey || event.ctrlKey) && event.key === "s") {
+          event.preventDefault();
+          void draft.save();
+        } else if (event.key === "Escape" && !event.nativeEvent.isComposing) (document.activeElement as HTMLElement | null)?.blur();
       }}
     >
       <Rich key={start.round} body={start.body} {...{ node, desk, className }} onWrite={draft.write} save={draft.save}>
         {children}
       </Rich>
+      {draft.status && (
+        <small role="status" className="save-status">
+          {draft.status}
+        </small>
+      )}
       {draft.problem && <Notice>{<Problem text={draft.problem} />}</Notice>}
     </div>
   );
