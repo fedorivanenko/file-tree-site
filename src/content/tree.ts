@@ -8,7 +8,28 @@ import { entry, moved } from "../db/schema.ts";
 import { isLive, sizeOf } from "./store.ts";
 import { readSettings } from "../db/settings.ts";
 
-export type Entry = typeof entry.$inferSelect;
+/** Content contract. Persistence can carry additional columns without changing callers. */
+export type Entry = {
+  id: string;
+  path: string;
+  url: string;
+  kind: import("./paths.ts").Kind;
+  source: string;
+  draft: string | null;
+  draftAt: number | null;
+  draftBy: string | null;
+  edits: number;
+  published: boolean;
+  version: number;
+  indexed: number;
+  size: number;
+  mime: string | null;
+  width: number | null;
+  height: number | null;
+  updatedAt: number;
+  updatedBy: string;
+  deletedAt: number | null;
+};
 
 type Common = {
   id: string;
