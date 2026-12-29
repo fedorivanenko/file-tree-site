@@ -33,7 +33,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
   // What is turned off also does nothing in an old address.
   const query = features.search ? place.query : "";
   const full = place.full && canFill(features, place.full) ? place.full : null;
-  const loadRest = useRest(site, store, query.trim() !== "");
+  const { load: loadRest, failed, retry } = useRest(site, store, query.trim() !== "");
   const search = useSearch(site, query, place.result, listing);
   const children = useMemo(() => Map.groupBy(site.nodes, ({ parent }) => parent), [site]);
 
@@ -215,7 +215,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
       ? `${search.index + 1}/${search.count}`
       : search.isComplete && !site.isPartial
         ? "no results"
-        : "searching";
+        : failed ? "incomplete" : "searching";
 
   return (
     <>
@@ -283,6 +283,11 @@ export function Tree({ loaded }: { loaded: SiteData }) {
               [x]
             </button>
           </search>
+        )}
+        {failed && search.searching && (
+          <p role="alert">Some text couldn’t load. Results may be incomplete.{" "}
+            <button type="button" onClick={retry}>[retry search]</button>
+          </p>
         )}
         <View value={view}>
           <ul ref={listing} className="listing" aria-label="Contents of /" data-searching={search.searching || undefined}>

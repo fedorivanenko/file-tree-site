@@ -138,3 +138,14 @@ test("search keeps caret keys and cycles through results", async ({ page }) => {
   await field.press("Escape");
   await expect(field).toHaveValue("");
 });
+
+test("retry a failed search without losing the query", async ({ page }) => {
+  await page.route("**/_serverFn/**", route => route.abort());
+  await page.goto("/?q=restored");
+  const retry = page.getByRole("button", { name: /retry search/ });
+  await expect(retry).toBeVisible();
+  await page.unrouteAll();
+  await retry.click();
+  await expect(page.locator(".match")).toContainText("restored");
+  await expect(retry).toBeHidden();
+});
