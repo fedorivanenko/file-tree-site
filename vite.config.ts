@@ -3,6 +3,7 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { LOCAL_STATE } from "./cli/config.ts";
 
 /** Where the site will run: "cloudflare", "vercel", "netlify", or "node" for Docker and ordinary servers. */
 const target = process.env.SITE_TARGET ?? "cloudflare";
@@ -24,8 +25,9 @@ export default defineConfig(({ command }) => {
         cloudflare({
           viteEnvironment: { name: "ssr" },
           remoteBindings: hasAi,
-          // The settings of the site that `pnpm site deploy` builds for.
-          configPath: process.env.SITE_CONFIG,
+          // Where the CLI looks for the data too.
+          persistState: { path: LOCAL_STATE },
+          types: { generate: false },
         }),
       tanstackStart(isServerless ? { server: { entry: `server.${target}` } } : {}),
       react(),

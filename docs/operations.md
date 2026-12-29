@@ -14,6 +14,12 @@ When it is merged, the Release workflow runs all checks, including D1 and the th
 
 Pull requests are grouped in the notes by label: `breaking`, `enhancement`, `bug` and `dependencies`. Leave one out with `skip-notes`.
 
+## Cloudflare tools
+
+`cloudflare.config.ts` has the settings that all Cloudflare sites share, such as bindings and limits. It replaces `wrangler.jsonc`, which nothing reads anymore. If your fork changed that file, move the changes over; `pnpm exec cf migrate --dry-run --wrangler-config FILE` shows which settings need manual work.
+
+`pnpm site deploy` uploads with `cf`, because Wrangler can't upload builds of the current Vite plugin. Wrangler still handles accounts, migrations and data. `cf` gets Wrangler's login, so `wrangler login` is the only one you need. In CI, set `CLOUDFLARE_API_TOKEN` for both. Local data stays in `.wrangler/state`.
+
 ## Before you deploy
 
 Record the running Git SHA and provider deployment ID. Check the target with `pnpm site sites`. Run `pnpm site doctor --site NAME` to read the entries table using configured credentials. Use `--local` for the development database. Railway and VPS run the diagnostic inside the deployed container after it has this command. A database read establishes connectivity. A separate upload and read in a disposable environment tests storage write access.

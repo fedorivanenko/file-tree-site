@@ -34,6 +34,8 @@ jobs:
       - run: pnpm format:check
       - run: pnpm test:libsql
       - run: pnpm test:hosts
+      # The same build that Cloudflare sites get, and what would be uploaded.
+      - run: pnpm build && pnpm exec cf deploy --prebuilt --no-provision --dry-run
   d1:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04

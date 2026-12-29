@@ -1,5 +1,5 @@
-// The settings of the sites. `wrangler.jsonc` is the template that they share, and
-// also the site on this computer. `sites/<name>.jsonc` has what is different online.
+// The settings of the sites. `sites/<name>.jsonc` has what is different per site, and
+// `cloudflare.config.ts` what all of them share on Cloudflare.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -7,18 +7,24 @@ import { parseEnv } from "node:util";
 import { applyEdits, modify, parse, type ParseError } from "jsonc-parser";
 
 export const ROOT = path.resolve(import.meta.dirname, "..");
-const TEMPLATE = path.join(ROOT, "wrangler.jsonc");
+/** The data of the site on this computer. */
+export const LOCAL_STATE = path.join(ROOT, ".wrangler/state");
 const SITES = path.join(ROOT, "sites");
 
+export const COMPATIBILITY_DATE = "2026-12-17";
+
+/** What one site has on Cloudflare. */
 export type Config = {
   name: string;
-  main: string;
   account_id?: string;
-  d1_databases: { binding: string; database_name: string; database_id?: string; migrations_dir: string }[];
-  r2_buckets?: { binding: string; bucket_name: string }[];
-  routes?: { pattern: string; custom_domain: boolean }[];
-  ratelimits: { name: string; namespace_id: string; simple: { limit: number; period: number } }[];
+  database_id?: string;
+  bucket?: string;
+  domains?: string[];
+  rate_limit_id: string;
 };
+
+/** The site on this computer. Its database id is only the name of a folder in .wrangler/state. */
+const LOCAL: Config = { name: "file-tree-site", database_id: "DB", bucket: "file-tree-site", rate_limit_id: "4001" };
 
 export type HostName = "cloudflare" | "vercel" | "netlify" | "railway" | "vps";
 
@@ -123,40 +129,31 @@ export function writeSecrets(changes: Record<string, string>) {
 
 const numberFor = (name: string) => String(createHash("sha256").update(name).digest().readUInt32BE() + 10_000);
 
-/** The template with the settings of one site. */
-export function combine(template: Config, name: string, site: Site): Config {
-  return {
-    ...template,
-    name,
-    account_id: site.account_id,
-    d1_databases: template.d1_databases.map((each) => ({ ...each, database_name: name, database_id: site.database_id })),
-    r2_buckets: site.bucket ? [{ binding: "FILES", bucket_name: site.bucket }] : undefined,
-    routes: site.domains?.length ? site.domains.map((pattern) => ({ pattern, custom_domain: true })) : undefined,
-    ratelimits: template.ratelimits.map((each) => ({ ...each, namespace_id: site.rate_limit_id ?? numberFor(name) })),
-  };
-}
+export const configOf = (name: string, { account_id, database_id, bucket, domains, rate_limit_id }: Site): Config => ({
+  name,
+  account_id,
+  database_id,
+  bucket,
+  domains: domains?.length ? domains : undefined,
+  rate_limit_id: rate_limit_id ?? numberFor(name),
+});
 
-export function readConfig(): Config {
-  const template = readJsonc<Config>(TEMPLATE);
-  return current ? combine(template, current, readSite()) : template;
-}
+export const readConfig = (): Config => (current ? configOf(current, readSite()) : LOCAL);
 
-/** Writes the current settings to a file for Wrangler and Vite, and returns where it is. */
-export function wranglerConfig() {
-  if (!current) return TEMPLATE;
-  const directory = path.join(ROOT, ".wrangler/sites");
-  const file = path.join(directory, `${current}.json`);
-  const config = readConfig();
-  // Paths in the file count from where it is.
-  const from = (target: string) => path.relative(directory, path.join(ROOT, target));
+/** Writes the settings that Wrangler needs for the database and files, and returns where they are. */
+export function wranglerConfig({ remote }: { remote?: boolean } = {}) {
+  const { name, account_id, database_id, bucket } = readConfig();
+  const directory = path.join(ROOT, current ? ".wrangler/sites" : ".wrangler/local");
+  const file = path.join(directory, `${name}.json`);
   mkdirSync(directory, { recursive: true });
   writeFileSync(
     file,
     JSON.stringify({
-      ...config,
-      $schema: undefined,
-      main: from(config.main),
-      d1_databases: config.d1_databases.map((each) => ({ ...each, migrations_dir: from(each.migrations_dir) })),
+      name,
+      account_id,
+      compatibility_date: COMPATIBILITY_DATE,
+      d1_databases: [{ binding: "DB", database_name: name, database_id, migrations_dir: path.relative(directory, path.join(ROOT, "migrations")), remote }],
+      r2_buckets: bucket ? [{ binding: "FILES", bucket_name: bucket, remote }] : [],
     }),
   );
   return file;
