@@ -80,7 +80,7 @@ export function useTreeNavigation(
       if (target.closest("a")) event.preventDefault();
       return;
     }
-    const row = target.closest("summary");
+    const row = target.closest("[data-toggle]");
     if (row) {
       event.preventDefault();
       if (target.closest("[data-tool]")) return;

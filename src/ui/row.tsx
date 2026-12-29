@@ -138,7 +138,7 @@ export function Row({ node }: { node: Node }) {
   );
   // The row does the same for a plain click. The link is for new tabs, crawlers and pages without scripts.
   const link = (
-    <a data-search-title="" className="name" href={node.url} tabIndex={-1} draggable={false}>
+    <a data-search-title="" className="name" href={node.url} aria-expanded={view.open.has(node.url) || view.revealed.has(node.url)} draggable={false}>
       {node.name}
     </a>
   );
@@ -161,7 +161,7 @@ export function Row({ node }: { node: Node }) {
         </div>
       ) : (
         <Details node={node} view={view}>
-          <summary data-search-row="" className="row">
+          <span data-toggle="" data-search-row="" className="row">
             <span className="entry">
               {node.kind === "folder" ? (
                 <>
@@ -178,7 +178,7 @@ export function Row({ node }: { node: Node }) {
               {link}
             </span>
             {cells}
-          </summary>
+          </span>
         </Details>
       )}
     </li>
@@ -196,7 +196,7 @@ function detached(frame: HTMLIFrameElement, change: () => void) {
 function Details({ node, view, children: summary }: { node: Node; view: View; children: React.ReactNode }) {
   const { desk, open, revealed, motion } = view;
   const { clicked, closing, finishClosing } = motion;
-  const details = useRef<HTMLDetailsElement>(null);
+  const details = useRef<HTMLDivElement>(null);
   const isRevealed = revealed.has(node.url);
   const isOpen = open.has(node.url) || isRevealed;
   // An entry that is closing stays open in the page until its rows are gone.
@@ -226,7 +226,7 @@ function Details({ node, view, children: summary }: { node: Node; view: View; ch
     const { current } = details;
     if (!isShown || !current) return;
     for (const frame of current.querySelectorAll<HTMLIFrameElement>("iframe[data-stopped]")) {
-      if (frame.closest("details:not([open])")) continue;
+      if (frame.closest(".branch:not([data-open])")) continue;
       detached(frame, () => {
         frame.src = frame.dataset.stopped as string;
         delete frame.dataset.stopped;
@@ -247,7 +247,7 @@ function Details({ node, view, children: summary }: { node: Node; view: View; ch
   const content = <Text node={node} desk={desk} isOpen={isOpen} className={`content prose${isFolder ? " description" : ""}`} />;
   const metadata = desk && node.state && desk.can(node).move ? <Attributes node={node} desk={desk} isOpen={isOpen} /> : <Metadata node={node} />;
   return (
-    <details ref={details} open={isOpen || isClosing} data-closing={isClosing || undefined} data-revealed={isRevealed || undefined}>
+    <div className="branch" ref={details} data-open={isShown || undefined} data-closing={isClosing || undefined} data-revealed={isRevealed || undefined}>
       {summary}
       <div style={{ "--depth": node.depth + 1 } as React.CSSProperties}>
         {isFolder && content}
@@ -267,7 +267,7 @@ function Details({ node, view, children: summary }: { node: Node; view: View; ch
           </ul>
         )}
       </div>
-    </details>
+    </div>
   );
 }
 

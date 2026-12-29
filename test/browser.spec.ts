@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -37,8 +38,8 @@ test.afterAll(async () => {
   if (directory) await rm(directory, { recursive: true });
 });
 
-const notes = 'summary a[href="/notes/"]';
-const note = 'summary a[href="/notes/how-it-works/"]';
+const notes = '[data-toggle] a[href="/notes/"]';
+const note = '[data-toggle] a[href="/notes/how-it-works/"]';
 test("nested navigation survives history and reload", async ({ page }) => {
   await page.goto(origin + "/");
   await page.locator(notes).first().click();
@@ -163,4 +164,10 @@ test("visitor shortcuts explain search and omit editor commands", async ({ page 
   await expect(panel).not.toContainText("Ctrl+E");
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
+});
+
+test("accessible navigation and reading", async ({ page }) => {
+  await page.goto(origin + "/notes/how-it-works/", { waitUntil: "networkidle" });
+  const audit = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(audit.violations.map((v) => [v.id, v.nodes.slice(0, 2).map((n) => n.target)])).toEqual([]);
 });

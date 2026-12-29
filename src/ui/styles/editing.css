@@ -24,8 +24,8 @@
   pointer-events: none;
 }
 
-details > div > .writer:first-child > .content,
-details > div > .writer:first-child > div > .content {
+.branch > div > .writer:first-child > .content,
+.branch > div > .writer:first-child > div > .content {
   margin-top: var(--row);
 }
 
@@ -247,7 +247,7 @@ details > div > .writer:first-child > div > .content {
 
 /* Without a pointer to hover with, only for what is open, or every row would have one. */
 @media (hover: none) {
-  details:not([open]) > .row > .copy {
+  .branch:not([data-open]) > .row > .copy {
     display: none;
   }
 }
@@ -340,7 +340,7 @@ form.new-attribute input {
   pointer-events: none;
 }
 
-details:has(> div > .writer:focus-within) > .row {
+.branch:has(> div > .writer:focus-within) > .row {
   background: var(--panel);
 }
 
