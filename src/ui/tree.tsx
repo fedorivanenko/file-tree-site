@@ -1,5 +1,5 @@
 import { useTreeKeys } from "./tree-keys.ts";
-import { useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useTreeNavigation } from "./tree-navigation.ts";
 import { FEATURE_NAMES } from "../content/features.ts";
 import type { SiteData } from "../server/api.ts";
@@ -23,6 +23,8 @@ import { NoThemeSwitch, ThemeSwitch } from "./theme.tsx";
 import { Toolbar } from "./toolbar.tsx";
 
 export function Tree({ loaded }: { loaded: SiteData }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const { site, store } = useSite(loaded);
   const listing = useRef<HTMLUListElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -108,6 +110,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
               <span aria-hidden="true">/</span>
               <input
                 ref={input}
+                disabled={!ready}
                 type="text"
                 value={query}
                 onChange={(event) => type(event.target.value)}

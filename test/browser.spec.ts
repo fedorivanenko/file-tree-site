@@ -55,7 +55,9 @@ test("nested navigation survives history and reload", async ({ page }) => {
 
 test("exact search reveals a matching passage", async ({ page }) => {
   await page.goto(origin + "/");
-  await page.getByLabel("Search", { exact: true }).fill("restored");
+  const input = page.getByLabel("Search", { exact: true });
+  await expect(input).toBeEnabled();
+  await input.fill("restored");
   await expect(page.locator(".match")).toContainText("restored");
 });
 
