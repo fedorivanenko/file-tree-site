@@ -14,7 +14,6 @@ const { env } = process;
 const db = await createDb(env);
 await migrate(db, { migrationsFolder: path.join(ROOT, "migrations") });
 const token = await firstRun({ db: db as unknown as Db, files: createFiles(env) }, env.SEED_DIRECTORY);
-if (token) console.log(`\nNobody has access yet. Open this on your site to become its owner:\n/invite#${token}\n`);
 
 const built = path.join(ROOT, "dist/server/server.js");
 const app = (await import(built)).default as { fetch(request: Request): Promise<Response> };
@@ -56,5 +55,9 @@ const server = serve({
   },
 });
 await server.ready();
-if (env.PORT === "0") console.log("Listening " + server.url);
+// Only the demo and tests take any free port, on this computer. Elsewhere the address isn't known here.
+const isLocal = env.PORT === "0";
+const origin = isLocal && server.url ? new URL(server.url).origin : "";
+if (token) console.log(`\nNobody has access yet. Open this ${origin ? "link" : "on your site"} to become its owner:\n${origin}/invite#${token}\n`);
+if (isLocal) console.log("Listening " + server.url);
 else console.log(`The site is running on port ${env.PORT || 3000}`);

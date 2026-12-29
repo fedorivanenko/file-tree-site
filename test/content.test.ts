@@ -676,6 +676,8 @@ test("other sites learn what a page is about, and nothing about drafts", async (
   assert.equal((await get("/api/preview.png")).status, 200);
   for (const path of ["/api/preview/work/secret.png", "/api/preview/nothing.png", "/api/preview/feed.xml.png"])
     assert.equal((await get(path)).status, 404, path);
+  const page = { ...site.nodes[0], kind: "page" as const, depth: 0, name: "game.html" };
+  assert.equal(previewLines({ ...site, nodes: [page] }, "/")?.at(-1)?.icon, "code");
   assert.deepEqual(
     previewLines(site, "/work/one/")?.map(({ text }) => text),
     ["Untitled", undefined, "work/", "one", undefined, "First & <best>", "The </script> first"].map((line, at) => (at === 0 ? site.name : line)),
