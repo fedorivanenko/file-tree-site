@@ -8,5 +8,13 @@
       "correctness": { "noUnreachable": "error", "noUnusedImports": "error", "noUnusedVariables": "error" },
       "suspicious": { "noDoubleEquals": "off", "noDebugger": "error", "noDuplicateObjectKeys": "error" }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["src/auth/password.ts"],
+      "formatter": {
+        "lineWidth": 125
+      }
+    }
+  ]
 }
