@@ -1,0 +1,49 @@
+name: Release
+# Publishes the version in package.json once it is on main and doesn't have a tag yet.
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      tag: ${{ steps.find.outputs.tag }}
+      is-new: ${{ steps.find.outputs.is-new }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: find
+        run: |
+          version=$(jq -r .version package.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+)?$ ]] || { echo "::error::$version is not a version like 0.1.0 or 0.1.0-alpha.1"; exit 1; }
+          found=$(git ls-remote --tags origin "refs/tags/v$version")
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          if [ -z "$found" ]; then echo "is-new=true" >> "$GITHUB_OUTPUT"; else echo "v$version was published before"; fi
+  verify:
+    needs: version
+    if: needs.version.outputs.is-new == 'true'
+    uses: ./.github/workflows/verify.yml
+    with:
+      full: true
+  publish:
+    needs: [version, verify]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - run: |
+          options=()
+          if [[ "$TAG" == *-* ]]; then options+=(--prerelease); fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --generate-notes "${options[@]}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}

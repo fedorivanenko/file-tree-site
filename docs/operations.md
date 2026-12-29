@@ -1,6 +1,20 @@
 # Upgrades, verification and recovery
 
-## Before a release
+## Versions
+
+Releases follow semantic versioning and are listed on GitHub. During the public alpha they are called `0.1.0-alpha.1`, `0.1.0-alpha.2` and so on, and any of them can change how things work.
+
+To publish one, change the version in a pull request:
+
+```sh
+pnpm version prerelease --preid alpha --no-git-tag-version
+```
+
+When it is merged, the Release workflow runs all checks, including D1 and the three browsers. If they pass, it tags the commit and publishes a release with notes made from the merged pull requests. A version with a dash is marked as a pre-release. If a check fails, nothing is published: fix it and merge, then start the workflow again under Actions → Release. Publishing doesn't update any site.
+
+Pull requests are grouped in the notes by label: `breaking`, `enhancement`, `bug` and `dependencies`. Leave one out with `skip-notes`.
+
+## Before you deploy
 
 Record the running Git SHA and provider deployment ID. Check the target with `pnpm site sites`. Run `pnpm site doctor --site NAME` to read the entries table using configured credentials. Use `--local` for the development database. Railway and VPS run the diagnostic inside the deployed container after it has this command. A database read establishes connectivity. A separate upload and read in a disposable environment tests storage write access.
 
