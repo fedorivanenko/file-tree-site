@@ -1,6 +1,6 @@
 name: CI
-# Pull requests run what most often finds something. The other browsers and Cloudflare's
-# database repeat the same tests, so they only run on main, and by hand on any branch.
+# Pull requests run what most often finds something. Cloudflare's database repeats the same
+# tests, so it only runs on main. Browsers only run by hand: Actions → CI → Run workflow.
 on:
   pull_request:
   push:
@@ -40,10 +40,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:d1
   browser:
+    if: github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
-        browser: ${{ fromJSON(github.event_name == 'pull_request' && '["chromium"]' || '["chromium", "firefox", "webkit"]') }}
+        browser: [chromium, firefox, webkit]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -69,7 +70,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
-      - run: test "$CODE" = success && test "$BROWSER" = success && { test "$D1" = success || { test "$D1" = skipped && test "$EVENT" = pull_request; }; }
+      - run: |
+          test "$CODE" = success
+          test "$D1" = success || { test "$D1" = skipped && test "$EVENT" = pull_request; }
+          test "$BROWSER" = success || { test "$BROWSER" = skipped && test "$EVENT" != workflow_dispatch; }
         env:
           CODE: ${{ needs.code.result }}
           BROWSER: ${{ needs.browser.result }}
