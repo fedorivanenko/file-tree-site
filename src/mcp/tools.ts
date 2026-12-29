@@ -1,5 +1,6 @@
 // What an app can do with the site. Entries are named by their address, as in links.
 import { z } from "zod";
+import type { Agent } from "../auth/apps.ts";
 import type { Person } from "../auth/roles.ts";
 import * as content from "../content/changes.ts";
 import { type Attribute, type Document, textOf, toBlock } from "../content/document.ts";
@@ -46,10 +47,10 @@ function documentFrom(name: string, markdown: string, values: Record<string, str
   return { text: { attributes: lines.filter(([, value]) => textOf(value).trim()), content: titled }, lost };
 }
 
-export function createTools(platform: Platform, person: Person, origin: string): Tool[] {
+export function createTools(platform: Platform, { agent, ...person }: Agent, origin: string): Tool[] {
   const { db } = platform;
   /** In the history it is clear who wrote something. What a person was writing is also kept there when an app replaces it. */
-  const app: Person = { ...person, name: `${person.name} (Claude)` };
+  const app: Person = { ...person, name: `${person.name} [${agent}]` };
   /** For what has no draft and would show at once: only entries that visitors can't see. */
   const drafter: Person = { ...app, role: "writer" };
 
