@@ -31,6 +31,7 @@ export function useSearch(site: Site, query: string, result: number, listing: Re
         ? site.nodes.map((node) => ({
             url: node.url,
             title: node.name + " " + node.summary,
+            summary: node.summary,
             passages: node.state?.text
               ? [...node.state.text.attributes.map(([key, value]) => key + " " + textOf(value)), ...node.state.text.content.map(textOf)]
               : (node.passages ?? []),
@@ -86,7 +87,7 @@ export function useSearch(site: Site, query: string, result: number, listing: Re
     const byUrl = new Map(items.map((item) => [item.url, item]));
     return results.map(({ url, passage, words }) => {
       const item = byUrl.get(url);
-      const sample = item?.passages[passage] ?? item?.title ?? "";
+      const sample = item?.passages[passage] ?? item?.summary ?? "";
       return { url, sample: excerpt(sample, words).slice(0, 120) };
     });
   }, [items, results]);

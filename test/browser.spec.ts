@@ -97,6 +97,9 @@ test("select an excerpt and open its text from the compact results", async ({ pa
   const input = page.getByLabel("Search", { exact: true });
   await input.fill("note");
   await page.locator(".results summary").click();
+  const result = page.locator(".results button").filter({ hasText: "how-it-works" });
+  await expect(result).toContainText("Notes, folders and drafts");
+  expect((await result.innerText()).match(/how-it-works/g)).toHaveLength(1);
   await page.locator(".results button").filter({ hasText: "how-it-works" }).click();
   await input.press("Enter");
   await expect(page.locator(note)).toHaveAttribute("aria-expanded", "true");
@@ -231,6 +234,10 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   const row = page.locator('li[data-url="/notes/how-it-works/"]');
   const search = page.getByLabel("Search", { exact: true });
   await expect(row.locator("[data-search-editor] [data-search-body][contenteditable]")).toBeAttached();
+  await expect(page.locator(".draft-list")).toHaveCount(0);
+  await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
+  await expect(page.locator("#shortcuts")).toContainText("Preview includes saved drafts");
+  await page.keyboard.press("Escape");
   const folder = page.locator('li[data-url="/notes/"]');
   const prompt = folder.getByText("[+ description]", { exact: true }).first();
   await expect(prompt).toBeVisible();
@@ -377,6 +384,20 @@ if (process.env.TREE_BENCH)
 
 async function checkSiteMetadata(page: Page) {
   await page.goto(origin + "/admin");
+  const original = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 640 });
+  const people = page.locator(".admin table").first().locator("td");
+  const name = await people.nth(0).boundingBox();
+  const email = await people.nth(1).boundingBox();
+  expect(email!.y).toBeGreaterThan(name!.y);
+  await expect(page.locator(".features select").first()).toBeVisible();
+  expect(
+    await page
+      .locator(".features tr")
+      .evaluateAll((rows) => rows.every((row) => row.children[2].getBoundingClientRect().top >= row.children[1].getBoundingClientRect().bottom - 1)),
+  ).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.setViewportSize(original);
   await page.getByLabel("Site title").fill("Browser title");
   await page.getByLabel("Homepage description").fill("Site summary");
   await page.getByLabel("Social image").fill("/share.png");

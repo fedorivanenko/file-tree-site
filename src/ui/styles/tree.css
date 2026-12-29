@@ -180,7 +180,7 @@ a.name {
 
 .metadata {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: fit-content(38%) minmax(0, 1fr);
   gap: 0 2ch;
 }
 
@@ -206,7 +206,7 @@ a.name {
     position: absolute;
     top: 0;
     bottom: 0;
-    left: calc((var(--depth) - 1) * var(--indent) + 1ch);
+    left: calc(min((var(--depth) - 1) * var(--indent), var(--tree-limit, 100%)) + 1ch);
     border-left: 1px solid var(--line);
     pointer-events: none;
     content: "";
@@ -220,7 +220,7 @@ a.name {
 
   li:has(> .branch[data-open] > div > ul) > .branch > .row::after {
     top: calc(var(--middle) + var(--row) / 2);
-    left: calc(var(--depth) * var(--indent) + 1ch);
+    left: calc(min(var(--depth) * var(--indent), var(--tree-limit, 100%)) + 1ch);
   }
 
   .branch > div > ul > li:last-child::after {
@@ -233,8 +233,8 @@ a.name {
   .branch > div > ul > li > .branch > .row::before {
     position: absolute;
     top: var(--middle);
-    left: calc((var(--depth) - 1) * var(--indent) + 1ch);
-    width: calc(var(--indent) - 1.5ch);
+    left: calc(min((var(--depth) - 1) * var(--indent), var(--tree-limit, 100%)) + 1ch);
+    width: clamp(0px, var(--tree-limit, 100%) - (var(--depth) - 1) * var(--indent) - 1.5ch, var(--indent) - 1.5ch);
     border-top: 1px solid var(--line);
     pointer-events: none;
     content: "";
@@ -245,7 +245,7 @@ a.name {
   min-width: 0;
 }
 
-#shortcuts, #account-tools, dialog.menu {
+#shortcuts, #account-tools, dialog.menu, dialog.comparison {
   position: fixed;
   inset: 0;
   max-height: 85dvh;
@@ -262,7 +262,7 @@ a.name {
   color: var(--text);
 }
 
-#shortcuts::backdrop, #account-tools::backdrop, dialog.menu::backdrop {
+#shortcuts::backdrop, #account-tools::backdrop, dialog.menu::backdrop, dialog.comparison::backdrop {
   background: rgb(0 0 0 / 55%);
 }
 
@@ -289,15 +289,29 @@ a.name {
 }
 
 .results { margin-bottom:var(--row); }
-.results ol { max-height:35dvh; overflow:auto; }
-.results button { text-align:left; overflow-wrap:anywhere; }
+.results ol { max-height: 35dvh; overflow: auto; padding: 2px 1ch 2px 4ch; }
+.results li { padding-block: calc(var(--row) / 4); }
+.results button {
+  width: 100%;
+  text-align: left;
+  vertical-align: top;
+  padding: 0 1ch;
+  overflow-wrap: anywhere;
+}
+.results button span { display: block; color: var(--muted); }
+.results li::marker { color: var(--muted); }
+.results button:focus-visible { outline-offset: -2px; }
+@media (pointer: coarse) {
+  .results button, .results summary { min-height: var(--tap); }
+}
 .results [aria-current] { background:var(--panel); }
 .results summary { cursor:pointer; }
 
 .row > *, .entry > *, .metadata dd, .prose { min-width:0; overflow-wrap:anywhere; }
 .entry, .content, .metadata, .original, .match { max-width:100%; }
 @media (max-width: 640px) {
-  .entry,.content,.metadata,.original,.match { padding-left:min(calc(var(--depth) * var(--indent)), 22vw); }
+  .entry, .content, .metadata, .original { padding-left: min(calc(var(--depth) * var(--indent)), 22vw); }
+  .match { padding-left: calc(min(var(--depth) * var(--indent), 22vw) + 3ch); }
 }
 
 .entry-skeleton {
@@ -318,4 +332,13 @@ a.name {
 @media (prefers-reduced-motion: no-preference) {
   .entry-skeleton { animation: loading-entry 900ms ease-in-out 120ms infinite alternate; }
   @keyframes loading-entry { from { opacity: 0.25; } to { opacity: 0.12; } }
+}
+
+.menu > button, #account-tools > button { min-height: calc(1.5 * var(--row)); }
+.menu > button[data-danger], .menu > [role="alert"] { color: var(--alert); }
+.menu > [role="alert"] { margin-top: var(--row); }
+.menu > button:hover:not(:disabled), #account-tools button:hover, .toolbar a:hover { background: var(--panel); }
+.menu > button:active:not(:disabled), .toolbar :is(button, a):active { background: var(--strong); color: var(--page); }
+@media (pointer: coarse) {
+  .menu > button, .site-meta button, #account-tools > button { min-height: var(--tap); }
 }

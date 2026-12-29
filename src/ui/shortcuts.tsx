@@ -21,6 +21,13 @@ export function Shortcuts({ search, editor }: { search: boolean; editor: boolean
             clicking elsewhere saves it as a draft. Type / on an empty line for the gallery. Cmd+click or Ctrl+click follows a link.
           </p>
         )}
+        {editor && (
+          <>
+            <strong>Editing</strong>
+            <p>Use [+ file] or [+ folder] to add an entry. Open draft or edited to compare changes and publish. Preview includes saved drafts.</p>
+            <p>Drag a name onto a folder or choose [move] in […]. Moves and renames go live immediately.</p>
+          </>
+        )}
         <button type="button" popoverTarget="shortcuts" popoverTargetAction="hide">
           [{copyLabels.close}]
         </button>
