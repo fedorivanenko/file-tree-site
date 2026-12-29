@@ -46,7 +46,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
   const search = useSearch(site, query, place.result, listing);
   const children = useMemo(() => Map.groupBy(site.nodes, ({ parent }) => parent), [site]);
 
-  const { type, step, jump, showRow, onClick, revealed, motion, fill } = useTreeNavigation(site, place, search, listing, store.loadBranch);
+  const { pending, type, step, jump, showRow, onClick, revealed, motion, fill } = useTreeNavigation(site, place, search, listing, store.loadBranch);
   const { desk, stop } = useDesk(site, store, place, jump, showRow);
   const mode = useMode(site.isEditing, store, listing, async () => {
     jump();
@@ -216,7 +216,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
         {!site.nodes.length && <p>{desk ? "Use [+ file] to create your first note. End a name with / to create a folder." : copyLabels.first}</p>}
         <TreeTools site={site} store={store} place={place} />
         <View value={view}>
-          <ul ref={listing} className="listing" aria-label="Contents of /" data-searching={search.searching || undefined}>
+          <ul aria-busy={pending > 0 || undefined} ref={listing} className="listing" aria-label="Contents of /" data-searching={search.searching || undefined}>
             {children.get("/")?.map((node) => (
               <Row key={node.id} node={node} />
             ))}
@@ -225,6 +225,11 @@ export function Tree({ loaded }: { loaded: SiteData }) {
         </View>
         {full && <Full key={full} url={full} node={site.nodes.find(({ url, raw }) => full === url || full === raw)} onClose={place.leaveFull} />}
       </main>
+      {pending > 0 && (
+        <span className="notice" role="status">
+          Loading entry…
+        </span>
+      )}
       <Feedback />
       {desk?.panels.removed && <Undo key={desk.panels.removed.id} name={desk.panels.removed.name} desk={desk} />}
       {viewer && <Toolbar viewer={viewer} isPreview={!site.isEditing} busy={mode.busy} problem={mode.problem} onSwitch={mode.toggle} />}
