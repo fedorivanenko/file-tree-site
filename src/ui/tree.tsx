@@ -25,7 +25,7 @@ import { useRest } from "./deferred-content.ts";
 import { useSearch } from "./search.ts";
 import { useSite } from "./site-store.ts";
 import { Shortcuts } from "./shortcuts.tsx";
-import { Status } from "./status.tsx";
+import { SaveScope, Status } from "./status.tsx";
 import { NoThemeSwitch, ThemeSwitch } from "./theme.tsx";
 import { Toolbar } from "./toolbar.tsx";
 
@@ -120,11 +120,13 @@ export function Tree({ loaded }: { loaded: SiteData }) {
             ))}
           </datalist>
         )}
-        <div className="root" {...dropFolder(desk, root)}>
-          {desk && root.state && <Status node={root} desk={desk} />}
-          {desk && root.state && <Menu node={root} desk={desk} />}
-          <Text node={root} desk={desk} isOpen className="prose intro" />
-        </div>
+        <SaveScope>
+          <div className="root" {...dropFolder(desk, root)}>
+            {desk && root.state && <Status node={root} desk={desk} />}
+            {desk && root.state && <Menu node={root} desk={desk} />}
+            <Text node={root} desk={desk} isOpen className="prose intro" />
+          </div>
+        </SaveScope>{" "}
         {!features.search && viewer && <Shortcuts search={false} editor />}
         {features.search && (
           <search className="search">

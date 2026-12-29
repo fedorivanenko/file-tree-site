@@ -331,7 +331,9 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await expect(other.getByRole("region", { name: "Recover draft" })).toContainText("recoverable words");
   await other.getByRole("button", { name: /restore draft/ }).click();
   await expect(body).toContainText("recoverable words");
-  await expect(other.locator(".save-status")).toHaveText("saved");
+  await expect(other.locator(".detail .save-status")).toHaveText("saved");
+  await expect(other.locator(".save-status")).toHaveCount(0);
+  await expect(other.locator('li[data-url="/notes/how-it-works/"] .detail .draft')).toHaveText("edited");
 });
 
 if (process.env.TREE_BENCH)

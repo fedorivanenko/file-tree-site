@@ -1,12 +1,24 @@
 // The mark on everything that visitors don't see like this yet, and what to do about it.
 import { Comparison } from "./comparison.tsx";
-import { useState } from "react";
+import type { SaveState } from "./draft.ts";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import type { EditorNode } from "../content/tree.ts";
 import type { Result } from "../server/api.ts";
 import { useAction } from "./action.ts";
 import type { Desk } from "./editor-session.ts";
 import { MenuDialog } from "./menu-dialog.tsx";
 import { Problem } from "./problem.tsx";
+
+const CurrentSave = createContext<SaveState>(null);
+export const ReportSave = createContext<(state: SaveState) => void>(() => {});
+export function SaveScope({ children }: { children: ReactNode }) {
+  const [status, report] = useState<SaveState>(null);
+  return (
+    <ReportSave value={report}>
+      <CurrentSave value={status}>{children}</CurrentSave>
+    </ReportSave>
+  );
+}
 
 export function Status({ node, desk }: { node: EditorNode; desk: Desk }) {
   const { busy, problem, setProblem, run } = useAction();
@@ -18,8 +30,14 @@ export function Status({ node, desk }: { node: EditorNode; desk: Desk }) {
     setProblem(null);
   };
 
+  const status = useContext(CurrentSave);
   const { published, edited } = node.state;
-  if (published && !edited) return null;
+  const feedback = status && (
+    <span role="status" className="save-status">
+      {status}
+    </span>
+  );
+  if (published && !edited) return feedback && <span className="status">{feedback}</span>;
   const can = desk.can(node);
   const act = (command: (node: EditorNode) => Promise<Result<unknown>>) => async () => {
     if (await run(() => command(node))) close();
@@ -39,7 +57,7 @@ export function Status({ node, desk }: { node: EditorNode; desk: Desk }) {
         title={published ? "Visitors see the published text" : "Visitors can't see this"}
         onClick={() => setOpen(!isOpen)}
       >
-        {published ? "edited" : "draft"}
+        {feedback ?? (published ? "edited" : "draft")}
       </button>
       {isOpen && (
         <MenuDialog title={node.name || "front page"} close={close}>

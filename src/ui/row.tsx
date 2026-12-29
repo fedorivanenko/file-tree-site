@@ -15,7 +15,7 @@ import { copyLink } from "./input.ts";
 import { Menu } from "./menu.tsx";
 import { isMotionReduced, play } from "./motion.ts";
 import { NewRow } from "./new-row.tsx";
-import { Status } from "./status.tsx";
+import { SaveScope, Status } from "./status.tsx";
 
 /** Large, and only for people who write. */
 export const loadWriter = () => import("./writer.tsx");
@@ -159,7 +159,7 @@ export function Row({ node }: { node: Node }) {
       {node.name}
     </a>
   );
-  return (
+  const item = (
     <li data-url={node.url} data-current={isCurrent || undefined} style={{ "--depth": node.depth } as React.CSSProperties}>
       {node.kind === "file" ? (
         <div data-search-row="" className="row">
@@ -200,6 +200,7 @@ export function Row({ node }: { node: Node }) {
       )}
     </li>
   );
+  return desk ? <SaveScope>{item}</SaveScope> : item;
 }
 
 /** Changes a frame outside of the page. Inside, a new address would be one more step for the back button. */
