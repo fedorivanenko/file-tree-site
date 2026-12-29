@@ -63,6 +63,8 @@ test("a slow note shows an inline placeholder until its text arrives", async ({ 
     await page.locator(note).first().click();
     await expect(skeleton).toBeVisible();
     await expect(page.locator(".entry-skeleton")).toHaveCount(1);
+    const row = page.locator('li[data-url="/notes/how-it-works/"] [data-search-row]').first();
+    expect((await skeleton.boundingBox())?.height).toBe((await row.boundingBox())?.height);
   } finally {
     gate.resolve();
   }
@@ -409,3 +411,22 @@ async function checkSiteMetadata(page: Page) {
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/share.png$/);
   await expect(page.locator(".intro h1")).not.toHaveText("Browser title");
 }
+
+test("HTML files get their white page only once they are there", async ({ page }) => {
+  const gate = Promise.withResolvers<void>();
+  await page.route("**/late.html", async (route) => {
+    await gate.promise;
+    await route.fulfill({ contentType: "text/html", body: "<!doctype html><p>Late" });
+  });
+  await page.goto(origin + "/");
+  await page.evaluate(() => {
+    const frame = document.createElement("iframe");
+    frame.src = "/late.html";
+    frame.style.display = "block";
+    document.body.appendChild(frame);
+  });
+  const frame = page.locator('iframe[src="/late.html"]');
+  await expect(frame).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  gate.resolve();
+  await expect(frame).toHaveCSS("background-color", "rgb(255, 255, 255)");
+});

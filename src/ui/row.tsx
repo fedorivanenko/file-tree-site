@@ -254,6 +254,7 @@ function Details({ node, view, children: summary }: { node: Node; view: View; ch
       for (const frame of current.querySelectorAll<HTMLIFrameElement>("iframe:not([data-stopped])")) {
         detached(frame, () => {
           frame.dataset.stopped = frame.src;
+          delete frame.dataset.loaded;
           frame.removeAttribute("src");
         });
       }
