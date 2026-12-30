@@ -9,6 +9,7 @@
 
 .field {
   display: flex;
+  align-items: center;
   gap: 2ch;
   max-width: 60ch;
 }
@@ -164,8 +165,6 @@
   .admin td:has(button) { display: flex; flex-wrap: wrap; gap: 0 2ch; }
 }
 
-.field { align-items: center; }
-:is(.form, .admin, .site-meta) button:active { color: var(--page); background: var(--strong); }
 @media (max-width: 480px) {
   .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25em; }
   .field span { width: auto; }

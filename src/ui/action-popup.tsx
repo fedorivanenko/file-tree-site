@@ -1,4 +1,6 @@
-import { type MouseEvent, type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
+import { type MouseEvent, type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from "react";
+import type { Result } from "../server/api.ts";
+import { useAction } from "./action.ts";
 import { PopupBox } from "./popup-box.tsx";
 
 type Props = {
@@ -31,6 +33,24 @@ export function useOpener(isOpen: boolean, open: () => void, close: () => void) 
       open();
     },
   };
+}
+
+/** For actions on an entry: what is open, whether it asks first, and what happens to that when one is done. */
+export function useActions<Other extends string>() {
+  const { busy, problem, setProblem, run } = useAction();
+  const [shown, setShown] = useState<"actions" | Other | null>(null);
+  const [isAsking, setAsking] = useState(false);
+  const close = () => {
+    setShown(null);
+    setAsking(false);
+    setProblem(null);
+  };
+  const opener = useOpener(shown !== null, () => setShown("actions"), close);
+  /** Closes if it worked, or the problem would not be seen. */
+  const act = (command: () => Promise<Result<unknown>>) => async () => {
+    if (await run(command)) close();
+  };
+  return { busy, problem, setProblem, shown, setShown, isAsking, setAsking, close, opener, act };
 }
 
 /** Actions beside the button that opens them. Escape and a click elsewhere close it. */

@@ -81,6 +81,12 @@ button:hover {
   background: var(--panel);
 }
 
+.badge:active,
+:is(.dialog > button, :is(.form, .admin) button):active:not(:disabled) {
+  background: var(--strong);
+  color: var(--page);
+}
+
 button[data-danger] {
   color: var(--danger);
 }

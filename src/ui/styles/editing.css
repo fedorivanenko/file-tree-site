@@ -14,7 +14,8 @@
   position: relative;
 }
 
-/* Behind the text, until it can take its place. The editor sets its own position on the element. */
+/* An editor behind the text, until it can take its place. It sets its own position on the element. */
+.behind,
 .preparing > .content + .content,
 .preparing > .intro + .intro {
   position: absolute !important;
@@ -188,15 +189,6 @@
 
 .line {
   position: relative;
-}
-
-/* An editor that is not ready yet, behind the value it is about to replace. */
-.behind {
-  position: absolute !important;
-  top: 0;
-  width: 100%;
-  opacity: 0;
-  pointer-events: none;
 }
 
 /* The panel around it is its border, and has the same background as with the buttons. */

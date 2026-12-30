@@ -83,6 +83,7 @@
   }
 
   .dialog > button {
+    min-height: var(--tap);
     padding-block: calc(var(--row) / 2);
   }
 }

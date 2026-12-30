@@ -12,7 +12,9 @@ article.viewer > .content {
 .dialog[data-size="large"] {
   display: flex;
   flex-direction: column;
+  width: var(--widest);
   height: var(--tallest);
+  padding-bottom: var(--row);
 }
 
 .dialog > :is(img, video, iframe).viewer {

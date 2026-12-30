@@ -3,10 +3,8 @@ import { Comparison } from "./comparison.tsx";
 import type { SaveState } from "./draft.ts";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import type { EditorNode } from "../content/tree.ts";
-import type { Result } from "../server/api.ts";
-import { useAction } from "./action.ts";
 import type { Desk } from "./editor-session.ts";
-import { ActionPopup, useOpener } from "./action-popup.tsx";
+import { ActionPopup, useActions } from "./action-popup.tsx";
 import { PopupButton } from "./popup-box.tsx";
 import { Question } from "./question.tsx";
 import { Problem } from "./problem.tsx";
@@ -23,16 +21,7 @@ export function SaveScope({ children }: { children: ReactNode }) {
 }
 
 export function Status({ node, desk, fallback = null }: { node: EditorNode; desk: Desk; fallback?: ReactNode }) {
-  const { busy, problem, setProblem, run } = useAction();
-  const [shown, setShown] = useState<"actions" | "comparison" | null>(null);
-  const [isAsking, setAsking] = useState(false);
-  const close = () => {
-    setShown(null);
-    setAsking(false);
-    setProblem(null);
-  };
-
-  const opener = useOpener(shown !== null, () => setShown("actions"), close);
+  const { busy, problem, shown, setShown, isAsking, setAsking, close, opener, act } = useActions<"comparison">();
   const status = useContext(CurrentSave);
   const { published, edited, removing } = node.state;
   const feedback = status && (
@@ -42,9 +31,6 @@ export function Status({ node, desk, fallback = null }: { node: EditorNode; desk
   );
   if (published && !edited && !removing) return feedback ? <span className="status">{feedback}</span> : fallback;
   const can = desk.can(node);
-  const act = (command: (node: EditorNode) => Promise<Result<unknown>>) => async () => {
-    if (await run(() => command(node))) close();
-  };
   const tool = (label: string, onClick: () => void, isDanger?: boolean) => <PopupButton label={label} disabled={busy} onClick={onClick} isDanger={isDanger} />;
   return (
     <span className="status" data-tool="">
@@ -59,19 +45,32 @@ export function Status({ node, desk, fallback = null }: { node: EditorNode; desk
       {shown === "actions" && (
         <ActionPopup label={node.name || "front page"} opener={opener.ref} close={close}>
           {isAsking ? (
-            <Question label="discard" disabled={busy} onNo={() => setAsking(false)} onYes={act(desk.commands.discard)}>
+            <Question label="discard" disabled={busy} onNo={() => setAsking(false)} onYes={act(() => desk.commands.discard(node))}>
               Discard your changes? The published text stays.
             </Question>
           ) : removing ? (
             <>
               <span>Visitors still see it.</span>
-              {can.publish && tool("publish deletion", act(desk.commands.publishRemoval), true)}
-              {can.move && tool("restore", act(desk.commands.keep))}
+              {can.publish &&
+                tool(
+                  "publish deletion",
+                  act(() => desk.commands.publishRemoval(node)),
+                  true,
+                )}
+              {can.move &&
+                tool(
+                  "restore",
+                  act(() => desk.commands.keep(node)),
+                )}
             </>
           ) : (
             <>
               {can.history && node.state.text && tool("compare", () => setShown("comparison"))}
-              {can.publish && tool("publish", act(desk.commands.publish))}
+              {can.publish &&
+                tool(
+                  "publish",
+                  act(() => desk.commands.publish(node)),
+                )}
               {edited && published && can.write && tool("discard", () => setAsking(true), true)}
             </>
           )}

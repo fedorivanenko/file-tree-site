@@ -289,11 +289,6 @@ a.name {
   width: min(84ch, var(--widest));
 }
 
-.dialog[data-size="large"] {
-  width: var(--widest);
-  padding-bottom: var(--row);
-}
-
 /* Stays where it is while the list loads or gets shorter. */
 .dialog:has(.gallery) {
   display: flex;
@@ -404,8 +399,3 @@ a.name {
 
 .dialog > button { min-height: var(--control); }
 .dialog > [role="alert"] { margin-top: var(--row); }
-.dialog > button:hover:not(:disabled) { background: var(--panel); }
-.dialog > button:active:not(:disabled), .badge:active { background: var(--strong); color: var(--page); }
-@media (pointer: coarse) {
-  .dialog > button, .site-meta button { min-height: var(--tap); }
-}

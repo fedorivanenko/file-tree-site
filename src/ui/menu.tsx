@@ -1,8 +1,6 @@
-import { type ComponentProps, useState } from "react";
+import type { ComponentProps } from "react";
 import type { EditorNode } from "../content/tree.ts";
-import type { Result } from "../server/api.ts";
-import { useAction } from "./action.ts";
-import { ActionPopup, useOpener } from "./action-popup.tsx";
+import { ActionPopup, useActions } from "./action-popup.tsx";
 import type { Desk } from "./editor-session.ts";
 import { Dialog } from "./dialog.tsx";
 import { copyLink, summonKeyboard } from "./input.ts";
@@ -12,21 +10,10 @@ import { Question } from "./question.tsx";
 import { TextButton } from "./text-button.tsx";
 
 export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onFill?: () => void }) {
-  const { busy, problem, setProblem, run } = useAction();
-  const [shown, setShown] = useState<"actions" | "folders" | null>(null);
-  const [isAsking, setAsking] = useState(false);
-  const close = () => {
-    setShown(null);
-    setAsking(false);
-    setProblem(null);
-  };
-  const opener = useOpener(shown !== null, () => setShown("actions"), close);
+  const { busy, problem, setProblem, shown, setShown, isAsking, setAsking, close, opener, act } = useActions<"folders">();
   const can = desk.can(node);
   if (!can.move && !can.publish && !can.history) return null;
 
-  const act = async (command: () => Promise<Result<unknown>>) => {
-    if (await run(command)) close();
-  };
   const leave = (next: () => void) => () => {
     close();
     next();
@@ -42,7 +29,7 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
       {shown === "actions" && (
         <ActionPopup label={node.name || "front page"} opener={opener.ref} close={close}>
           {isAsking ? (
-            <Question label="delete" disabled={busy} onNo={() => setAsking(false)} onYes={() => act(() => desk.commands.remove(node))}>
+            <Question label="delete" disabled={busy} onNo={() => setAsking(false)} onYes={act(() => desk.commands.remove(node))}>
               {node.kind === "folder" ? "Delete with contents?" : "Delete?"}
               {node.state.published && " Live until you publish."}
             </Question>
@@ -76,8 +63,18 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
                   leave(() => desk.commands.openHistory(node)),
                 )}
               {node.state.published
-                ? can.hide && tool("hide", () => act(() => desk.commands.hide(node)), { title: atOnce, isDanger: true })
-                : can.publish && tool("publish", () => act(() => desk.commands.publish(node)), { title: "Visitors see it from then on" })}
+                ? can.hide &&
+                  tool(
+                    "hide",
+                    act(() => desk.commands.hide(node)),
+                    { title: atOnce, isDanger: true },
+                  )
+                : can.publish &&
+                  tool(
+                    "publish",
+                    act(() => desk.commands.publish(node)),
+                    { title: "Visitors see it from then on" },
+                  )}
               {can.move && !node.state.removing && tool("delete", () => setAsking(true), { isDanger: true })}
             </>
           )}
@@ -93,7 +90,7 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
               disabled={busy || isHere}
               title={isHere ? "It is here now" : undefined}
               style={{ "--depth": folder.depth + 1 } as React.CSSProperties}
-              onClick={() => act(() => desk.commands.move(node, folder))}
+              onClick={act(() => desk.commands.move(node, folder))}
             >
               {folder.name || "/"}
             </button>
