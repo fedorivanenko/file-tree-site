@@ -104,7 +104,6 @@
 }
 
 .site-meta label, .site-meta details { display: block; margin: var(--row) 0; }
-.dialog > .site-meta > label:first-child { margin-top: 0; }
 .site-meta summary { cursor: pointer; }
 .site-meta label :is(input,textarea) {
   display: block;

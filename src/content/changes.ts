@@ -6,7 +6,6 @@ import { entry, moved as movedTable, passage, revision, setting } from "../db/sc
 import type { Db, Platform } from "../platform/types.ts";
 import { type Attribute, type Block, checkText, type Document, isBlank, mustBeWhole, readDocument, toBlock, toDocument } from "./document.ts";
 import { toMarkdown } from "./markdown.ts";
-import { isPageMetadata } from "./metadata.ts";
 import { isFeature, isState, keyOf } from "./features.ts";
 import { type Find, open, store } from "./links.ts";
 import { baseOf, checkPath, type Kind, kindOf, nameOf, parentOf, urlOf } from "./paths.ts";
@@ -178,16 +177,6 @@ export async function setAttribute(platform: Platform, person: Person, { id, nam
     if ((await saveDraft(platform, person, { id, edits, text: document })).saved) return;
   }
   throw new Problem("Someone is changing this right now. Try again.");
-}
-
-export async function setPageMetadata(platform: Platform, person: Person, data: { id: string; edits: number; title: string; description: string }) {
-  const { id, edits, title, description } = data;
-  if (title.length > 200 || description.length > 1000) throw new Problem("Shorten the metadata fields.");
-  const { text } = await read(platform, id);
-  const attributes = text.attributes.filter(([key]) => !isPageMetadata(key));
-  if (title.trim()) attributes.push(["meta.title", toBlock(title.trim())]);
-  if (description.trim()) attributes.push(["meta.description", toBlock(description.trim())]);
-  if (!(await saveDraft(platform, person, { id, edits, text: { ...text, attributes } })).saved) throw new Problem(LATE);
 }
 
 const LATE = "Someone changed this a moment ago. Look at it again first.";

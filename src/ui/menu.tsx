@@ -5,12 +5,13 @@ import { useAction } from "./action.ts";
 import { ActionPopup } from "./action-popup.tsx";
 import type { Desk } from "./editor-session.ts";
 import { Dialog } from "./dialog.tsx";
+import { Icon, type IconName } from "./icon.tsx";
 import { copyLink, summonKeyboard } from "./input.ts";
 import { Problem } from "./problem.tsx";
 
 export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onFill?: () => void }) {
   const { busy, problem, setProblem, run } = useAction();
-  const [shown, setShown] = useState<"actions" | "folders" | "metadata" | null>(null);
+  const [shown, setShown] = useState<"actions" | "folders" | null>(null);
   const [isAsking, setAsking] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   /** A press on the button closes the menu before the click, which would open it again. */
@@ -33,6 +34,11 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
   const tool = (name: string, onClick: () => void, title?: string) => (
     <button type="button" disabled={busy} onClick={onClick} title={title} data-danger={/delete|hide/.test(name) || undefined}>
       {name}
+    </button>
+  );
+  const iconTool = (icon: IconName, label: string, onClick: () => void) => (
+    <button type="button" disabled={busy} onClick={onClick} aria-label={label} title={label}>
+      <Icon name={icon} />
     </button>
   );
   const atOnce = node.state.published ? "Visitors see this immediately" : undefined;
@@ -67,7 +73,9 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
             </Fragment>
           ) : (
             <Fragment key="actions">
+              {/* Notes and folders have their name among their attributes. */}
               {can.move &&
+                !can.write &&
                 tool(
                   "rename",
                   () => {
@@ -76,14 +84,13 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
                   },
                   atOnce,
                 )}
-              {can.write && node.url !== "/" && tool("metadata", () => setShown("metadata"))}
-              {can.move && tool("move", () => setShown("folders"), atOnce)}
+              {can.move && iconTool("move", "Move to another folder", () => setShown("folders"))}
               {node.state.published
                 ? can.hide && tool("hide", () => act(() => desk.commands.hide(node)), atOnce)
                 : can.publish && tool("publish", () => act(() => desk.commands.publish(node)), "Visitors see it from then on")}
-              {onFill && tool("pop-up", leave(onFill), "Open in a pop-up")}
+              {onFill && iconTool("full", "Open in a pop-up", leave(onFill))}
               {desk.features.copyLink &&
-                tool("copy link", async () => {
+                iconTool("link", "Copy link", async () => {
                   if (await copyLink(node.url)) close();
                   else setProblem("The browser did not allow copying.");
                 })}
@@ -98,43 +105,20 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
           {problem && <Problem text={problem} />}
         </ActionPopup>
       )}
-      {shown && shown !== "actions" && (
-        <Dialog key={shown} title={shown === "folders" ? `move ${node.name} to` : node.name || "front page"} close={close}>
-          {shown === "metadata" && (
-            <form
-              className="site-meta"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const form = new FormData(event.currentTarget);
-                void act(() => desk.commands.setPageMetadata(node.id, node.state.edits, String(form.get("title")), String(form.get("description"))));
-              }}
+      {shown === "folders" && (
+        <Dialog title={`move ${node.name} to`} close={close}>
+          {desk.foldersFor(node).map(({ folder, isHere }) => (
+            <button
+              key={folder.id}
+              type="button"
+              disabled={busy || isHere}
+              title={isHere ? "It is here now" : undefined}
+              style={{ "--depth": folder.depth + 1 } as React.CSSProperties}
+              onClick={() => act(() => desk.commands.move(node, folder))}
             >
-              <label>
-                Page title
-                <input name="title" maxLength={200} defaultValue={node.pageMeta?.title} placeholder={node.title} />
-              </label>
-              <label>
-                Description
-                <textarea name="description" rows={3} maxLength={1000} defaultValue={node.pageMeta?.description} placeholder={node.summary} />
-              </label>
-              <button type="submit" disabled={busy}>
-                [save draft]
-              </button>
-            </form>
-          )}
-          {shown === "folders" &&
-            desk.foldersFor(node).map(({ folder, isHere }) => (
-              <button
-                key={folder.id}
-                type="button"
-                disabled={busy || isHere}
-                title={isHere ? "It is here now" : undefined}
-                style={{ "--depth": folder.depth + 1 } as React.CSSProperties}
-                onClick={() => act(() => desk.commands.move(node, folder))}
-              >
-                {folder.name || "/"}
-              </button>
-            ))}
+              {folder.name || "/"}
+            </button>
+          ))}
           {problem && <Problem text={problem} />}
         </Dialog>
       )}

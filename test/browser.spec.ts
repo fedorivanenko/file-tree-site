@@ -339,7 +339,8 @@ test("save and publish an inline edit", async ({ page, browser }) => {
     await actions.click();
     const menu = page.getByRole("group", { name: "how-it-works", exact: true });
     await expect(menu).toBeVisible();
-    await expect(menu.getByRole("button", { name: "rename" })).toBeFocused();
+    await expect(menu.getByRole("button", { name: "Move to another folder" })).toBeFocused();
+    await expect(menu.getByRole("button", { name: "rename" })).toHaveCount(0);
     await expect(menu.getByRole("button", { name: "history" })).toHaveCount(0);
     const bounds = (await menu.boundingBox())!;
     expect(bounds.x).toBeGreaterThanOrEqual(0);
@@ -356,21 +357,29 @@ test("save and publish an inline edit", async ({ page, browser }) => {
     await expect(menu.getByRole("button", { name: "cancel" })).toBeFocused();
     const asking = (await menu.boundingBox())!;
     expect(asking.x).toBeGreaterThanOrEqual(0);
-    // Its lines break elsewhere in a narrow window.
-    expect(Math.abs(asking.x + asking.width - bounds.x - bounds.width)).toBeLessThan(8);
+    // Without room for one line, it takes what there is.
+    if (width === 1100) expect(Math.abs(asking.x + asking.width - bounds.x - bounds.width)).toBeLessThan(2);
+    else expect(asking.x + asking.width).toBeLessThanOrEqual(width);
     await menu.getByRole("button", { name: "cancel" }).click();
-    await expect(menu.getByRole("button", { name: "rename" })).toBeVisible();
+    await expect(menu.getByRole("button", { name: "Copy link" })).toBeVisible();
     if (width === 375) await page.mouse.click(2, 2);
     else await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
     expect(fits, `Menu trigger at ${width}px`).toBe(true);
   }
   await page.setViewportSize(viewport);
+  // What only search engines and shared links show is not among the attributes on the page.
+  for (const attribute of ["meta.title: Reading guide", "meta.description: Page description"]) {
+    await row.getByRole("button", { name: "[+ attribute]" }).click();
+    await page.keyboard.type(attribute);
+    await page.keyboard.press("Enter");
+    await expect(row.getByRole("button", { name: "[+ attribute]" })).toBeVisible();
+  }
+  await expect(row).not.toContainText("Reading guide");
   await actions.click();
-  await page.getByRole("button", { name: "metadata", exact: true }).click();
-  await page.getByLabel("Page title").fill("Reading guide");
-  await page.getByLabel("Description", { exact: true }).fill("Page description");
-  await page.getByRole("button", { name: "[save draft]" }).click();
+  await page.getByRole("button", { name: "Move to another folder" }).click();
+  await expect(page.getByRole("dialog", { name: "move how-it-works to" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await search.fill("restored");
   await expect(row.locator(".match")).toContainText("restored");
@@ -428,6 +437,11 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await page.getByRole("dialog", { name: "hello.txt" }).getByRole("button", { name: "publish" }).click();
   await expect(uploaded.locator(".draft")).toHaveCount(0);
   expect((await outside.goto(origin + "/hello.txt"))!.status()).toBe(200);
+  // It has no attributes, and gets its name from the menu.
+  await uploaded.getByRole("button", { name: "Actions for hello.txt" }).click();
+  await uploaded.getByRole("button", { name: "rename" }).click();
+  await expect(uploaded.getByLabel("name", { exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
   await outside.close();
 
   // Media can be added beside the line that the cursor is in.

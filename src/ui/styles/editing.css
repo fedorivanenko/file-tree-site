@@ -167,6 +167,10 @@
   white-space: nowrap;
 }
 
+.popup[popover] button:has(.icon) {
+  min-width: 4ch;
+}
+
 .popup[popover] button[data-danger] {
   color: var(--alert);
 }

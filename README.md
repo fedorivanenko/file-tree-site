@@ -56,7 +56,7 @@ Both commands seed an empty site from `content/`. Once the site is seeded, chang
 - Changes to note content are drafts. Click the orange `edited` or `draft` indicator to publish. Preview shows the site as it would look if your edits were published. `[compare]` shows what changed before you publish, and earlier versions are kept. To see them and go back to one, turn on History on the admin page; it is off by default.
 - If someone else changed the same text while you were writing, you see their version and choose which to keep. Unsaved writing can be recovered after a reload in the same tab.
 - Links to missing or hidden entries are listed next to the drafts, so you can fix them.
-- The menu at the end of each row lets you move, rename, hide, publish or delete an entry, and see its history if that is turned on. Editors and owners can restore deleted entries from the trash. Renaming takes effect immediately; old URLs and links keep working.
+- The menu at the end of each row lets you move, hide, publish or delete an entry, rename an uploaded file, and see its history if that is turned on. Editors and owners can restore deleted entries from the trash. Renaming takes effect immediately; old URLs and links keep working.
 - Upload ordinary files into folders. They are drafts until you publish them, but a file that replaces a published one is public at once. You can also drop images, videos and HTML files into notes. Select an HTML file in a note to set its height or its ratio, such as 16:9. Click `[+]` beside the line you are writing in, or type `/` on an empty line, to open the media gallery. Select text to make it italic, bold or a link.
 - Invite people as owners, editors or writers with one-time links. No email service is needed.
 

@@ -80,8 +80,6 @@ export function createCommands({ store, place, panels, saveAll, jump, showRow }:
       const { value } = result;
       return { ok: true as const, value: value.saved ? { ...value, text: findIn(store.now(), id)?.state.text ?? null } : value };
     },
-    setPageMetadata: (id: string, edits: number, title: string, description: string) =>
-      store.change(() => api.setPageMetadata({ data: { id, edits, title, description } })),
     setAttribute: (node: Node, name: string, value: Block) => store.change(() => api.setAttribute({ data: { id: node.id, name, value } })),
     rename: async (node: Node, name: string) => {
       const result = await store.change(() => api.renameEntry({ data: { id: node.id, name } }));

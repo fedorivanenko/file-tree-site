@@ -5,7 +5,7 @@ Run `pnpm install` and `pnpm demo`. Open the printed link to create a temporary 
 ## Identity and appearance
 
 1. Owners can set the site title, homepage description and social image in Admin → Site metadata. These overrides go live on save. Clear them to use the homepage heading, summary and default image. Advanced contains the preferred domain for sites with multiple addresses.
-   For notes and folders, open […] → metadata. Page title and description overrides are stored as draft attributes `meta.title` and `meta.description`. Publish to make them public. Clear the fields to use the heading and summary again.
+   For notes and folders, search engines and shared links use the heading and summary. To use something else, click `[+ attribute]` and write `meta.title: …` or `meta.description: …`, then publish. These two attributes are not listed on the page; add one again to change it.
 2. In `src/ui/template.ts`, select `paper`, `ocean` or `default`. Change the icon paths to files under `public/`. Use root-relative paths such as `/brand.svg` for the SVG and `/card.png` for a 1200 × 630 social image. Leave `socialImage` empty for generated cards. The description setting fills missing summaries. These settings ship to browsers.
 3. Change font, colors, line height and indentation in `src/ui/styles/base.css`. The inset of nested entries uses character widths. Check long names on a phone and focus outlines in both color modes. Adjust components in `styles/tree.css`, `prose.css`, `editing.css` and `touch.css`. Preserve the import order in `style.css`.
 4. Change `keys.search` to a printable character and `keys.edit` to a lowercase letter used with Ctrl or Cmd. Avoid browser shortcuts. The gallery slash inside the editor remains independent.
