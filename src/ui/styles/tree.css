@@ -15,10 +15,6 @@
   scroll-margin: calc(var(--row) * 3) 0 var(--row);
 }
 
-.row:hover {
-  background: var(--panel);
-}
-
 [data-toggle].row {
   cursor: pointer;
 }
@@ -29,6 +25,18 @@
   padding-left: calc(var(--depth) * var(--indent));
   overflow-wrap: anywhere;
   color: var(--strong);
+}
+
+/* As wide as the icon and the name. The space before them has the lines of the tree, and stays clear of the highlight. */
+li:not(.new) > .row > .entry,
+li > .branch > .row > .entry {
+  justify-self: start;
+  background-clip: content-box;
+}
+
+li:not(.new) > .row:hover > .entry,
+li > .branch > .row:hover > .entry {
+  background-color: var(--panel);
 }
 
 a.name {
@@ -125,9 +133,9 @@ a.name {
   }
 }
 
-[data-current] > .row,
-[data-current] > .branch > .row {
-  background: var(--panel);
+[data-current] > .row > .entry,
+[data-current] > .branch > .row > .entry {
+  background-color: var(--panel);
 }
 
 .match {
