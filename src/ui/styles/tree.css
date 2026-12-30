@@ -27,16 +27,15 @@
   color: var(--strong);
 }
 
-/* As wide as the icon and the name. The space before them has the lines of the tree, and stays clear of the highlight. */
-li:not(.new) > .row > .entry,
-li > .branch > .row > .entry {
-  justify-self: start;
-  background-clip: content-box;
+/* From the icon to the end. The space before it has the lines of the tree, and stays clear of the highlight. */
+.row {
+  --start: calc(var(--depth) * var(--indent));
+  --highlight: linear-gradient(to right, transparent var(--start), var(--panel) 0);
 }
 
-li:not(.new) > .row:hover > .entry,
-li > .branch > .row:hover > .entry {
-  background-color: var(--panel);
+li:not(.new) > .row:hover,
+li > .branch > .row:hover {
+  background: var(--highlight);
 }
 
 a.name {
@@ -133,9 +132,9 @@ a.name {
   }
 }
 
-[data-current] > .row > .entry,
-[data-current] > .branch > .row > .entry {
-  background-color: var(--panel);
+[data-current] > .row,
+[data-current] > .branch > .row {
+  background: var(--highlight);
 }
 
 .match {
@@ -381,6 +380,7 @@ a.name {
 .entry, .content, .metadata, .original, .match { max-width:100%; }
 @media (max-width: 640px) {
   .entry, .content, .metadata, .original { padding-left: min(calc(var(--depth) * var(--indent)), 22vw); }
+  .row { --start: min(calc(var(--depth) * var(--indent)), 22vw); }
   .match { padding-left: calc(min(var(--depth) * var(--indent), 22vw) + 3ch); }
 }
 

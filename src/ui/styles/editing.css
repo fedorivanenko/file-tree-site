@@ -353,8 +353,8 @@ form.new-attribute input {
   pointer-events: none;
 }
 
-.branch:has(> div > .writer:focus-within) > .row > .entry {
-  background-color: var(--panel);
+.branch:has(> div > .writer:focus-within) > .row {
+  background: var(--highlight);
 }
 
 .tools {
