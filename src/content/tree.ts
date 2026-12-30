@@ -95,7 +95,7 @@ type Built<N extends Node = Node> = {
 };
 type Moved = typeof moved.$inferSelect;
 /** What visitors get, the same with all drafts, or what they would get if every edit was published. */
-type Sites = { public: Built<PublicNode>; drafts: Built<EditorNode>; preview: Built<PublicNode> };
+type Sites = { public: Built<PublicNode>; drafts: Built<EditorNode> };
 export type Version = keyof Sites;
 type Snapshot = { draftRevision: string; revision: string; entries: Entry[]; moved: Moved[]; settings: Map<string, string>; sites: Partial<Sites> };
 const snapshots = new WeakMap<Db, Snapshot>();
@@ -129,15 +129,8 @@ const withText = (item: Entry, text: string | null | undefined): Entry => (text 
 
 const withDrafts = (entries: Entry[]) => entries.map((item) => withText(item, item.draft));
 
-/** Without what goes to the trash once that is published. */
-function withoutRemoved(entries: Entry[]) {
-  const gone = entries.filter(({ removing }) => removing).map(({ path }) => path);
-  return gone.length ? entries.filter(({ path }) => !gone.some((each) => path === each || (each.endsWith("/") && path.startsWith(each)))) : entries;
-}
-
 const makers: { [V in Version]: (snapshot: Snapshot) => Sites[V] } = {
   public: (snapshot) => buildSite<PublicNode>(snapshot, snapshot.entries, false, (node) => node),
-  preview: (snapshot) => buildSite<PublicNode>(snapshot, withDrafts(withoutRemoved(snapshot.entries)), false, (node) => node),
   drafts: (snapshot) => buildSite<EditorNode>(snapshot, withDrafts(snapshot.entries), true, (node, state) => ({ ...node, state: state() })),
 };
 

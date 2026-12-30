@@ -11,7 +11,7 @@ import { template } from "./template.ts";
 
 type Props = {
   viewer: NonNullable<SiteData["viewer"]>;
-  isPreview: boolean;
+  isPublished: boolean;
   /** How many entries visitors don't see like this yet. */
   drafts: number;
   busy: boolean;
@@ -23,7 +23,7 @@ type Props = {
 /** Only asked in the open menu, which is never made on the server. */
 const shortcut = () => (/Mac|iP/.test(navigator.platform) ? "⌘" : "Ctrl+") + template.keys.edit.toUpperCase();
 
-export function Toolbar({ viewer, isPreview, drafts, busy, problem, onSwitch, onDrafts }: Props) {
+export function Toolbar({ viewer, isPublished, drafts, busy, problem, onSwitch, onDrafts }: Props) {
   const [isOpen, setOpen] = useState(false);
   const close = () => setOpen(false);
   const opener = useOpener(isOpen, () => setOpen(true), close);
@@ -47,13 +47,13 @@ export function Toolbar({ viewer, isPreview, drafts, busy, problem, onSwitch, on
           <Problem text={problem} />
         </Notice>
       )}
-      <button type="button" className="badge" data-preview={isPreview || undefined} aria-busy={busy} {...opener}>
-        <span>{isPreview ? "preview" : "editing"}</span>
+      <button type="button" className="badge" data-published={isPublished || undefined} aria-busy={busy} {...opener}>
+        <span>{isPublished ? "published" : "editing"}</span>
         {drafts > 0 && <span className="draft">{drafts === 1 ? "1 draft" : `${drafts} drafts`}</span>}
       </button>
       {isOpen && (
         <ActionPopup label="Site menu" opener={opener.ref} close={close} isMenu>
-          {row(isPreview ? "edit" : "preview", shortcut(), onSwitch, busy)}
+          {row(isPublished ? "edit" : "view published", shortcut(), onSwitch, busy)}
           {drafts > 0 && row("drafts", String(drafts), onDrafts)}
           <a href="/admin" title={canManage(viewer.role) ? "People, apps and trash" : "Apps and trash"}>
             <span>{canManage(viewer.role) ? "admin" : "trash"}</span>

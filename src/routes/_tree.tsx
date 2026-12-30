@@ -10,9 +10,9 @@ export const Route = createFileRoute("/_tree")({
   loader: async ({ location }) => {
     const site = await getSite();
     const url = canonical(location.pathname);
-    // A preview has no drafts, but the page of one can still switch to editing.
-    const isPreview = site.viewer !== null && !site.isEditing;
-    if (!isPreview && url !== "/" && !site.nodes.some((node) => node.url === url)) throw notFound();
+    // Drafts are not there in what is published, but the page of one can still switch to editing.
+    const canEdit = site.viewer !== null && !site.isEditing;
+    if (!canEdit && url !== "/" && !site.nodes.some((node) => node.url === url)) throw notFound();
     return withoutRest(site, location);
   },
   staleTime: Number.POSITIVE_INFINITY,

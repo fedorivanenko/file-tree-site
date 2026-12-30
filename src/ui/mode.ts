@@ -1,4 +1,4 @@
-// Switches between edit and preview, and keeps the reader's place on the page.
+// Switches between editing and what is published, and keeps the reader's place on the page.
 import { type RefObject, useLayoutEffect, useRef } from "react";
 import { modeCookie } from "../server/mode.ts";
 import { useAction } from "./action.ts";
@@ -43,7 +43,7 @@ export function useMode(isEditing: boolean, store: Store, listing: RefObject<Ele
   useLayoutEffect(() => {
     if (!places.current.length) return;
     const { now, before, after } = scrolled.current;
-    // Drafts are gone in the preview, so the first row that is still there counts.
+    // Drafts are not there in what is published, so the first row that is still there counts.
     const place = places.current.find(({ row }) => row.isConnected && row.getClientRects().length > 0);
     places.current = [];
     // Back without having scrolled means back to the same place.

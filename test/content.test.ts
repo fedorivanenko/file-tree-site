@@ -49,20 +49,19 @@ test("drafts stay hidden until an editor publishes them", async () => {
   await assert.rejects(content.rename(platform, writer, note.id, "other"), denied);
 });
 
-test("a preview is the visitors' site with the drafts of what they can see", async () => {
+test("links to drafts lead nowhere for visitors", async () => {
   const { platform } = await createPlatform();
   const { db } = platform;
   const { id } = await create(platform, editor, "open");
   await create(platform, editor, "other");
-  await content.publish(platform, editor, id, 0);
-  await content.saveDraft(platform, editor, { id, edits: 0, text: text(block([{ text: "new", marks: ["strong"] }, link("other", "other")])) });
-  const { nodes } = await loadSite(db, "preview");
+  await content.saveDraft(platform, editor, { id, edits: 0, text: text(block([link("other", "other")])) });
+  await content.publish(platform, editor, id, 1);
+  const { nodes } = await loadSite(db, "public");
   assert.deepEqual(
     nodes.map(({ path }) => path),
     ["open"],
   );
-  assert.match(nodes[0].html, /<strong>new<\/strong>/);
-  assert.doesNotMatch(nodes[0].html, /href/, "visitors can't follow links to drafts");
+  assert.doesNotMatch(nodes[0].html, /href/);
 });
 
 test("visitors get the published text until the draft is published", async () => {
@@ -79,7 +78,6 @@ test("visitors get the published text until the draft is published", async () =>
   assert.deepEqual(await show(false), ["<p>first</p> false"]);
   assert.deepEqual(await show(true), ["<p>second</p> true"]);
   assert.doesNotMatch(JSON.stringify(await loadSite(db, "public")), /second|"state":\{/);
-  assert.match((await loadSite(db, "preview")).nodes[0].html, /second/);
   await assert.rejects(content.publish(platform, editor, id, 1), problem(/changed this/));
   assert.deepEqual(await show(false), ["<p>first</p> false"]);
   await content.discard(platform, editor, id, 2);
@@ -389,14 +387,13 @@ test("visitors keep what is deleted until that is published", async () => {
   const note = await create(platform, editor, "a/note");
   await publishPath(platform, "a/");
   await publishPath(platform, "a/note");
-  const paths = async (version: "public" | "preview" | "drafts") => (await loadSite(db, version)).nodes.map(({ path }) => path);
+  const paths = async (version: "public" | "drafts") => (await loadSite(db, version)).nodes.map(({ path }) => path);
   const isMarked = async () => (await loadSite(db, "drafts")).nodes.find(({ id }) => id === folder.id)?.state?.removing;
   await assert.rejects(content.remove(platform, writer, folder.id), problem(/only change drafts/));
   assert.equal(await content.remove(platform, editor, folder.id), false);
   assert.equal(await isMarked(), true);
   assert.deepEqual(await paths("public"), ["a/", "a/note"]);
   assert.deepEqual(await paths("drafts"), ["a/", "a/note"]);
-  assert.deepEqual(await paths("preview"), [], "as it will be");
   assert.deepEqual(await content.trash(platform), []);
   const { edits } = (await loadSite(db, "drafts")).nodes[0].state as { edits: number };
   await assert.rejects(content.publish(platform, editor, folder.id, edits), problem(/has deleted this/));
@@ -404,7 +401,6 @@ test("visitors keep what is deleted until that is published", async () => {
 
   await content.keep(platform, editor, folder.id);
   assert.equal(await isMarked(), false);
-  assert.deepEqual(await paths("preview"), ["a/", "a/note"]);
   await assert.rejects(content.publishRemoval(platform, editor, folder.id), problem(/a moment ago/), "someone else has kept it");
 
   await content.remove(platform, editor, folder.id);

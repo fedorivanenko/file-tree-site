@@ -52,8 +52,8 @@ Both commands seed an empty site from `content/`. Once the site is seeded, chang
 ## How the site works
 
 - Folders and notes open in place. Search highlights matching entries in the tree and can find notes by meaning as well as by words. Move through the tree with the arrow keys and open `[?]` for all shortcuts.
-- Log in at `/login` and press Cmd+E or Ctrl+E to switch between preview and editing. Click the text, name or attribute you want to change. Clicking away or pressing Esc saves it.
-- Changes to note content are drafts. Click the orange `edited` or `draft` indicator to publish. Preview shows the site as it would look if your edits were published. Earlier versions are kept. To see them, go back to one, or compare what changed before you publish, turn on History on the admin page; it is off by default.
+- Log in at `/login` and press Cmd+E or Ctrl+E to switch between editing and what is published. Click the text, name or attribute you want to change. Clicking away or pressing Esc saves it.
+- Changes to note content are drafts. Click the orange `edited` or `draft` indicator to publish. They only show while editing; the published view is what visitors see. Earlier versions are kept. To see them, go back to one, or compare what changed before you publish, turn on History on the admin page; it is off by default.
 - If someone else changed the same text while you were writing, you see their version and choose which to keep. Unsaved writing can be recovered after a reload in the same tab.
 - Links to missing or hidden entries are listed next to the drafts, so you can fix them.
 - The menu at the end of each row lets you move, hide, publish or delete an entry, rename an uploaded file, and see its history if that is turned on. Deleting something published only marks it as `deleted`: visitors see it until you click the mark and publish the deletion, or restore it. Editors and owners can restore deleted entries from the trash. Hiding and moving take effect immediately. Renaming takes effect immediately; old URLs and links keep working.

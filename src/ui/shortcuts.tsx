@@ -26,15 +26,15 @@ export function Shortcuts({ search, editor }: { search: boolean; editor: boolean
           )}
           {editor && (
             <p>
-              Cmd+{template.keys.edit.toUpperCase()} or Ctrl+{template.keys.edit.toUpperCase()} switches between editing and preview. Click text to edit. Esc or
-              clicking elsewhere saves it as a draft. Click [+] beside a line, or type / on an empty one, for the gallery. Select text to make it italic, bold
-              or a link. Cmd+click or Ctrl+click follows a link.
+              Cmd+{template.keys.edit.toUpperCase()} or Ctrl+{template.keys.edit.toUpperCase()} switches between editing and what is published. Click text to
+              edit. Esc or clicking elsewhere saves it as a draft. Click [+] beside a line, or type / on an empty one, for the gallery. Select text to make it
+              italic, bold or a link. Cmd+click or Ctrl+click follows a link.
             </p>
           )}
           {editor && (
             <>
               <strong>Editing</strong>
-              <p>Use [+ note] or [+ folder] to add an entry. Open draft or edited to publish. Preview includes saved drafts.</p>
+              <p>Use [+ note] or [+ folder] to add an entry. Open draft or edited to publish. Drafts only show while editing.</p>
               <p>Drag a name onto a folder or click the folder with an arrow in […]. Moves and renames go live immediately.</p>
             </>
           )}

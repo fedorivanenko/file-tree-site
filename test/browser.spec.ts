@@ -302,7 +302,7 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await page.getByRole("button", { name: /join/ }).click();
   const toolbar = page.getByRole("complementary", { name: "Site tools" });
   const badge = toolbar.locator(".badge");
-  await expect(badge).toHaveText("preview");
+  await expect(badge).toHaveText("published");
   await badge.click();
   await toolbar.getByRole("button", { name: "edit", exact: true }).click();
   await expect(badge).toHaveText("editing");
@@ -313,7 +313,7 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await expect(row.locator("[data-search-editor] [data-search-body][contenteditable]")).toBeAttached();
   await expect(page.locator(".draft-list")).toHaveCount(0);
   await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
-  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toContainText("Preview includes saved drafts");
+  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toContainText("Drafts only show while editing");
   await page.keyboard.press("Escape");
   const folder = page.locator('li[data-url="/notes/"]');
   const prompt = folder.getByText("[+ description]", { exact: true }).first();
@@ -324,7 +324,7 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   // The badge opens a menu above it, which closes like every popup.
   const site = toolbar.getByRole("group", { name: "Site menu" });
   await badge.click();
-  await expect(site.getByRole("button", { name: "preview", exact: true })).toBeFocused();
+  await expect(site.getByRole("button", { name: "view published" })).toBeFocused();
   await expect(site.getByRole("link", { name: "admin" })).toBeVisible();
   await expect(site.getByRole("button", { name: "log out" })).toContainText("Editor (owner)");
   const [above, below] = [(await site.boundingBox())!, (await badge.boundingBox())!];
@@ -410,6 +410,15 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await badge.click();
   await site.getByRole("button", { name: "drafts" }).click();
   await expect(page.locator(".draft-list")).toHaveAttribute("open");
+  // The other mode has what visitors see, and the draft is still there afterwards.
+  await badge.click();
+  await site.getByRole("button", { name: "view published" }).click();
+  await expect(badge).toHaveText("published");
+  await expect(row).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("Browser test summary");
+  await page.keyboard.press("ControlOrMeta+e");
+  await expect(badge).toContainText("editing");
+  await expect(row.locator(".summary").first()).toContainText("Browser test summary");
   await row.getByRole("button", { name: "edited" }).click();
   const visitor = await browser.newPage();
   await visitor.goto(origin + "/notes/");

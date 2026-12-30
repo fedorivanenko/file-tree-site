@@ -22,7 +22,7 @@ html:has(.toolbar) {
   white-space: nowrap;
 }
 
-/* Full while editing, only a ring in the preview. */
+/* Full while editing, only a ring for what is published. */
 .badge::before {
   content: "";
   width: 1ch;
@@ -32,7 +32,7 @@ html:has(.toolbar) {
   background: currentColor;
 }
 
-.badge[data-preview]::before {
+.badge[data-published]::before {
   background: none;
 }
 

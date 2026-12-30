@@ -219,7 +219,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
       {viewer && (
         <Toolbar
           viewer={viewer}
-          isPreview={!site.isEditing}
+          isPublished={!site.isEditing}
           drafts={desk ? draftsOf(site).length : 0}
           onDrafts={showDrafts}
           busy={mode.busy}
