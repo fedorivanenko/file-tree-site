@@ -11,6 +11,7 @@
   --muted: light-dark(#666666, #8f8f8f); /* summaries, descriptions, labels */
   --dim: light-dark(#686868, #989898); /* underlines */
   --line: light-dark(#c4c4c4, #3f3f3f); /* between folders and what is in them */
+  --hair: 1px; /* every border and line */
   --row: 1.25rem;
   --control: calc(var(--row) * 1.5); /* the height of fields, and of buttons in boxes */
   --middle: calc(var(--row) / 2); /* of the first line of an entry */
@@ -20,6 +21,13 @@
   --alert: light-dark(#a33a00, #ffa066); /* problems and drafts */
   --selection: #e05d3a; /* behind selected text, in both color modes */
   --selected: #161616; /* selected text */
+}
+
+/* Screens with smaller pixels can draw thinner lines. */
+@media (min-resolution: 2dppx) {
+  :root {
+    --hair: 0.5px;
+  }
 }
 
 ::selection {
@@ -86,7 +94,7 @@ button:disabled {
 .dialog,
 .popup,
 .notice {
-  border: 1px solid var(--dim);
+  border: var(--hair) solid var(--dim);
   background: var(--page);
   color: var(--text);
 }
@@ -98,8 +106,8 @@ select {
   min-width: 0;
   max-width: 100%;
   min-height: var(--control);
-  padding: calc((var(--control) - var(--row)) / 2 - 1px) 1ch;
-  border: 1px solid var(--line);
+  padding: calc((var(--control) - var(--row)) / 2 - var(--hair)) 1ch;
+  border: var(--hair) solid var(--line);
   border-radius: 0;
   background: var(--panel);
   color: var(--strong);
@@ -128,7 +136,7 @@ input[type="checkbox"] {
 }
 
 :is(.search, .new, .new-attribute) input:focus-visible {
-  outline: 1px solid var(--strong);
+  outline: var(--hair) solid var(--strong);
   outline-offset: 0;
 }
 

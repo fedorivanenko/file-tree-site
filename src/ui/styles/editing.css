@@ -81,7 +81,7 @@
 }
 
 [data-selected] > :is(img, video, iframe) {
-  outline: 1px solid var(--strong);
+  outline: var(--hair) solid var(--strong);
 }
 
 .media {

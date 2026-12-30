@@ -214,7 +214,7 @@ a.name {
     top: 0;
     bottom: 0;
     left: calc(min((var(--depth) - 1) * var(--indent), var(--tree-limit, 100%)) + 1ch);
-    border-left: 1px solid var(--line);
+    border-left: var(--hair) solid var(--line);
     pointer-events: none;
     content: "";
   }
@@ -242,7 +242,7 @@ a.name {
     top: var(--middle);
     left: calc(min((var(--depth) - 1) * var(--indent), var(--tree-limit, 100%)) + 1ch);
     width: clamp(0px, var(--tree-limit, 100%) - (var(--depth) - 1) * var(--indent) - 1.5ch, var(--indent) - 1.5ch);
-    border-top: 1px solid var(--line);
+    border-top: var(--hair) solid var(--line);
     pointer-events: none;
     content: "";
   }

@@ -125,7 +125,7 @@
     align-items: center;
     gap: 0 1ch;
     padding-block: calc(var(--row) / 2);
-    border-block-start: 1px solid var(--line);
+    border-block-start: var(--hair) solid var(--line);
   }
   .admin :is(td, tr + tr td) { padding: 0; }
   .admin td { grid-column: 1 / -1; }

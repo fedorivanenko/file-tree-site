@@ -10,7 +10,7 @@ html:has(.toolbar) {
   inset: auto 0 0;
   height: var(--tool-space);
   background: var(--page);
-  border-top: 1px solid var(--line);
+  border-top: var(--hair) solid var(--line);
 }
 
 
