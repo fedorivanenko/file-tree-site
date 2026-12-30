@@ -300,7 +300,12 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await page.getByLabel("Email").fill("editor@example.com");
   await page.getByLabel("Password").fill("sample test password for local use");
   await page.getByRole("button", { name: /join/ }).click();
-  await page.getByRole("button", { name: "edit", exact: true }).click();
+  const toolbar = page.getByRole("complementary", { name: "Site tools" });
+  const badge = toolbar.locator(".badge");
+  await expect(badge).toHaveText("preview");
+  await badge.click();
+  await toolbar.getByRole("button", { name: "edit", exact: true }).click();
+  await expect(badge).toHaveText("editing");
   await page.locator(notes).first().click();
   await page.locator(note).first().click();
   const row = page.locator('li[data-url="/notes/how-it-works/"]');
@@ -316,18 +321,24 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   const label = folder.locator("dt").first();
   expect(Math.abs((await prompt.boundingBox())!.x - (await label.boundingBox())!.x)).toBeLessThan(2);
   if (test.info().project.name === "chromium") await visual(page, "editor");
-  const toolbar = page.getByRole("complementary", { name: "Site tools" });
-  await expect(toolbar.getByRole("button", { name: "preview", exact: true })).toBeVisible();
-  await toolbar.getByRole("button", { name: "Account" }).click();
-  await expect(toolbar.getByText("[log out]")).toBeVisible();
+  // The badge opens a menu above it, which closes like every popup.
+  const site = toolbar.getByRole("group", { name: "Site menu" });
+  await badge.click();
+  await expect(site.getByRole("button", { name: "preview", exact: true })).toBeFocused();
+  await expect(site.getByRole("link", { name: "admin" })).toBeVisible();
+  await expect(site.getByRole("button", { name: "log out" })).toContainText("Editor (owner)");
+  const [above, below] = [(await site.boundingBox())!, (await badge.boundingBox())!];
+  expect(above.y + above.height).toBeLessThanOrEqual(below.y);
+  expect(Math.abs(above.x + above.width - below.x - below.width)).toBeLessThan(2);
   await page.keyboard.press("Escape");
-  await expect(toolbar.getByText("[log out]")).toBeHidden();
+  await expect(site).toBeHidden();
+  await expect(badge).toBeFocused();
   const viewport = page.viewportSize()!;
   const actions = row.getByRole("button", { name: /Actions for how-it-works/ });
   for (const width of [375, 641, 1100]) {
     await page.setViewportSize({ width, height: 800 });
     const panel = await toolbar.boundingBox();
-    expect(panel!.x).toBeLessThan(30);
+    expect(width - panel!.x - panel!.width).toBeLessThan(30);
     expect(panel!.y + panel!.height).toBeGreaterThan(770);
     await expect(actions).toBeAttached();
     const fits = await actions.evaluate((button) => {
@@ -393,6 +404,13 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   // Comparing is part of the history, which is off at first.
   await expect(row.getByRole("button", { name: "publish" })).toBeVisible();
   await expect(page.getByRole("button", { name: "compare" })).toHaveCount(0);
+  // The badge counts what is not published, and leads to it.
+  await page.keyboard.press("Escape");
+  await expect(badge).toContainText("1 draft");
+  await badge.click();
+  await site.getByRole("button", { name: "drafts" }).click();
+  await expect(page.locator(".draft-list")).toHaveAttribute("open");
+  await row.getByRole("button", { name: "edited" }).click();
   const visitor = await browser.newPage();
   await visitor.goto(origin + "/notes/");
   await expect(visitor.locator("main")).not.toContainText("Browser test summary");

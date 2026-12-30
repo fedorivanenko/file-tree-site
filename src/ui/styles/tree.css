@@ -404,8 +404,8 @@ a.name {
 
 .dialog > button { min-height: var(--control); }
 .dialog > [role="alert"] { margin-top: var(--row); }
-.dialog > button:hover:not(:disabled), .toolbar a:hover { background: var(--panel); }
-.dialog > button:active:not(:disabled), .toolbar :is(button, a):active { background: var(--strong); color: var(--page); }
+.dialog > button:hover:not(:disabled) { background: var(--panel); }
+.dialog > button:active:not(:disabled), .badge:active { background: var(--strong); color: var(--page); }
 @media (pointer: coarse) {
   .dialog > button, .site-meta button { min-height: var(--tap); }
 }

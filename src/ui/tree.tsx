@@ -1,6 +1,6 @@
 import { labels as copyLabels } from "./labels.ts";
 import { SyncNotice } from "./sync-notice.tsx";
-import { DraftList } from "./draft-list.tsx";
+import { DraftList, draftsOf, showDrafts } from "./draft-list.tsx";
 import { dropFolder } from "./organize.ts";
 import { Feedback } from "./feedback.tsx";
 import { template } from "./template.ts";
@@ -216,7 +216,17 @@ export function Tree({ loaded }: { loaded: SiteData }) {
       </main>
       <Feedback />
       {desk?.panels.removed && <Undo key={desk.panels.removed.id} name={desk.panels.removed.name} desk={desk} />}
-      {viewer && <Toolbar viewer={viewer} isPreview={!site.isEditing} busy={mode.busy} problem={mode.problem} onSwitch={mode.toggle} />}
+      {viewer && (
+        <Toolbar
+          viewer={viewer}
+          isPreview={!site.isEditing}
+          drafts={desk ? draftsOf(site).length : 0}
+          onDrafts={showDrafts}
+          busy={mode.busy}
+          problem={mode.problem}
+          onSwitch={mode.toggle}
+        />
+      )}
     </>
   );
 }

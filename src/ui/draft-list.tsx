@@ -1,7 +1,19 @@
 import type { Site } from "../content/tree.ts";
 import { CompareButton } from "./comparison.tsx";
+/** What visitors don't see like this yet. */
+export const draftsOf = (site: Site) => [site.root, ...site.nodes].filter((n) => n.state && (n.state.edited || n.state.removing || !n.state.published));
+
+/** Opens the list, which is at the top of the page. */
+export function showDrafts() {
+  const list = document.querySelector<HTMLDetailsElement>(".draft-list");
+  if (!list) return;
+  list.open = true;
+  scrollTo({ top: 0 });
+  list.querySelector("summary")?.focus({ preventScroll: true });
+}
+
 export function DraftList({ site, canCompare, show }: { site: Site; canCompare: boolean; show: (url: string) => void }) {
-  const pending = [site.root, ...site.nodes].filter((n) => n.state && (n.state.edited || n.state.removing || !n.state.published));
+  const pending = draftsOf(site);
   const broken = [site.root, ...site.nodes].filter((n) => [n.html, ...n.metadata.map(([, value]) => value)].some((html) => html.includes('class="broken"')));
   if (!pending.length && !broken.length) return null;
   return (

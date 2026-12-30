@@ -6,6 +6,8 @@ type Props = {
   /** The button that opened it. It opens above that, or below without room. */
   opener: RefObject<HTMLElement | null>;
   close: () => void;
+  /** One below the other, for a button that stays in its place while the page scrolls. */
+  isMenu?: boolean;
   children: ReactNode;
 };
 
@@ -31,8 +33,8 @@ export function useOpener(isOpen: boolean, open: () => void, close: () => void) 
   };
 }
 
-/** Actions beside the button that opens them, in one line. Escape and a click elsewhere close it. */
-export function ActionPopup({ label, opener, close, children }: Props) {
+/** Actions beside the button that opens them. Escape and a click elsewhere close it. */
+export function ActionPopup({ label, opener, close, isMenu, children }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, when it opens
   useLayoutEffect(() => {
@@ -53,13 +55,13 @@ export function ActionPopup({ label, opener, close, children }: Props) {
     popup.style.left = "0";
     const isAbove = around.top > popup.offsetHeight + GAP;
     popup.toggleAttribute("data-above", isAbove);
-    // From the start of the page, so that it scrolls with its row.
-    popup.style.top = `${scrollY + (isAbove ? around.top - GAP : around.bottom + GAP)}px`;
+    // From the start of the page, so that it scrolls with its row. A menu stays, like its button.
+    popup.style.top = `${(isMenu ? 0 : scrollY) + (isAbove ? around.top - GAP : around.bottom + GAP)}px`;
     const right = Math.min(around.right, document.documentElement.clientWidth - GAP);
     popup.style.left = `${Math.max(GAP, right - popup.offsetWidth)}px`;
   });
   return (
-    <PopupBox ref={ref} popover="auto" label={label}>
+    <PopupBox ref={ref} popover="auto" label={label} data-menu={isMenu || undefined}>
       {children}
     </PopupBox>
   );
