@@ -269,11 +269,8 @@ export const acceptInvite = post
   .handler(({ data }) => answer(() => people.acceptInvite(platform, data)));
 
 export const compareText = post.validator(fields({ id: "string", version: "number" })).handler(({ data }) =>
-  asPerson(() => {
-    const compare = () => content.compareText(platform, data.id, data.version);
-    // Without a version, it is the draft beside what is published.
-    return data.version ? withHistory(compare) : compare();
-  }),
+  // Without a version, it is the draft beside what is published.
+  asPerson(() => withHistory(() => content.compareText(platform, data.id, data.version))),
 );
 
 export const draftVersion = createServerFn({ method: "GET" }).handler(() => asPerson(async () => (await loadDraft(platform.db)).version));

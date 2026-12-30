@@ -70,7 +70,7 @@ export function Status({ node, desk, fallback = null }: { node: EditorNode; desk
             </>
           ) : (
             <>
-              {node.state.text && tool("compare", () => setShown("comparison"))}
+              {can.history && node.state.text && tool("compare", () => setShown("comparison"))}
               {can.publish && tool("publish", act(desk.commands.publish))}
               {edited && published && can.write && tool("discard", () => setAsking(true), true)}
             </>

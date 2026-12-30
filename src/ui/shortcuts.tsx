@@ -34,7 +34,7 @@ export function Shortcuts({ search, editor }: { search: boolean; editor: boolean
           {editor && (
             <>
               <strong>Editing</strong>
-              <p>Use [+ note] or [+ folder] to add an entry. Open draft or edited to compare changes and publish. Preview includes saved drafts.</p>
+              <p>Use [+ note] or [+ folder] to add an entry. Open draft or edited to publish. Preview includes saved drafts.</p>
               <p>Drag a name onto a folder or click the folder with an arrow in […]. Moves and renames go live immediately.</p>
             </>
           )}

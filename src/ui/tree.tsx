@@ -104,6 +104,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
         {site.isEditing && <SyncNotice store={store} stale={!!site.outOfSync} version={site.version} save={stop} />}
         {desk && (
           <DraftList
+            canCompare={features.history}
             site={site}
             show={(url) => {
               if (url === "/") window.scrollTo(0, 0);

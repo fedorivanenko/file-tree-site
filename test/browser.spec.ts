@@ -390,10 +390,9 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await summary.fill("Browser test summary");
   await summary.press("Escape");
   await row.getByRole("button", { name: "edited" }).click();
-  await row.getByRole("button", { name: /compare/ }).click();
-  const diff = page.getByRole("dialog", { name: "Compare saved text" });
-  await expect(diff).toContainText("Browser test summary");
-  await diff.getByRole("button", { name: /close/ }).click();
+  // Comparing is part of the history, which is off at first.
+  await expect(row.getByRole("button", { name: "publish" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "compare" })).toHaveCount(0);
   const visitor = await browser.newPage();
   await visitor.goto(origin + "/notes/");
   await expect(visitor.locator("main")).not.toContainText("Browser test summary");
@@ -663,6 +662,17 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await actions.click();
   await page.getByRole("group", { name: "how-it-works", exact: true }).getByRole("button", { name: "history", exact: true }).click();
   await expect(page.getByRole("region", { name: "History of how-it-works" }).locator(".version").first()).toBeVisible();
+  await page.getByRole("button", { name: "back to the text" }).click();
+  const again = page.locator('li[data-url="/notes/how-it-works/"]');
+  await again.getByLabel("summary", { exact: true }).fill("Compared summary");
+  await again.getByLabel("summary", { exact: true }).press("Escape");
+  await again.getByRole("button", { name: "edited" }).click();
+  await again.getByRole("button", { name: "compare" }).click();
+  const diff = page.getByRole("dialog", { name: "Compare saved text" });
+  await expect(diff).toContainText("Compared summary");
+  await diff.getByRole("button", { name: /close/ }).click();
+  // Whoever has compared probably wants to publish.
+  await expect(again.getByRole("button", { name: "publish" })).toBeVisible();
 });
 
 if (process.env.TREE_BENCH)
