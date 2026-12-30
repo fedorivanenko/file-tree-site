@@ -12,6 +12,7 @@
   --dim: light-dark(#686868, #989898); /* underlines */
   --line: light-dark(#c4c4c4, #3f3f3f); /* between folders and what is in them */
   --row: 1.25rem;
+  --control: calc(var(--row) * 1.5); /* the height of fields, and of buttons in boxes */
   --middle: calc(var(--row) / 2); /* of the first line of an entry */
   --indent: 4ch;
   --depth: 0;
@@ -73,6 +74,64 @@ button:hover {
 button:disabled {
   color: var(--dim);
   cursor: default;
+}
+
+/* Every box over the page has the same border and background. What is inside decides on the space. */
+.dialog,
+.notice {
+  border: 1px solid var(--dim);
+  background: var(--page);
+  color: var(--text);
+}
+
+/* Every field. The border shows the focus. */
+input,
+textarea,
+select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--control);
+  padding: calc((var(--control) - var(--row)) / 2 - 1px) 1ch;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--panel);
+  color: var(--strong);
+  font: inherit;
+}
+
+/* In the task lists of texts. */
+input[type="checkbox"] {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+}
+
+:is(input, textarea, select):focus-visible {
+  border-color: var(--strong);
+  outline: none;
+}
+
+/* Fields in a line of the tree are as tall as the line, and their text stays on the grid. */
+:is(.search, .new, .new-attribute) input {
+  height: var(--row);
+  min-height: 0;
+  margin: 0 -0.5ch;
+  padding: 0 0.5ch;
+  border: 0;
+}
+
+:is(.search, .new, .new-attribute) input:focus-visible {
+  outline: 1px solid var(--strong);
+  outline-offset: 0;
+}
+
+/* Phones zoom in on fields with smaller letters. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 1rem;
+  }
 }
 
 /* In the corner of the window, beside the title. */

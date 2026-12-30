@@ -6,7 +6,7 @@ import type { EditorNode } from "../content/tree.ts";
 import type { Result } from "../server/api.ts";
 import { useAction } from "./action.ts";
 import type { Desk } from "./editor-session.ts";
-import { MenuDialog } from "./menu-dialog.tsx";
+import { Dialog } from "./dialog.tsx";
 import { Problem } from "./problem.tsx";
 
 const CurrentSave = createContext<SaveState>(null);
@@ -60,12 +60,12 @@ export function Status({ node, desk, fallback = null }: { node: EditorNode; desk
         {feedback ?? (published ? "edited" : "draft")}
       </button>
       {isOpen && (
-        <MenuDialog title={node.name || "front page"} close={close}>
+        <Dialog title={node.name || "front page"} close={close}>
           {node.state.text && <Comparison id={node.id} />}
           {can.publish && tool("publish", act(desk.commands.publish))}
           {edited && published && can.write && tool(isAsking ? "really discard?" : "discard", isAsking ? act(desk.commands.discard) : () => setAsking(true))}
           {problem && <Problem text={problem} />}
-        </MenuDialog>
+        </Dialog>
       )}
     </span>
   );

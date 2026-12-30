@@ -253,41 +253,98 @@ a.name {
   min-width: 0;
 }
 
-#shortcuts, #account-tools, dialog.menu, dialog.comparison {
+/* Everything that opens over the page; see dialog.tsx. */
+.dialog {
   position: fixed;
+  z-index: 6;
   inset: 0;
-  max-height: 85dvh;
+  /* At least this far from every side of the window. */
+  --gap: var(--row);
+  --widest: calc(100% - 2 * var(--gap));
+  --tallest: calc(100dvh - 2 * var(--gap));
+  max-width: none;
+  max-height: var(--tallest);
   overflow: auto;
+  overscroll-behavior: contain;
   overflow-wrap: anywhere;
   white-space: normal;
   text-align: left;
   font: inherit;
-  width: min(52ch, 90vw);
+  width: min(52ch, var(--widest));
   margin: auto;
-  padding: var(--row) 2ch;
-  border: 1px solid var(--dim);
-  background: var(--page);
-  color: var(--text);
+  /* A line has some space of its own above and below its letters. Without it, all sides look the same. */
+  --edge: calc(var(--row) - 0.3rem);
+  padding: 0 var(--row) var(--edge);
 }
 
-#shortcuts::backdrop, #account-tools::backdrop, dialog.menu::backdrop, dialog.comparison::backdrop {
+/* It has the focus when there is nothing else to do than read. */
+.dialog:focus-visible {
+  outline: none;
+}
+
+.dialog strong {
+  color: var(--strong);
+}
+
+.dialog[data-size="wide"] {
+  width: min(84ch, var(--widest));
+}
+
+/* Stays where it is while the list loads or gets shorter. */
+.dialog:has(.gallery) {
+  display: flex;
+  flex-direction: column;
+  height: 70dvh;
+}
+
+.dialog > .gallery {
+  flex: 1 0 auto;
+}
+
+.dialog::backdrop {
   background: rgb(0 0 0 / 55%);
 }
 
-.menu > :is(strong, span, button), #account-tools > button {
+.dialog > :is(strong, span, button) {
   display: block;
   text-align: left;
 }
-.menu > strong, .menu > .immediate, #account-tools > p { margin-bottom: var(--row); }
-.menu > button[style] { padding-left: min(calc(var(--depth) * 2ch), 50%); }
-.menu > .dismiss { margin-top: var(--row); }
+.dialog > :is(strong, .immediate, p) { margin-bottom: var(--row); }
+.dialog > button[style] { padding-left: min(calc(var(--depth) * 2ch), 50%); }
 
-#shortcuts button {
-  width: auto;
+/* Stays in view above what is long. */
+.dialog > header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  flex: none;
+  gap: 2ch;
+  align-items: start;
+  justify-content: space-between;
+  padding-block: var(--edge) var(--row);
+  /* What scrolls under it fades out towards the top. */
+  background: linear-gradient(var(--page), transparent);
+  pointer-events: none;
 }
 
-#shortcuts p {
-  margin: var(--row) 0;
+.dialog > header > * {
+  pointer-events: auto;
+}
+
+.dialog > header > button {
+  flex: none;
+}
+
+.dialog > p {
+  margin-top: 0;
+  white-space: normal;
+}
+
+/* The one for the shortcuts opens from the search. */
+.search .dialog button {
+  width: auto;
+  height: auto;
 }
 
 .branch:not([data-open]) > div { display: none; }
@@ -340,11 +397,11 @@ a.name {
   @keyframes loading-entry { from { width: 1ch; } to { width: 4ch; } }
 }
 
-.menu > button, #account-tools > button { min-height: calc(1.5 * var(--row)); }
-.menu > button[data-danger], .menu > [role="alert"] { color: var(--alert); }
-.menu > [role="alert"] { margin-top: var(--row); }
-.menu > button:hover:not(:disabled), #account-tools button:hover, .toolbar a:hover { background: var(--panel); }
-.menu > button:active:not(:disabled), .toolbar :is(button, a):active { background: var(--strong); color: var(--page); }
+.dialog > button { min-height: var(--control); }
+.dialog > button[data-danger], .dialog > [role="alert"] { color: var(--alert); }
+.dialog > [role="alert"] { margin-top: var(--row); }
+.dialog > button:hover:not(:disabled), .toolbar a:hover { background: var(--panel); }
+.dialog > button:active:not(:disabled), .toolbar :is(button, a):active { background: var(--strong); color: var(--page); }
 @media (pointer: coarse) {
-  .menu > button, .site-meta button, #account-tools > button { min-height: var(--tap); }
+  .dialog > button, .site-meta button { min-height: var(--tap); }
 }

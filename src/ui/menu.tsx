@@ -3,7 +3,7 @@ import type { EditorNode } from "../content/tree.ts";
 import type { Result } from "../server/api.ts";
 import { useAction } from "./action.ts";
 import type { Desk } from "./editor-session.ts";
-import { MenuDialog } from "./menu-dialog.tsx";
+import { Dialog } from "./dialog.tsx";
 import { copyLink, summonKeyboard } from "./input.ts";
 import { Problem } from "./problem.tsx";
 
@@ -45,7 +45,7 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
         […]
       </button>
       {shown && (
-        <MenuDialog key={shown} title={shown === "folders" ? `move ${node.name} to` : node.name || "front page"} close={close}>
+        <Dialog key={shown} title={shown === "folders" ? `move ${node.name} to` : node.name || "front page"} close={close}>
           {shown === "metadata" && (
             <form
               className="site-meta"
@@ -115,7 +115,7 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
               </button>
             ))}
           {problem && <Problem text={problem} />}
-        </MenuDialog>
+        </Dialog>
       )}
     </span>
   );

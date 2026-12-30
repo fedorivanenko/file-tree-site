@@ -190,7 +190,7 @@ test("retry a failed search without losing the query", async ({ page }) => {
 test("visitor shortcuts explain search and omit editor commands", async ({ page }) => {
   await page.goto(origin + "/");
   await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
-  const panel = page.locator("#shortcuts");
+  const panel = page.getByRole("dialog", { name: "Keyboard shortcuts" });
   await expect(panel).toContainText("focuses search");
   await expect(panel).not.toContainText("Ctrl+E");
   await page.keyboard.press("Escape");
@@ -271,7 +271,7 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await expect(row.locator("[data-search-editor] [data-search-body][contenteditable]")).toBeAttached();
   await expect(page.locator(".draft-list")).toHaveCount(0);
   await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
-  await expect(page.locator("#shortcuts")).toContainText("Preview includes saved drafts");
+  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toContainText("Preview includes saved drafts");
   await page.keyboard.press("Escape");
   const folder = page.locator('li[data-url="/notes/"]');
   const prompt = folder.getByText("[+ description]", { exact: true }).first();
@@ -302,6 +302,7 @@ test("save and publish an inline edit", async ({ page, browser }) => {
     await actions.click();
     const menu = page.getByRole("dialog", { name: "how-it-works" });
     await expect(menu).toBeVisible();
+    await expect(menu.getByRole("button", { name: "rename" })).toBeFocused();
     await expect(menu.getByRole("button", { name: "history" })).toHaveCount(0);
     const bounds = (await menu.boundingBox())!;
     expect(Math.abs(bounds.x + bounds.width / 2 - width / 2)).toBeLessThan(2);

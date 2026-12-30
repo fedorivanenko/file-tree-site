@@ -1,14 +1,15 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { compareText } from "../server/api.ts";
 import { useAction } from "./action.ts";
+import { Dialog } from "./dialog.tsx";
 
 export function Comparison({ id, version = 0 }: { id: string; version?: number }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [isOpen, setOpen] = useState(false);
   const [pair, setPair] = useState<{ before: string; after: string } | null>(null);
   const { busy, problem, run } = useAction();
   const show = async () => {
     setPair(null);
-    dialog.current?.showModal();
+    setOpen(true);
     const result = await run(() => compareText({ data: { id, version } }));
     if (result) setPair(result.value);
   };
@@ -17,12 +18,13 @@ export function Comparison({ id, version = 0 }: { id: string; version?: number }
       <button type="button" disabled={busy} onClick={show}>
         [compare]
       </button>
-      <dialog ref={dialog} aria-label="Compare saved text" className="comparison">
-        <button type="button" onClick={() => dialog.current?.close()}>
-          [close]
-        </button>
-        {problem ?? (pair ? <Changes {...pair} label={version ? "Revision " + version : "Published"} /> : "Loading saved text…")}
-      </dialog>
+      {isOpen && (
+        <Dialog title="Compare saved text" close={() => setOpen(false)} size="wide">
+          <div className="comparison">
+            {problem ?? (pair ? <Changes {...pair} label={version ? "Revision " + version : "Published"} /> : "Loading saved text…")}
+          </div>
+        </Dialog>
+      )}
     </>
   );
 }

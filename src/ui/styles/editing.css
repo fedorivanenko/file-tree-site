@@ -104,6 +104,9 @@
 }
 
 .prose textarea {
+  min-height: 0;
+  padding: 0;
+  border: 0;
   display: block;
   width: 100%;
   overflow: hidden auto;
@@ -129,40 +132,19 @@
   position: absolute;
   z-index: 2;
   width: 40ch;
-  max-width: 100%;
-  padding: 0 1ch;
   background: var(--page);
 }
 
-.link-field,
-.sheet,
-.notice {
-  border: 1px solid var(--dim);
-  overflow-wrap: anywhere;
-}
-
-.sheet,
 .notice {
   position: fixed;
   z-index: 3;
+  bottom: calc(var(--row) * 4);
   left: 50%;
   translate: -50%;
-  width: min(80ch, 100vw - 4ch);
-  padding: var(--row) 2ch;
-  background: var(--page);
-}
-
-.sheet {
-  overflow-y: auto;
-  top: calc(var(--row) * 3);
-  max-height: calc(100dvh - var(--row) * 6);
-}
-
-.notice {
-  bottom: calc(var(--row) * 4);
   width: max-content;
   max-width: calc(100vw - 4ch);
-  padding-block: calc(var(--row) / 4);
+  padding: calc(var(--row) / 4) 2ch;
+  overflow-wrap: anywhere;
 }
 
 /* The mark on a row, and what can be done about it. */
@@ -332,20 +314,16 @@ form.new-attribute input {
   flex: 1;
 }
 
-/* Phones zoom in on fields with smaller letters. */
-@media (pointer: coarse) {
-  .gallery input {
-    font-size: 1rem;
-  }
-}
-
 .gallery {
   color: var(--muted);
 }
 
+.gallery .tools {
+  align-items: center;
+}
+
 .gallery .tools input {
   flex: 1;
-  padding: 0 1ch;
 }
 
 .gallery ul {
@@ -421,19 +399,6 @@ form.new-attribute input {
   margin: var(--row) 0;
 }
 
-input,
-textarea,
-select {
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  outline: 0;
-  background: var(--panel);
-  color: var(--strong);
-  font: inherit;
-}
-
 .field input {
   flex: 1;
 }
@@ -450,7 +415,6 @@ select {
 .save-status { color: var(--muted); font: inherit; }
 .save-status:is([data-state="offline"], [data-state="unsaved"]) { color: var(--alert); }
 
-dialog.comparison { width: min(75ch, 90vw); }
 .comparison pre { white-space:pre-wrap; overflow-wrap:anywhere; }
 .comparison del { background:light-dark(#ffdedb,#572222); }
 .comparison ins { background:light-dark(#defadb,#20411e); }

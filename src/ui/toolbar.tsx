@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { Dialog } from "./dialog.tsx";
 import { template } from "./template.ts";
 import { canManage } from "../auth/roles.ts";
 import type { SiteData } from "../server/api.ts";
@@ -12,6 +14,7 @@ type Props = {
 };
 
 export function Toolbar({ viewer, isPreview, busy, problem, onSwitch }: Props) {
+  const [isOpen, setOpen] = useState(false);
   const action = isPreview ? "edit" : "preview";
   return (
     <aside className="toolbar" data-tool="" aria-label="Site tools">
@@ -33,21 +36,20 @@ export function Toolbar({ viewer, isPreview, busy, problem, onSwitch }: Props) {
         <a href="/admin" title={canManage(viewer.role) ? "People, apps and trash" : "Apps and trash"}>
           [{canManage(viewer.role) ? "admin" : "trash"}]
         </a>
-        <button type="button" popoverTarget="account-tools" aria-label="Account" title="Account">
+        <button type="button" aria-haspopup="dialog" aria-expanded={isOpen} onClick={() => setOpen(true)} aria-label="Account" title="Account">
           […]
         </button>
       </div>
-      <section id="account-tools" popover="auto" aria-label="Account">
-        <p>
-          <strong>{viewer.name}</strong> ({viewer.role})
-        </p>
-        <button type="button" onClick={logOut}>
-          [log out]
-        </button>
-        <button type="button" popoverTarget="account-tools" popoverTargetAction="hide">
-          [close]
-        </button>
-      </section>
+      {isOpen && (
+        <Dialog title="Account" close={() => setOpen(false)}>
+          <p>
+            {viewer.name} ({viewer.role})
+          </p>
+          <button type="button" onClick={logOut}>
+            [log out]
+          </button>
+        </Dialog>
+      )}
     </aside>
   );
 }

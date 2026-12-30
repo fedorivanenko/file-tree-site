@@ -5,12 +5,14 @@ import { defineBehavior, effect } from "@portabletext/editor/behaviors";
 import { BehaviorPlugin, EditorRefPlugin, EventListenerPlugin, NodePlugin } from "@portabletext/editor/plugins";
 import { getFocusTextBlock } from "@portabletext/editor/selectors";
 import { ReportSave } from "./status.tsx";
-import { type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { type ReactNode, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Block, type Document, isBlank, textOf, splitTitle } from "../content/document.ts";
 import { IMAGE, MEDIA } from "../content/paths.ts";
 import { definition } from "../content/schema.ts";
 import type { EditorNode, Node } from "../content/tree.ts";
 import { endOf, linkBehaviors, nodes, Shortcuts, Tools } from "./blocks.tsx";
+import { Dialog } from "./dialog.tsx";
 import type { Desk } from "./editor-session.ts";
 import { useDraft } from "./draft.ts";
 import { useSaver } from "./field.tsx";
@@ -111,47 +113,33 @@ function Rich({ body, node, desk, className, onWrite, save, children }: RichProp
   const [{ title, rest }] = useState(() => (node.kind !== "folder" || node.url === "/" ? { title: [], rest: body } : splitTitle(body)));
   const editor = useRef<Editor>(null);
   const [gallery, setGallery] = useState<{ path?: Path; isTyped?: boolean } | null>(null);
+  /** The text lets go of the focus first. A dialog would give it back without the place of the cursor, which only the editor knows. */
+  const openGallery = useCallback((next: { path?: Path; isTyped?: boolean }) => {
+    (editor.current?.dom.getEditorElement() as HTMLElement | null | undefined)?.blur();
+    setGallery(next);
+  }, []);
   /** Lets a slash through that would open the gallery. */
   const isSlash = useRef(false);
   const folder = node.kind === "folder" ? node.url : node.parent;
   const tools = useMemo<Tools>(
     () => ({
       resolve: (src) => (/^https:/i.test(src) || !URL.canParse(src, "http://site") ? src : new URL(src, `http://site${folder}`).pathname),
-      swap: (path) => setGallery({ path }),
+      swap: (path) => openGallery({ path }),
     }),
-    [folder],
+    [folder, openGallery],
   );
 
-  // Escape closes the gallery first, wherever the focus is, and the text only after that.
-  const isChoosing = gallery !== null;
-  const isTyped = gallery?.isTyped;
-  useEffect(() => {
-    if (!isChoosing) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      setGallery(null);
-      editor.current?.send({ type: "focus" });
-      if (!isTyped) return;
-      // Someone may have wanted the slash and not the gallery.
-      isSlash.current = true;
-      editor.current?.send({ type: "insert.text", text: "/" });
-      isSlash.current = false;
-    };
-    const onClick = (event: Event) => {
-      if ((event.target as Element).closest(".sheet")) return;
-      event.preventDefault();
-      event.stopPropagation();
-      setGallery(null);
-    };
-    addEventListener("keydown", onKeyDown, true);
-    addEventListener("click", onClick, true);
-    return () => {
-      removeEventListener("keydown", onKeyDown, true);
-      removeEventListener("click", onClick, true);
-    };
-  }, [isChoosing, isTyped]);
+  /** At once, or the page behind the gallery could not have the focus yet. */
+  const closeGallery = (isEscape = false) => {
+    const isTyped = gallery?.isTyped;
+    flushSync(() => setGallery(null));
+    editor.current?.send({ type: "focus" });
+    if (!isEscape || !isTyped) return;
+    // Someone may have wanted the slash and not the gallery.
+    isSlash.current = true;
+    editor.current?.send({ type: "insert.text", text: "/" });
+    isSlash.current = false;
+  };
 
   const hasChanged = useRef(false);
   const write = () => {
@@ -172,7 +160,7 @@ function Rich({ body, node, desk, className, onWrite, save, children }: RichProp
     const { current } = editor;
     if (!current) return;
     const path = gallery?.path;
-    setGallery(null);
+    if (gallery) flushSync(() => setGallery(null));
     if (path) {
       current.send(
         path.length > 1
@@ -207,12 +195,14 @@ function Rich({ body, node, desk, className, onWrite, save, children }: RichProp
             block.node.children.every((child) => child._type === "span" && child.text === "")
           );
         },
-        actions: [() => [effect(() => setGallery({ isTyped: true }))]],
+        actions: [() => [effect(() => openGallery({ isTyped: true }))]],
       }),
       ...linkBehaviors,
     ],
-    [],
+    [openGallery],
   );
+
+  const uploadStatus = (uploads.progress || uploads.failed.length > 0 || uploads.notice) && <UploadStatus jobs={uploads} />;
 
   const isFresh = desk.panels.isOpen("text", node);
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the editor takes the place of the text
@@ -264,15 +254,13 @@ function Rich({ body, node, desk, className, onWrite, save, children }: RichProp
           <LinkField />
         </EditorProvider>
       </Tools>
-      {gallery && (
-        <div className="sheet" role="dialog" aria-label="Images, videos and HTML files">
+      {gallery ? (
+        <Dialog title="Images, videos and HTML files" close={closeGallery} size="wide">
           <Gallery save={save} remove={desk.commands.removeMedium} onPick={(url) => insert([url])} onFiles={uploads.upload} />
-        </div>
-      )}
-      {(uploads.progress || uploads.failed.length > 0 || uploads.notice) && (
-        <Notice>
-          <UploadStatus jobs={uploads} />
-        </Notice>
+          {uploadStatus}
+        </Dialog>
+      ) : (
+        uploadStatus && <Notice>{uploadStatus}</Notice>
       )}
     </div>
   );
