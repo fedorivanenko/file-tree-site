@@ -57,7 +57,7 @@ Both commands seed an empty site from `content/`. Once the site is seeded, chang
 - If someone else changed the same text while you were writing, you see their version and choose which to keep. Unsaved writing can be recovered after a reload in the same tab.
 - Links to missing or hidden entries are listed next to the drafts, so you can fix them.
 - The menu at the end of each row lets you move, rename, hide, publish or delete an entry and see its history. Editors and owners can restore deleted entries from the trash. Renaming takes effect immediately; old URLs and links keep working.
-- Upload ordinary files into folders, or drop images, videos and HTML files into notes. Select an HTML file in a note to set its height or its ratio, such as 16:9. Type `/` on an empty line to open the media gallery.
+- Upload ordinary files into folders. They are drafts until you publish them, but a file that replaces a published one is public at once. You can also drop images, videos and HTML files into notes. Select an HTML file in a note to set its height or its ratio, such as 16:9. Type `/` on an empty line to open the media gallery.
 - Invite people as owners, editors or writers with one-time links. No email service is needed.
 
 <picture>

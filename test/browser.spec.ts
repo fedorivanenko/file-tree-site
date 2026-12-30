@@ -360,6 +360,20 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await name.press("Enter");
   const created = 'li[data-url="/another/"]';
   await expect(page.locator(created)).toBeVisible();
+
+  // An upload is a draft, with the same mark as a note.
+  const chosen = page.waitForEvent("filechooser");
+  await page.getByLabel("Upload files into /", { exact: true }).click();
+  await (await chosen).setFiles({ name: "hello.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
+  const uploaded = page.locator("li[data-url]").filter({ hasText: "hello.txt" });
+  await expect(uploaded.locator(".draft")).toHaveText("draft");
+  const outside = await browser.newPage();
+  expect((await outside.goto(origin + "/hello.txt"))!.status()).toBe(404);
+  await uploaded.locator(".draft").click();
+  await page.getByRole("dialog", { name: "hello.txt" }).getByRole("button", { name: "publish" }).click();
+  await expect(uploaded.locator(".draft")).toHaveCount(0);
+  expect((await outside.goto(origin + "/hello.txt"))!.status()).toBe(200);
+  await outside.close();
   await other.route("**/_serverFn/**", (route) => (route.request().method() === "GET" ? route.abort() : route.continue()));
   await second.fill("Saved offline refresh");
   await second.press("Escape");

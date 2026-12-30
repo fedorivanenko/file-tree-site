@@ -1,7 +1,7 @@
 // Files that are not notes: images, videos and anything else.
 import { and, eq, lt } from "drizzle-orm";
 import { imageSize } from "image-size";
-import { canPublish, type Person } from "../auth/roles.ts";
+import type { Person } from "../auth/roles.ts";
 import { Problem } from "../db/problem.ts";
 import { entry, moved, upload } from "../db/schema.ts";
 import type { Platform } from "../platform/types.ts";
@@ -56,8 +56,9 @@ async function place(
   const fresh = newEntry(person.name, path, "");
   const row = {
     ...fresh,
-    // Visitors get media with the first published text that uses it; see tree.ts.
-    published: fresh.kind === "media" || (existing?.published ?? canPublish(person.role)),
+    // Visitors get media with the first published text that uses it; see tree.ts. Anything else is
+    // a draft at first, like a note. In place of what they can see already, it can't be missing.
+    published: fresh.kind === "media" || (existing?.published ?? false),
     ...file,
   };
   await write(

@@ -20,7 +20,7 @@ import { findMoved, findOriginal, findRowless, loadSite, renderFeed } from "../s
 import { type Block, type Document, toBlock, writeDocument } from "../src/content/document.ts";
 import { baseOf, isFileAddress } from "../src/content/paths.ts";
 import { handle } from "../src/server/handler.ts";
-import { create, createPlatform, person } from "./setup.ts";
+import { create, createPlatform, person, publish as publishPath } from "./setup.ts";
 import { block, image, link, text } from "./text.ts";
 
 const [owner, editor, writer] = [person("owner"), person("editor"), person("writer")];
@@ -382,6 +382,26 @@ test("links and images are found next to the note", async () => {
   await assert.rejects(addFile(platform, editor, { folder: "a/", name: "x.png", type: "image/png" }, bytes(Buffer.from("no"))), problem(/not an image/));
 });
 
+test("an upload is a draft until it is published, and what replaces it is as public", async () => {
+  const { platform } = await createPlatform();
+  const { db } = platform;
+  const add = (who: typeof owner) => addFile(platform, who, { folder: "", name: "pic.png", type: "image/png" }, bytes(PNG));
+  const isPublic = async () => (await findOriginal(db, "public", "/pic.png")) !== undefined;
+  const idOf = async () => (await findOriginal(db, "drafts", "/pic.png"))?.id;
+  await add(owner);
+  const first = await idOf();
+  assert.ok(first);
+  assert.equal(await isPublic(), false, "also from an owner");
+  await add(editor);
+  assert.notEqual(await idOf(), first);
+  assert.equal(await isPublic(), false, "in place of a draft");
+  await publishPath(platform, "pic.png");
+  assert.equal(await isPublic(), true);
+  await add(editor);
+  assert.equal(await isPublic(), true, "visitors don't lose what they had");
+  await assert.rejects(add(writer), problem(/only change drafts/));
+});
+
 test("a file that a note shows has no row of its own for visitors", async () => {
   const { platform } = await createPlatform();
   const { db } = platform;
@@ -389,7 +409,10 @@ test("a file that a note shows has no row of its own for visitors", async () => 
   const paths = async (all = false) => (await loadSite(db, all ? "drafts" : "public")).nodes.map(({ path }) => path);
   await create(platform, owner, "images/");
   const { id } = await create(platform, owner, "note");
-  for (const name of ["text.png", "meta.png", "linked.png"]) await add("images/", name);
+  for (const name of ["text.png", "meta.png", "linked.png"]) {
+    await add("images/", name);
+    await publishPath(platform, `images/${name}`);
+  }
   const publish = async (text: Document) => {
     const { edits } = (await loadSite(db, "drafts")).nodes.find((node) => node.id === id)?.state as { edits: number };
     await content.saveDraft(platform, owner, { id, edits, text });
