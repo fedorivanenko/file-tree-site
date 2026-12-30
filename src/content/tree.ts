@@ -8,6 +8,7 @@ import type { Db } from "../platform/types.ts";
 import { entry, moved } from "../db/schema.ts";
 import { isLive, sizeOf } from "./store.ts";
 import { readSettings } from "../db/settings.ts";
+import { formatSize } from "./size.ts";
 
 /** Content contract. Persistence can carry additional columns without changing callers. */
 export type Entry = {
@@ -158,11 +159,6 @@ export const findMoved = async (db: Db, version: Version, url: string) => (await
 export async function findOriginal(db: Db, version: Version, raw: string) {
   const id = (await build(db, version)).targets.get(raw)?.id;
   return (await snapshot(db)).entries.find((item) => item.id === id);
-}
-
-function formatSize(bytes: number) {
-  if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(bytes < 10_000_000 ? 1 : 0)} MB`;
-  return bytes < 1000 ? `${bytes} B` : `${(bytes / 1000).toFixed(bytes < 10_000 ? 1 : 0)} kB`;
 }
 
 /** Which texts show or link what, in what visitors get and in the drafts. */

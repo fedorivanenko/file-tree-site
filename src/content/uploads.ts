@@ -10,6 +10,7 @@ import { freePath } from "./media.ts";
 import { checkPath, IMAGE, isMedium, kindOf, MEDIA, VIDEO } from "./paths.ts";
 import { newEntry, write } from "./store.ts";
 import { type Entry, findEntryByPath } from "./tree.ts";
+import { formatLimit } from "./size.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -25,8 +26,6 @@ function measure(name: string, data: ArrayBuffer): Size {
     throw new Problem(`${name} is not an image that browsers can show.`);
   }
 }
-
-const formatLimit = (bytes: number) => (bytes >= 1e9 ? `${Math.floor(bytes / 1e9)} GB` : `${Math.floor(bytes / 1e6)} MB`);
 
 async function check({ db, files }: Platform, person: Person, { folder, name, size }: About): Promise<{ path: string; existing?: Entry }> {
   const isMedia = folder === MEDIA;

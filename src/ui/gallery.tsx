@@ -2,12 +2,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { Medium } from "../content/media.ts";
 import { PAGE, VIDEO } from "../content/paths.ts";
+import { formatSize } from "../content/size.ts";
 import { getMedia, type Result } from "../server/api.ts";
 import { useAction } from "./action.ts";
 import { Icon } from "./icon.tsx";
 import { Problem } from "./problem.tsx";
-
-const formatSize = (bytes: number) => (bytes < 1e6 ? `${Math.ceil(bytes / 1000)} kB` : `${(bytes / 1e6).toFixed(1)} MB`);
 
 type Props = {
   /** Saves the text, so that the list knows what it uses. */
