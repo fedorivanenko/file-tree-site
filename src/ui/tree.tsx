@@ -27,6 +27,8 @@ import { Shortcuts } from "./shortcuts.tsx";
 import { SaveScope, Status } from "./status.tsx";
 import { NoThemeSwitch, ThemeSwitch } from "./theme.tsx";
 import { Toolbar } from "./toolbar.tsx";
+import { Notice } from "./notice.tsx";
+import { TextButton } from "./text-button.tsx";
 
 export function Tree({ loaded }: { loaded: SiteData }) {
   const [ready, setReady] = useState(false);
@@ -156,17 +158,15 @@ export function Tree({ loaded }: { loaded: SiteData }) {
                 ↓
               </button>
             )}
-            <button
+            <TextButton
+              label="x"
               className="clear"
-              type="button"
               aria-label={copyLabels.clear}
               onClick={() => {
                 type("");
                 input.current?.focus();
               }}
-            >
-              [x]
-            </button>
+            />
             <Shortcuts search editor={Boolean(viewer)} />
           </search>
         )}
@@ -197,11 +197,8 @@ export function Tree({ loaded }: { loaded: SiteData }) {
           </details>
         )}
         {failed && search.searching && (
-          <p role="alert">
-            {copyLabels.failed}{" "}
-            <button type="button" onClick={retry}>
-              [{copyLabels.retry}]
-            </button>
+          <p>
+            <Problem text={copyLabels.failed} /> <TextButton label={copyLabels.retry} onClick={retry} />
           </p>
         )}
         {search.searching && !search.count && search.isComplete && (!site.isPartial || site.indexed) && <p>{copyLabels.hint}</p>}
@@ -233,13 +230,9 @@ function Undo({ name, desk }: { name: string; desk: Desk }) {
     return () => clearTimeout(timer);
   }, [busy, problem]);
   return (
-    <div className="notice" role="status">
+    <Notice role="status">
       {problem ? <Problem text={problem} /> : `${name} deleted `}
-      {desk.canUndo && (
-        <button type="button" disabled={busy} onClick={() => run(desk.commands.undo)}>
-          [undo]
-        </button>
-      )}
-    </div>
+      {desk.canUndo && <TextButton label="undo" disabled={busy} onClick={() => run(desk.commands.undo)} />}
+    </Notice>
   );
 }

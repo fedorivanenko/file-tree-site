@@ -21,6 +21,8 @@ import { Gallery } from "./gallery.tsx";
 import { TextPanel } from "./text-panel.tsx";
 import { Problem } from "./problem.tsx";
 import { describe, useUploads } from "./uploads.ts";
+import { Notice } from "./notice.tsx";
+import { TextButton } from "./text-button.tsx";
 
 type Props = {
   node: EditorNode;
@@ -46,12 +48,7 @@ export default function Writer({ node, text, desk, className, children }: Props)
       <section data-writing="" aria-label="Recover draft">
         <p>Unsaved text from this tab. Restoring saves it as a draft over the current text.</p>
         <blockquote>{draft.recovery.map(textOf).join(" ")}</blockquote>
-        <button type="button" onClick={() => draft.recover(true)}>
-          [restore draft]
-        </button>{" "}
-        <button type="button" onClick={() => draft.recover(false)}>
-          [discard local copy]
-        </button>
+        <TextButton label="restore draft" onClick={() => draft.recover(true)} /> <TextButton label="discard local copy" onClick={() => draft.recover(false)} />
       </section>
     );
   if (conflict) {
@@ -60,12 +57,8 @@ export default function Writer({ node, text, desk, className, children }: Props)
         <Problem text={`${conflict.draftBy} changed this text while you were writing. Their text:`} />
         <div className="past" dangerouslySetInnerHTML={{ __html: conflict.html }} />
         <div className="tools">
-          <button type="button" onClick={() => draft.resolve("mine")}>
-            [keep mine]
-          </button>
-          <button type="button" onClick={() => draft.resolve("theirs")}>
-            [use theirs]
-          </button>
+          <TextButton label="keep mine" onClick={() => draft.resolve("mine")} />
+          <TextButton label="use theirs" onClick={() => draft.resolve("theirs")} />
           {desk.features.history && <span>The history keeps the other one.</span>}
         </div>
       </div>
@@ -88,13 +81,15 @@ export default function Writer({ node, text, desk, className, children }: Props)
       <Rich key={start.round} body={start.body} {...{ node, desk, className }} onWrite={draft.write} save={draft.save}>
         {children}
       </Rich>
-      {draft.storageError && draft.status && draft.status !== "saved" && <span role="alert">Local recovery unavailable. Keep this tab open until saved.</span>}
-      {draft.problem && <Notice>{<Problem text={draft.problem} />}</Notice>}
+      {draft.storageError && draft.status && draft.status !== "saved" && <Problem text="Local recovery unavailable. Keep this tab open until saved." />}
+      {draft.problem && (
+        <Notice>
+          <Problem text={draft.problem} />
+        </Notice>
+      )}
     </div>
   );
 }
-
-const Notice = ({ children }: { children: ReactNode }) => <div className="notice">{children}</div>;
 
 type RichProps = {
   /** Only what it starts with counts. */

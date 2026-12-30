@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Notice } from "./notice.tsx";
 export function announce(text: string) {
   window.dispatchEvent(new CustomEvent("site-feedback", { detail: text }));
 }
@@ -18,8 +19,7 @@ export function Feedback() {
     };
   }, []);
   return (
-    <span className={text ? "notice" : undefined} role="status">
-      {text}
-    </span>
+    // Always there, or screen readers would miss the first one.
+    <div role="status">{text && <Notice>{text}</Notice>}</div>
   );
 }

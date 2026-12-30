@@ -18,6 +18,7 @@ import { MarkdownShortcutsPlugin } from "@portabletext/plugin-markdown-shortcuts
 import { createContext, type ReactNode, useContext, useRef } from "react";
 import type { Block } from "../content/document.ts";
 import { linesOf, nameOf, PAGE, ratioOf, sizeOfPage, VIDEO, withLines, withRatio } from "../content/paths.ts";
+import { TextButton } from "./text-button.tsx";
 
 export type Tools = {
   /** The address of an image, which may be written relative to the note. */
@@ -46,9 +47,12 @@ function Media({ node, path, selected }: Pick<BlockObjectRenderProps, "node" | "
       )}
       {selected && swap && (
         // The focus stays in the text, or the image would no longer be selected.
-        <button type="button" onPointerDown={(event) => event.stopPropagation()} onMouseDown={(event) => event.preventDefault()} onClick={() => swap(path)}>
-          [replace]
-        </button>
+        <TextButton
+          label="replace"
+          onPointerDown={(event) => event.stopPropagation()}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => swap(path)}
+        />
       )}
     </span>
   );
@@ -70,16 +74,14 @@ function Page({ src, alt, onResize }: { src: string; alt: string; onResize?: (sr
     onResize?.(withLines(src, linesOf(`#height=${lines + change}`)));
   };
   const button = (label: string, onClick: () => void, isOn?: boolean) => (
-    <button
+    <TextButton
+      label={label}
       key={label}
-      type="button"
       aria-pressed={isOn}
       onPointerDown={(event) => event.stopPropagation()}
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
-    >
-      [{label}]
-    </button>
+    />
   );
   return (
     <>

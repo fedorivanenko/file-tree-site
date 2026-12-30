@@ -5,6 +5,7 @@ import { useAction } from "./action.ts";
 import type { Desk } from "./editor-session.ts";
 import { Problem } from "./problem.tsx";
 import { useUploads } from "./uploads.ts";
+import { TextButton } from "./text-button.tsx";
 
 /** The last row of a folder, to upload files, or to write the name of something new. */
 export function NewRow({ folder, desk }: { folder: Node; desk: Desk }) {
@@ -66,21 +67,22 @@ export function NewRow({ folder, desk }: { folder: Node; desk: Desk }) {
         <div className="row">
           <span className="entry">
             {(["note", "folder"] as const).map((type) => (
-              <button
+              <TextButton
+                label={`+ ${type}`}
                 key={type}
-                type="button"
                 onClick={() => {
                   setKind(type);
                   setName("");
                 }}
                 aria-label={`New ${type} in ${folder.url}`}
-              >
-                [+ {type}]
-              </button>
+              />
             ))}
-            <button type="button" disabled={uploads.progress !== null} onClick={() => files.current?.click()} aria-label={`Upload files into ${folder.url}`}>
-              [upload]
-            </button>
+            <TextButton
+              label="upload"
+              disabled={uploads.progress !== null}
+              onClick={() => files.current?.click()}
+              aria-label={`Upload files into ${folder.url}`}
+            />
             <input
               ref={files}
               type="file"

@@ -71,6 +71,12 @@ button:hover {
   background: var(--panel);
 }
 
+/* What takes something away, and what went wrong. */
+button[data-danger],
+.problem {
+  color: var(--alert);
+}
+
 button:disabled {
   color: var(--dim);
   cursor: default;

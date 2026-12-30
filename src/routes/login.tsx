@@ -3,6 +3,8 @@ import { type FormEvent, useEffect, useState } from "react";
 import { getLogin } from "../server/api.ts";
 import { Field } from "../ui/form.tsx";
 import { logIn } from "../ui/login.ts";
+import { Problem } from "../ui/problem.tsx";
+import { TextButton } from "../ui/text-button.tsx";
 
 export const Route = createFileRoute("/login")({
   loaderDeps: ({ search }) => ({ request: (search as Record<string, string | undefined>).request }),
@@ -40,13 +42,11 @@ function Login() {
         <Field label="Email" name="email" type="email" autoComplete="username" />
         <Field label="Password" name="password" type="password" autoComplete="current-password" />
         <p>
-          <button type="submit" disabled={busy}>
-            [log in]
-          </button>
+          <TextButton label="log in" type="submit" disabled={busy} />
         </p>
         {problem && (
-          <p className="problem" role="alert">
-            {problem}
+          <p>
+            <Problem text={problem} />
           </p>
         )}
         <noscript>Logging in needs JavaScript.</noscript>

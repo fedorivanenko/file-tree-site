@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { labels as copyLabels } from "./labels.ts";
+import { TextButton } from "./text-button.tsx";
 
 type Props = {
   title: string;
@@ -57,9 +58,7 @@ export function Dialog({ title, close, size, isServed, children }: Props) {
     >
       <header>
         <strong>{title}</strong>
-        <button type="button" aria-label={copyLabels.close} title={copyLabels.close} onClick={() => close(false)}>
-          [x]
-        </button>
+        <TextButton label="x" aria-label={copyLabels.close} title={copyLabels.close} onClick={() => close(false)} />
       </header>
       {children}
     </dialog>

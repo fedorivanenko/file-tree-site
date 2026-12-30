@@ -2,20 +2,19 @@ import { useState } from "react";
 import { Dialog } from "./dialog.tsx";
 import { labels as copyLabels } from "./labels.ts";
 import { template } from "./template.ts";
+import { TextButton } from "./text-button.tsx";
 export function Shortcuts({ search, editor }: { search: boolean; editor: boolean }) {
   const [isOpen, setOpen] = useState(false);
   return (
     <>
-      <button
-        type="button"
+      <TextButton
+        label="?"
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         onClick={() => setOpen(true)}
         aria-label={copyLabels.shortcuts}
         title={copyLabels.shortcuts}
-      >
-        [?]
-      </button>
+      />
       {isOpen && (
         <Dialog title={copyLabels.shortcuts} close={() => setOpen(false)}>
           <p>On a row, ↑ and ↓ move, → opens or enters, ← closes or goes up. Home and End jump to the first and last rows.</p>

@@ -1,4 +1,5 @@
 import { type Spot, useBesideText } from "./beside-text.ts";
+import { TextButton } from "./text-button.tsx";
 
 /** The middle of the line that the cursor is in, where the text starts. */
 function besideLine(text: HTMLElement, { focusNode, focusOffset, isCollapsed }: Selection): Spot | null {
@@ -22,8 +23,8 @@ export function AddMedia({ onAdd }: { onAdd: () => void }) {
   if (!spot) return null;
   return (
     // The focus stays in the text, which is where the picture goes.
-    <button
-      type="button"
+    <TextButton
+      label="+"
       className="add-media"
       style={spot}
       tabIndex={-1}
@@ -31,8 +32,6 @@ export function AddMedia({ onAdd }: { onAdd: () => void }) {
       title="Add an image, video or HTML file"
       onMouseDown={(event) => event.preventDefault()}
       onClick={onAdd}
-    >
-      [+]
-    </button>
+    />
   );
 }

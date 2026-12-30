@@ -6,6 +6,8 @@ import { useAction } from "../ui/action.ts";
 import { Field } from "../ui/form.tsx";
 import { logIn } from "../ui/login.ts";
 import { Message } from "../ui/message.tsx";
+import { Problem } from "../ui/problem.tsx";
+import { TextButton } from "../ui/text-button.tsx";
 
 export const Route = createFileRoute("/invite")({
   head: () => ({ meta: [{ title: "Invitation" }, { name: "robots", content: "noindex" }] }),
@@ -27,7 +29,7 @@ function Invite() {
     run(() => readInvite({ data: { token } })).then((read) => read && setFound(read.value));
   }, []);
 
-  if (!found) return <Message title="Invitation">{problem ?? "Checking the link"}</Message>;
+  if (!found) return <Message title="Invitation">{problem ? <Problem text={problem} /> : "Checking the link"}</Message>;
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -50,13 +52,11 @@ function Invite() {
         <Field label="Email" name="email" type="email" defaultValue={found.email ?? ""} readOnly={isReset} autoComplete="username" />
         <Field label="Password" name="password" type="password" minLength={SHORTEST_PASSWORD} autoComplete="new-password" />
         <p>
-          <button type="submit" disabled={busy}>
-            [{isReset ? "save" : "join"}]
-          </button>
+          <TextButton label={isReset ? "save" : "join"} type="submit" disabled={busy} />
         </p>
         {problem && (
-          <p className="problem" role="alert">
-            {problem}
+          <p>
+            <Problem text={problem} />
           </p>
         )}
       </form>
