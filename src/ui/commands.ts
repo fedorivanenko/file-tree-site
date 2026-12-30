@@ -111,11 +111,25 @@ export function createCommands({ store, place, panels, saveAll, jump, showRow }:
       const wasOpen = place.isOpen(url);
       const result = await after(node, () => api.removeEntry({ data: { id } }));
       if (!result.ok) return result;
+      if (!result.value) {
+        announce("Deleted " + url + ". Visitors see it until you publish that.");
+        return result;
+      }
       jump();
       panels.setRemoved({ id, name, url, wasOpen });
       await place.follow(url);
       return result;
     },
+    /** The deletion of something that visitors can see. */
+    publishRemoval: async (node: EditorNode) => {
+      const result = await after(node, ({ id }) => api.publishRemoval({ data: { id } }));
+      if (!result.ok) return result;
+      jump();
+      await place.follow(node.url);
+      announce("Moved " + node.url + " to the trash");
+      return result;
+    },
+    keep: (node: EditorNode) => after(node, ({ id }) => api.keepEntry({ data: { id } })),
     /** Takes back the last `remove`. */
     undo: async () => {
       if (!panels.removed) return DONE;

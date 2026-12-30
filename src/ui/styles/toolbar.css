@@ -83,6 +83,11 @@ body:has(.toolbar) {
   color: var(--alert);
 }
 
+/* With everything in a deleted folder. */
+[data-removing] .name {
+  text-decoration: line-through;
+}
+
 .broken {
   text-decoration: underline dotted;
 }

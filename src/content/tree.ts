@@ -21,6 +21,7 @@ export type Entry = {
   draftBy: string | null;
   edits: number;
   published: boolean;
+  removing: boolean;
   version: number;
   indexed: number;
   size: number;
@@ -59,6 +60,8 @@ export type State = {
   published: boolean;
   /** Whether there is a draft that visitors can't see. */
   edited: boolean;
+  /** Deleted, which visitors don't see yet. */
+  removing: boolean;
   /** Counts the saves of the draft; see changes.ts. */
   edits: number;
   /** The text as it is written, with its attributes. Files have none, nor do texts that can't be read. */
@@ -125,9 +128,15 @@ const withText = (item: Entry, text: string | null | undefined): Entry => (text 
 
 const withDrafts = (entries: Entry[]) => entries.map((item) => withText(item, item.draft));
 
+/** Without what goes to the trash once that is published. */
+function withoutRemoved(entries: Entry[]) {
+  const gone = entries.filter(({ removing }) => removing).map(({ path }) => path);
+  return gone.length ? entries.filter(({ path }) => !gone.some((each) => path === each || (each.endsWith("/") && path.startsWith(each)))) : entries;
+}
+
 const makers: { [V in Version]: (snapshot: Snapshot) => Sites[V] } = {
   public: (snapshot) => buildSite<PublicNode>(snapshot, snapshot.entries, false, (node) => node),
-  preview: (snapshot) => buildSite<PublicNode>(snapshot, withDrafts(snapshot.entries), false, (node) => node),
+  preview: (snapshot) => buildSite<PublicNode>(snapshot, withDrafts(withoutRemoved(snapshot.entries)), false, (node) => node),
   drafts: (snapshot) => buildSite<EditorNode>(snapshot, withDrafts(snapshot.entries), true, (node, state) => ({ ...node, state: state() })),
 };
 
@@ -315,7 +324,13 @@ function buildSite<N extends Node>(
       metadata: attributes.filter(visibleAttribute).map(([key, value]) => [labelOf(key), render.line(value)]),
       html,
     };
-    const completed = finish(node, () => ({ published: item.published, edited: item.draft !== null, edits: item.edits, text: openSafely(find, item) }));
+    const completed = finish(node, () => ({
+      published: item.published,
+      edited: item.draft !== null,
+      removing: item.removing,
+      edits: item.edits,
+      text: openSafely(find, item),
+    }));
     if (!withDrafts)
       plain.set(
         completed,

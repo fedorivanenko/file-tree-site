@@ -442,6 +442,25 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await uploaded.getByRole("button", { name: "rename" }).click();
   await expect(uploaded.getByLabel("name", { exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
+  // Deleting it changes nothing for visitors until that is published.
+  const entry = uploaded.getByRole("group", { name: "hello.txt" });
+  const remove = async () => {
+    await uploaded.getByRole("button", { name: "Actions for hello.txt" }).click();
+    await entry.getByRole("button", { name: "delete" }).click();
+    await expect(entry).toContainText("Visitors see it until you publish that.");
+    await entry.getByRole("button", { name: "delete" }).click();
+    await expect(uploaded.locator(".draft")).toHaveText("deleted");
+    await uploaded.locator(".draft").click();
+  };
+  await remove();
+  const removal = page.getByRole("dialog", { name: "hello.txt" });
+  await removal.getByRole("button", { name: "restore" }).click();
+  await expect(uploaded.locator(".draft")).toHaveCount(0);
+  await remove();
+  expect((await outside.goto(origin + "/hello.txt"))!.status()).toBe(200);
+  await removal.getByRole("button", { name: "publish deletion" }).click();
+  await expect(uploaded).toHaveCount(0);
+  expect((await outside.goto(origin + "/hello.txt"))!.status()).toBe(404);
   await outside.close();
 
   // Media can be added beside the line that the cursor is in.

@@ -160,7 +160,12 @@ export function Row({ node }: { node: Node }) {
     </a>
   );
   const item = (
-    <li data-url={node.url} data-current={isCurrent || undefined} style={{ "--depth": node.depth } as React.CSSProperties}>
+    <li
+      data-url={node.url}
+      data-current={isCurrent || undefined}
+      data-removing={node.state?.removing || undefined}
+      style={{ "--depth": node.depth } as React.CSSProperties}
+    >
       {node.kind === "file" ? (
         <div data-search-row="" className="row">
           {desk?.panels.isOpen("name", node) ? (

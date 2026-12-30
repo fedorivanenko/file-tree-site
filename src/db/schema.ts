@@ -24,6 +24,8 @@ export const entry = sqliteTable(
     /** Goes up with every save of the draft, so that nobody overwrites what they haven't seen. */
     edits: integer().notNull().default(0),
     published: integer({ mode: "boolean" }).notNull(),
+    /** Someone has deleted it, with all that is in it, but visitors still have it until that is published. */
+    removing: integer({ mode: "boolean" }).notNull().default(false),
     version: integer().notNull().default(1),
     /** The version whose passages are in the search index. */
     indexed: integer().notNull().default(0),

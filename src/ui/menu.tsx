@@ -63,7 +63,7 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
             <Fragment key="question">
               <span role="alert">
                 Move {node.name}
-                {node.kind === "folder" ? " and everything inside it" : ""} to trash?{node.state.published && " Visitors lose it immediately."}
+                {node.kind === "folder" ? " and everything inside it" : ""} to trash?{node.state.published && " Visitors see it until you publish that."}
               </span>
               {tool("delete", () => act(() => desk.commands.remove(node)))}
               {/* biome-ignore lint/a11y/noAutofocus: the button that had the focus is gone */}
@@ -99,7 +99,7 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
               {node.state.published
                 ? can.hide && tool("hide", () => act(() => desk.commands.hide(node)), atOnce)
                 : can.publish && tool("publish", () => act(() => desk.commands.publish(node)), "Visitors see it from then on")}
-              {can.move && tool("delete", () => setAsking(true))}
+              {can.move && !node.state.removing && tool("delete", () => setAsking(true))}
             </Fragment>
           )}
           {problem && <Problem text={problem} />}

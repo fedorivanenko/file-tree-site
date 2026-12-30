@@ -382,6 +382,48 @@ test("links and images are found next to the note", async () => {
   await assert.rejects(addFile(platform, editor, { folder: "a/", name: "x.png", type: "image/png" }, bytes(Buffer.from("no"))), problem(/not an image/));
 });
 
+test("visitors keep what is deleted until that is published", async () => {
+  const { platform } = await createPlatform();
+  const { db } = platform;
+  const folder = await create(platform, editor, "a/");
+  const note = await create(platform, editor, "a/note");
+  await publishPath(platform, "a/");
+  await publishPath(platform, "a/note");
+  const paths = async (version: "public" | "preview" | "drafts") => (await loadSite(db, version)).nodes.map(({ path }) => path);
+  const isMarked = async () => (await loadSite(db, "drafts")).nodes.find(({ id }) => id === folder.id)?.state?.removing;
+  await assert.rejects(content.remove(platform, writer, folder.id), problem(/only change drafts/));
+  assert.equal(await content.remove(platform, editor, folder.id), false);
+  assert.equal(await isMarked(), true);
+  assert.deepEqual(await paths("public"), ["a/", "a/note"]);
+  assert.deepEqual(await paths("drafts"), ["a/", "a/note"]);
+  assert.deepEqual(await paths("preview"), [], "as it will be");
+  assert.deepEqual(await content.trash(platform), []);
+  const { edits } = (await loadSite(db, "drafts")).nodes[0].state as { edits: number };
+  await assert.rejects(content.publish(platform, editor, folder.id, edits), problem(/has deleted this/));
+  await assert.rejects(content.publishRemoval(platform, writer, folder.id), problem(/Writers can't publish/));
+
+  await content.keep(platform, editor, folder.id);
+  assert.equal(await isMarked(), false);
+  assert.deepEqual(await paths("preview"), ["a/", "a/note"]);
+  await assert.rejects(content.publishRemoval(platform, editor, folder.id), problem(/a moment ago/), "someone else has kept it");
+
+  await content.remove(platform, editor, folder.id);
+  await content.publishRemoval(platform, editor, folder.id);
+  assert.deepEqual(await paths("public"), []);
+  assert.deepEqual(await paths("drafts"), []);
+  assert.deepEqual(
+    (await content.trash(platform)).map(({ path }) => path),
+    ["a/"],
+  );
+  await content.restore(platform, editor, folder.id);
+  assert.equal(await isMarked(), false);
+  assert.deepEqual(await paths("public"), ["a/", "a/note"]);
+
+  await content.hide(platform, editor, note.id);
+  assert.equal(await content.remove(platform, editor, note.id), true, "a draft goes to the trash at once");
+  assert.deepEqual(await paths("drafts"), ["a/"]);
+});
+
 test("an upload is a draft until it is published, and what replaces it is as public", async () => {
   const { platform } = await createPlatform();
   const { db } = platform;

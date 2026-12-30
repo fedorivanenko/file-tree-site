@@ -1,7 +1,7 @@
 import type { Site } from "../content/tree.ts";
 import { Comparison } from "./comparison.tsx";
 export function DraftList({ site, show }: { site: Site; show: (url: string) => void }) {
-  const pending = [site.root, ...site.nodes].filter((n) => n.state && (n.state.edited || !n.state.published));
+  const pending = [site.root, ...site.nodes].filter((n) => n.state && (n.state.edited || n.state.removing || !n.state.published));
   const broken = [site.root, ...site.nodes].filter((n) => [n.html, ...n.metadata.map(([, value]) => value)].some((html) => html.includes('class="broken"')));
   if (!pending.length && !broken.length) return null;
   return (
@@ -29,7 +29,7 @@ export function DraftList({ site, show }: { site: Site; show: (url: string) => v
             <button type="button" onClick={() => show(n.url)}>
               {n.url}
             </button>{" "}
-            {n.state?.published ? "edited" : "unpublished"} {n.state?.text && <Comparison id={n.id} />}
+            {n.state?.removing ? "deleted" : n.state?.published ? "edited" : "unpublished"} {n.state?.text && <Comparison id={n.id} />}
           </li>
         ))}
       </ul>

@@ -147,6 +147,12 @@ export const moveEntry = post
 
 export const removeEntry = post.validator(fields({ id: "string" })).handler(({ data }) => asEditor((person) => content.remove(platform, person, data.id)));
 
+export const publishRemoval = post
+  .validator(fields({ id: "string" }))
+  .handler(({ data }) => asEditor((person) => content.publishRemoval(platform, person, data.id)));
+
+export const keepEntry = post.validator(fields({ id: "string" })).handler(({ data }) => asEditor((person) => content.keep(platform, person, data.id)));
+
 /** Adds a file that fits in one request. Larger ones come in pieces; see handler.ts. */
 export const existingFile = post
   .validator(fields({ path: "string" }))
