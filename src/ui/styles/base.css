@@ -20,9 +20,9 @@
   --depth: 0;
   --edge: 4ch; /* beside the page */
   --alert: light-dark(#a33a00, #ffa066); /* problems and drafts */
-  --selection: #e05d3a; /* behind selected text, in both color modes */
+  --selection: light-dark(#ff7a47, #e05d3a); /* behind selected text */
   --selected: #161616; /* selected text */
-  --danger: var(--selection); /* buttons that hide or take away: their own color, but the same orange */
+  --danger: #e05d3a; /* buttons that hide or take away: like selected text, but readable on light pages */
 }
 
 /* Screens with smaller pixels can draw thinner lines. */
