@@ -1,4 +1,5 @@
 import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
+import { PopupBox } from "./popup-box.tsx";
 
 type Props = {
   label: string;
@@ -38,9 +39,8 @@ export function ActionPopup({ label, opener, close, children }: Props) {
     popup.style.left = `${Math.max(GAP, right - popup.offsetWidth)}px`;
   });
   return (
-    // biome-ignore lint/a11y/useSemanticElements: a fieldset is for forms
-    <div ref={ref} popover="auto" className="popup" role="group" aria-label={label}>
+    <PopupBox ref={ref} popover="auto" label={label}>
       {children}
-    </div>
+    </PopupBox>
   );
 }

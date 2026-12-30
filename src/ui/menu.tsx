@@ -1,12 +1,12 @@
-import { Fragment, useRef, useState } from "react";
+import { type ComponentProps, Fragment, useRef, useState } from "react";
 import type { EditorNode } from "../content/tree.ts";
 import type { Result } from "../server/api.ts";
 import { useAction } from "./action.ts";
 import { ActionPopup } from "./action-popup.tsx";
 import type { Desk } from "./editor-session.ts";
 import { Dialog } from "./dialog.tsx";
-import { Icon, type IconName } from "./icon.tsx";
 import { copyLink, summonKeyboard } from "./input.ts";
+import { PopupButton } from "./popup-box.tsx";
 import { Problem } from "./problem.tsx";
 
 export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onFill?: () => void }) {
@@ -31,15 +31,8 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
     close();
     next();
   };
-  const tool = (name: string, onClick: () => void, title?: string) => (
-    <button type="button" disabled={busy} onClick={onClick} title={title} data-danger={/delete|hide/.test(name) || undefined}>
-      {name}
-    </button>
-  );
-  const iconTool = (icon: IconName, label: string, onClick: () => void) => (
-    <button type="button" disabled={busy} onClick={onClick} aria-label={label} title={label}>
-      <Icon name={icon} />
-    </button>
+  const tool = (label: string, onClick: () => void, more?: Partial<ComponentProps<typeof PopupButton>>) => (
+    <PopupButton label={label} disabled={busy} onClick={onClick} {...more} />
   );
   const atOnce = node.state.published ? "Visitors see this immediately" : undefined;
 
@@ -65,11 +58,9 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
                 Move {node.name}
                 {node.kind === "folder" ? " and everything inside it" : ""} to trash?{node.state.published && " Visitors see it until you publish that."}
               </span>
-              {tool("delete", () => act(() => desk.commands.remove(node)))}
-              {/* biome-ignore lint/a11y/noAutofocus: the button that had the focus is gone */}
-              <button type="button" autoFocus onClick={() => setAsking(false)}>
-                cancel
-              </button>
+              {tool("delete", () => act(() => desk.commands.remove(node)), { isDanger: true })}
+              {/* The button that had the focus is gone. */}
+              <PopupButton label="cancel" autoFocus onClick={() => setAsking(false)} />
             </Fragment>
           ) : (
             <Fragment key="actions">
@@ -82,24 +73,28 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
                     summonKeyboard();
                     leave(() => desk.commands.startNaming(node))();
                   },
-                  atOnce,
+                  { title: atOnce },
                 )}
-              {can.move && iconTool("move", "Move to another folder", () => setShown("folders"))}
-              {onFill && iconTool("full", "Open in a pop-up", leave(onFill))}
+              {can.move && tool("Move to another folder", () => setShown("folders"), { icon: "move" })}
+              {onFill && tool("Open in a pop-up", leave(onFill), { icon: "full" })}
               {desk.features.copyLink &&
-                iconTool("link", "Copy link", async () => {
-                  if (await copyLink(node.url)) close();
-                  else setProblem("The browser did not allow copying.");
-                })}
+                tool(
+                  "Copy link",
+                  async () => {
+                    if (await copyLink(node.url)) close();
+                    else setProblem("The browser did not allow copying.");
+                  },
+                  { icon: "link" },
+                )}
               {can.history &&
                 tool(
                   "history",
                   leave(() => desk.commands.openHistory(node)),
                 )}
               {node.state.published
-                ? can.hide && tool("hide", () => act(() => desk.commands.hide(node)), atOnce)
-                : can.publish && tool("publish", () => act(() => desk.commands.publish(node)), "Visitors see it from then on")}
-              {can.move && !node.state.removing && tool("delete", () => setAsking(true))}
+                ? can.hide && tool("hide", () => act(() => desk.commands.hide(node)), { title: atOnce, isDanger: true })
+                : can.publish && tool("publish", () => act(() => desk.commands.publish(node)), { title: "Visitors see it from then on" })}
+              {can.move && !node.state.removing && tool("delete", () => setAsking(true), { isDanger: true })}
             </Fragment>
           )}
           {problem && <Problem text={problem} />}

@@ -1,5 +1,6 @@
 import { type ReactNode, useRef } from "react";
 import { type Spot, useBesideText } from "./beside-text.ts";
+import { PopupBox } from "./popup-box.tsx";
 
 type Props = {
   label: string;
@@ -32,16 +33,8 @@ export function Popup({ label, width, isFor, children }: Props) {
   }, popup);
   if (!spot) return null;
   return (
-    // biome-ignore lint/a11y/useSemanticElements: a fieldset is for forms
-    <div
-      ref={popup}
-      className="popup"
-      role="group"
-      aria-label={label}
-      data-above={spot.isAbove || undefined}
-      style={{ top: spot.top, left: `max(0px, min(${spot.left}px, 100% - ${width}px))` }}
-    >
+    <PopupBox ref={popup} label={label} isAbove={spot.isAbove} style={{ top: spot.top, left: `max(0px, min(${spot.left}px, 100% - ${width}px))` }}>
       {children}
-    </div>
+    </PopupBox>
   );
 }

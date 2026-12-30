@@ -1,8 +1,8 @@
 import { useEditor, useEditorSelector } from "@portabletext/editor";
 import { getActiveAnnotations, getFocusTextBlock, isActiveAnnotation, isActiveDecorator, isSelectionCollapsed } from "@portabletext/editor/selectors";
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Icon } from "./icon.tsx";
+import { useEffect, useRef, useState } from "react";
 import { Popup } from "./popup.tsx";
+import { PopupButton } from "./popup-box.tsx";
 
 type Link = { _key: string; href?: string };
 
@@ -43,17 +43,15 @@ function Format({ isLink, onLink }: { isLink: boolean; onLink: () => void }) {
   const editor = useEditor();
   const isItalic = useEditorSelector(editor, isActiveDecorator("em"));
   const isBold = useEditorSelector(editor, isActiveDecorator("strong"));
-  const button = (label: string, isOn: boolean, onClick: () => void, children: ReactNode) => (
-    // The focus stays in the text, or nothing would be selected any more.
-    <button type="button" tabIndex={-1} aria-label={label} title={label} aria-pressed={isOn} onMouseDown={(event) => event.preventDefault()} onClick={onClick}>
-      {children}
-    </button>
-  );
   return (
     <>
-      {button("Italic", isItalic, () => editor.send({ type: "decorator.toggle", decorator: "em" }), <em>i</em>)}
-      {button("Bold", isBold, () => editor.send({ type: "decorator.toggle", decorator: "strong" }), <strong>b</strong>)}
-      {button("Link", isLink, onLink, <Icon name="link" />)}
+      <PopupButton keepsFocus label="Italic" isOn={isItalic} onClick={() => editor.send({ type: "decorator.toggle", decorator: "em" })}>
+        <em>i</em>
+      </PopupButton>
+      <PopupButton keepsFocus label="Bold" isOn={isBold} onClick={() => editor.send({ type: "decorator.toggle", decorator: "strong" })}>
+        <strong>b</strong>
+      </PopupButton>
+      <PopupButton keepsFocus label="Link" icon="link" isOn={isLink} onClick={onLink} />
     </>
   );
 }

@@ -118,11 +118,12 @@
   color: var(--strong);
 }
 
-/* Beside the cursor or selected text; see popup.tsx. */
+/* Beside selected text or a button; see popup-box.tsx. */
 .popup {
   position: absolute;
   z-index: 2;
   display: flex;
+  align-items: center;
   max-width: 100%;
 }
 
@@ -138,9 +139,11 @@
 .popup button {
   display: grid;
   place-items: center;
-  width: 4ch;
+  min-width: 4ch;
   height: var(--control);
+  padding: 0 1ch;
   color: var(--muted);
+  white-space: nowrap;
 }
 
 .popup button:is(:hover, [aria-pressed="true"]) {
@@ -148,41 +151,28 @@
   color: var(--strong);
 }
 
-/* Actions of a row, in words; see action-popup.tsx. The browser would give it a place and space of its own. */
+.popup button[data-danger] {
+  color: var(--alert);
+}
+
+/* Inside, or the border of the popup would be under it. */
+.popup button:focus-visible {
+  outline-offset: -2px;
+}
+
+.popup > [role="alert"] {
+  padding: calc((var(--control) - var(--row)) / 2) 1ch;
+}
+
+/* Above everything on the page; see action-popup.tsx. The browser would give it a place and space of its own. */
 .popup[popover] {
   inset: auto;
   flex-wrap: wrap;
-  align-items: center;
   max-width: calc(100vw - 8px);
   margin: 0;
   padding: 0;
   overflow: visible;
   text-align: left;
-}
-
-.popup[popover] button {
-  width: auto;
-  padding: 0 1ch;
-  color: var(--strong);
-  white-space: nowrap;
-}
-
-.popup[popover] button:has(.icon) {
-  min-width: 4ch;
-}
-
-.popup[popover] button[data-danger] {
-  color: var(--alert);
-}
-
-.popup[popover] > [role="alert"] {
-  padding: calc((var(--control) - var(--row)) / 2) 1ch;
-  white-space: normal;
-}
-
-/* Inside, or the border of the popup would be under it. */
-.popup[popover] button:focus-visible {
-  outline-offset: -2px;
 }
 
 .prose textarea {
