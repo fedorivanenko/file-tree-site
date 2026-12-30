@@ -43,8 +43,8 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
         <ActionPopup label={node.name || "front page"} opener={opener.ref} close={close}>
           {isAsking ? (
             <Question label="delete" disabled={busy} onNo={() => setAsking(false)} onYes={() => act(() => desk.commands.remove(node))}>
-              Move {node.name}
-              {node.kind === "folder" ? " and everything inside it" : ""} to trash?{node.state.published && " Visitors see it until you publish that."}
+              {node.kind === "folder" ? "Delete with contents?" : "Delete?"}
+              {node.state.published && " Live until you publish."}
             </Question>
           ) : (
             <>

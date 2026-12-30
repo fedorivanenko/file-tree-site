@@ -353,7 +353,7 @@ test("save and publish an inline edit", async ({ page, browser }) => {
     await expect(menu).toBeHidden();
     await actions.click();
     await menu.getByRole("button", { name: "delete" }).click();
-    await expect(menu).toContainText("to trash?");
+    await expect(menu).toContainText("Delete");
     await expect(menu.getByRole("button", { name: "cancel" })).toBeFocused();
     const asking = (await menu.boundingBox())!;
     expect(asking.x).toBeGreaterThanOrEqual(0);
@@ -446,7 +446,7 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   const remove = async () => {
     await uploaded.getByRole("button", { name: "Actions for hello.txt" }).click();
     await entry.getByRole("button", { name: "delete" }).click();
-    await expect(entry).toContainText("Visitors see it until you publish that.");
+    await expect(entry).toContainText("Delete? Live until you publish.");
     await entry.getByRole("button", { name: "delete" }).click();
     await expect(uploaded.locator(".draft")).toHaveText("deleted");
     await uploaded.locator(".draft").click();
