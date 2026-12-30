@@ -568,10 +568,8 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   // It takes the place of the buttons.
   const switched = (await page.getByRole("group", { name: "Link" }).boundingBox())!;
   for (const side of ["x", "y", "height"] as const) expect(Math.abs(switched[side] - first[side])).toBeLessThan(2);
-  // Only the border shows the focus.
-  const focused = await look(page.getByRole("group", { name: "Link" }));
-  expect(focused).toEqual({ ...before, borderColor: focused.borderColor });
-  expect(focused.borderColor).not.toBe(before.borderColor);
+  // The box looks the same with the focus inside.
+  expect(await look(page.getByRole("group", { name: "Link" }))).toEqual(before);
   await expect(address).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await address.fill("https://example.com");
   await address.press("Enter");

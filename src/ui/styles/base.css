@@ -10,6 +10,7 @@
   --text: light-dark(#4a4a4a, #aeaeae);
   --muted: light-dark(#666666, #8f8f8f); /* summaries, descriptions, labels */
   --dim: light-dark(#686868, #989898); /* underlines */
+  --popup-focus: var(--dim); /* the border of a popup with the focus: its own color, but the same gray */
   --line: light-dark(#c4c4c4, #3f3f3f); /* between folders and what is in them */
   --hair: 1px; /* every border and line */
   --row: 1.25rem;
@@ -21,6 +22,7 @@
   --alert: light-dark(#a33a00, #ffa066); /* problems and drafts */
   --selection: #e05d3a; /* behind selected text, in both color modes */
   --selected: #161616; /* selected text */
+  --danger: var(--selection); /* buttons that hide or take away: their own color, but the same orange */
 }
 
 /* Screens with smaller pixels can draw thinner lines. */
@@ -79,8 +81,10 @@ button:hover {
   background: var(--panel);
 }
 
-/* What takes something away, and what went wrong. */
-button[data-danger],
+button[data-danger] {
+  color: var(--danger);
+}
+
 .problem {
   color: var(--alert);
 }

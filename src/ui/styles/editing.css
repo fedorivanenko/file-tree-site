@@ -131,9 +131,8 @@
   translate: 0 -100%;
 }
 
-/* Like every field, it shows the focus with its border. */
 .popup:focus-within {
-  border-color: var(--strong);
+  border-color: var(--popup-focus);
 }
 
 .popup button {
@@ -152,7 +151,7 @@
 }
 
 .popup button[data-danger] {
-  color: var(--alert);
+  color: var(--danger);
 }
 
 /* Inside, or the border of the popup would be under it. */
