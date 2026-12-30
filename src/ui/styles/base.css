@@ -17,6 +17,13 @@
   --depth: 0;
   --edge: 4ch; /* beside the page */
   --alert: light-dark(#a33a00, #ffa066); /* problems and drafts */
+  --selection: #e05d3a; /* behind selected text, in both color modes */
+  --selected: #161616; /* selected text */
+}
+
+::selection {
+  background-color: var(--selection);
+  color: var(--selected);
 }
 
 [data-theme="light"] {
