@@ -214,7 +214,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
           </p>
         )}
         {search.searching && !search.count && search.isComplete && (!site.isPartial || site.indexed) && <p>{copyLabels.hint}</p>}
-        {!site.nodes.length && <p>{desk ? "Start with [+ file] or [+ folder]." : copyLabels.first}</p>}
+        {!site.nodes.length && <p>{desk ? "Start with [+ note] or [+ folder]." : copyLabels.first}</p>}
         <View value={view}>
           <ul ref={listing} className="listing" aria-label="Contents of /" data-searching={search.searching || undefined}>
             {children.get("/")?.map((node) => (

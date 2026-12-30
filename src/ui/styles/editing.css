@@ -438,13 +438,11 @@ select {
   flex: 1;
 }
 
-.rename-hint,
-.upload-hint {
+.rename-hint {
   display: none;
 }
 
-[data-field]:focus + .rename-hint,
-.new:has(.upload:is(:hover, :focus)) .upload-hint {
+[data-field]:focus + .rename-hint {
   display: block;
   color: var(--muted);
 }

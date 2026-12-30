@@ -354,8 +354,8 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await other.goto(origin + "/notes/how-it-works/");
   const second = other.locator('li[data-url="/notes/how-it-works/"]').getByLabel("summary", { exact: true });
   await expect(second).toBeVisible();
-  await page.getByLabel("New file in /", { exact: true }).click();
-  const name = page.getByLabel("Name of the new file in /", { exact: true });
+  await page.getByLabel("New note in /", { exact: true }).click();
+  const name = page.getByLabel("Name of the new note in /", { exact: true });
   await name.fill("another");
   await name.press("Enter");
   const created = 'li[data-url="/another/"]';
