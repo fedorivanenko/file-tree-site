@@ -1,7 +1,6 @@
-/* Login, invitations and the admin page */
+/* Login and invitations. The admin page is in admin.css. */
 
-.form h1,
-.admin h1 {
+.form h1 {
   margin: 0 0 var(--row);
   color: var(--strong);
   font-size: inherit;
@@ -24,31 +23,6 @@
 
 .field input[readonly] {
   background: none;
-}
-
-.admin section {
-  margin: calc(var(--row) * 2) 0;
-}
-
-.admin p {
-  margin: var(--row) 0;
-}
-
-.admin table {
-  width: 100%;
-  border-spacing: 0;
-}
-
-.admin td {
-  padding: 0 2ch 0 0;
-  vertical-align: top;
-  overflow-wrap: anywhere;
-}
-
-.link strong {
-  overflow-wrap: anywhere;
-  font-weight: inherit;
-  color: var(--strong);
 }
 
 @media (max-width: 640px) {
@@ -104,74 +78,13 @@
   }
 }
 
-.site-meta label, .site-meta details { display: block; margin: var(--row) 0; }
-.site-meta summary { cursor: pointer; }
-.site-meta label :is(input,textarea) {
-  display: block;
-  width: min(100%, 60ch);
-  resize: vertical;
-}
-
-.admin .dialog > p { margin-top: 0; }
-
-/* Like a link in a chat or a post. */
-.link-card {
-  width: min(100%, 60ch);
-  margin: var(--row) 0;
-  border: var(--hair) solid var(--line);
-}
-
-.link-card img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 1200 / 630;
-  object-fit: cover;
-  background: var(--panel);
-}
-
-.link-card figcaption {
-  display: grid;
-  padding: calc(var(--row) / 2) 1ch;
-  border-top: var(--hair) solid var(--line);
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-
-.link-card strong {
-  color: var(--strong);
-}
-
-.admin :is(p, td) { overflow-wrap: anywhere; }
-.admin td:first-child { color: var(--strong); }
-.admin td button { white-space: nowrap; }
-.admin td:last-child { padding-right: 0; }
-.admin tr + tr td { padding-top: calc(var(--row) / 2); }
-
-@media (max-width: 640px) {
-  .admin :is(table, tbody, td) { display: block; }
-  .admin tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0 1ch;
-    padding-block: calc(var(--row) / 2);
-    border-block-start: var(--hair) solid var(--line);
-  }
-  .admin :is(td, tr + tr td) { padding: 0; }
-  .admin td { grid-column: 1 / -1; }
-  .admin .features td:first-child { grid-column: 1; }
-  .admin .features td:nth-child(2) { grid-column: 2; }
-  .admin .features td:last-child { color: var(--muted); }
-  .admin td:has(button) { display: flex; flex-wrap: wrap; gap: 0 2ch; }
-}
-
 @media (max-width: 480px) {
   .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25em; }
   .field span { width: auto; }
   .field input { width: 100%; }
 }
 @media (pointer: coarse) {
-  :is(.admin, .form, .site-meta, .dialog) :is(button, input, textarea, select, summary) {
+  :is(.admin, .form, .dialog) :is(button, input, textarea, select, summary) {
     min-height: var(--tap);
     min-width: var(--tap);
   }

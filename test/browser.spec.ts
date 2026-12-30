@@ -672,7 +672,7 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   // The history is off until an owner turns it on. What was written before is in there.
   await page.goto(origin + "/admin");
   const saved = page.waitForResponse((response) => response.request().method() === "POST");
-  await page.locator(".features tr").filter({ hasText: "earlier versions" }).locator("select").selectOption("on");
+  await page.locator(".features li").filter({ hasText: "earlier versions" }).locator("select").selectOption("on");
   expect((await saved).ok()).toBe(true);
   await page.goto(origin + "/notes/how-it-works/");
   await actions.click();
@@ -723,18 +723,28 @@ async function checkSiteMetadata(page: Page) {
   await page.goto(origin + "/admin");
   const original = page.viewportSize()!;
   await page.setViewportSize({ width: 320, height: 640 });
-  const people = page.locator(".admin table").first().locator("td");
-  const name = await people.nth(0).boundingBox();
-  const email = await people.nth(1).boundingBox();
-  expect(email!.y).toBeGreaterThan(name!.y);
+  const people = page.getByRole("region", { name: "People" });
+  const [name, tools] = [people.locator("li .entry").first(), people.locator("li .tools").first()];
+  expect((await tools.boundingBox())!.y).toBeGreaterThan((await name.boundingBox())!.y);
   await expect(page.locator(".features select").first()).toBeVisible();
+  // The switches stay beside the names.
   expect(
     await page
-      .locator(".features tr")
-      .evaluateAll((rows) => rows.every((row) => row.children[2].getBoundingClientRect().top >= row.children[1].getBoundingClientRect().bottom - 1)),
+      .locator(".features .row")
+      .evaluateAll((rows) => rows.every((row) => row.children[2].getBoundingClientRect().top < row.children[1].getBoundingClientRect().top)),
   ).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.setViewportSize(original);
+  // What can be done is at the right edge in every row and foot.
+  const edges = await page.locator(".admin li .tools").evaluateAll((all) => all.map((each) => Math.round(each.getBoundingClientRect().right)));
+  expect(new Set(edges).size).toBe(1);
+  await people.getByRole("button", { name: "Invite one editor" }).click();
+  await expect(people.locator(".made")).toContainText("/invite#");
+  await people.getByRole("button", { name: "cancel" }).click();
+  await expect(people.locator(".made")).toHaveCount(0);
+  await expect(people.getByText("one new editor")).toHaveCount(0);
+  const audit = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(audit.violations.map((v) => [v.id, v.nodes.slice(0, 3).map((n) => n.target)])).toEqual([]);
   await page.getByLabel("Site title").fill("Browser title");
   await page.getByLabel("Homepage description").fill("Site summary");
   // A look at the result, first with what the front page says.

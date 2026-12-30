@@ -1,7 +1,7 @@
 // What search engines and links on other sites say about this one, with a look at the result.
 import { useRef, useState } from "react";
 import type { Metadata } from "../content/metadata.ts";
-import { MEDIA, previewOf, SOCIAL } from "../content/paths.ts";
+import { MEDIA, nameOf, previewOf, SOCIAL } from "../content/paths.ts";
 import { type getAdmin, removeMedium, type Result } from "../server/api.ts";
 import { Dialog } from "./dialog.tsx";
 import { Gallery } from "./gallery.tsx";
@@ -51,45 +51,58 @@ export function SiteMetadata({ meta, front, host, largest, busy, onSave }: Props
   return (
     <>
       <form
+        className="site-meta"
         onSubmit={async (event) => {
           event.preventDefault();
           if (await onSave(draft)) setSaved(true);
         }}
       >
-        <label>
-          Site title
-          <input name="title" maxLength={200} value={draft.title} placeholder={fallback.title} onChange={(event) => set({ title: event.target.value })} />
-        </label>
-        <label>
-          Homepage description
-          <textarea
-            name="description"
-            rows={3}
-            maxLength={1000}
-            value={draft.description}
-            placeholder={fallback.description}
-            onChange={(event) => set({ description: event.target.value })}
-          />
-        </label>
-        <p>
-          Social image: {draft.image ? decodeURI(draft.image).replace(/^.*\//, "") : template.socialImage ? "default" : "drawn from the tree"}
-          <br />
-          <TextButton label="choose image" ref={chooser} onClick={() => setChoosing(true)} />{" "}
-          {draft.image && <TextButton label="use default" onClick={() => set({ image: "" })} />}
-        </p>
-        <figure className="link-card" aria-label="A link to the site">
-          <img src={image} alt="" />
-          <figcaption>
-            <span>{host}</span>
-            <strong>{draft.title.trim() || fallback.title}</strong>
-            {description && <span>{description}</span>}
-          </figcaption>
-        </figure>
-        <TextButton type="submit" label="save metadata" disabled={busy} /> <span role="status">{isSaved ? "saved" : "Changes go live when you save."}</span>
+        {/* Like the attributes of a note. */}
+        <dl className="metadata">
+          <dt>Title</dt>
+          <dd>
+            <input
+              aria-label="Site title"
+              maxLength={200}
+              value={draft.title}
+              placeholder={fallback.title}
+              onChange={(event) => set({ title: event.target.value })}
+            />
+          </dd>
+          <dt>Description</dt>
+          <dd>
+            <textarea
+              aria-label="Homepage description"
+              rows={3}
+              maxLength={1000}
+              value={draft.description}
+              placeholder={fallback.description}
+              onChange={(event) => set({ description: event.target.value })}
+            />
+          </dd>
+          <dt>Image</dt>
+          <dd className="tools">
+            <span>{draft.image ? nameOf(decodeURI(draft.image)) : template.socialImage ? "the default" : "drawn for each page"}</span>
+            <TextButton label="choose image" ref={chooser} onClick={() => setChoosing(true)} />
+            {draft.image && <TextButton label="use default" onClick={() => set({ image: "" })} />}
+          </dd>
+          <dt>Preview</dt>
+          <dd>
+            <figure className="link-card" aria-label="A link to the site">
+              <img src={image} alt="" />
+              <figcaption>
+                <span>{host}</span>
+                <strong>{draft.title.trim() || fallback.title}</strong>
+                {description && <span>{description}</span>}
+              </figcaption>
+            </figure>
+          </dd>
+        </dl>
+        <TextButton type="submit" label="save metadata" disabled={busy} /> <span role="status">{isSaved ? "saved" : "Goes live when saved."}</span>
       </form>
       {isChoosing && (
         <Dialog title="Social image" close={close} size="wide">
-          <p>1200 × 630 fits best. Other shapes are cut off at the edges.</p>
+          <p>1200 × 630 fits best, the rest is cut off.</p>
           <Gallery only={SOCIAL} remove={remove} onPick={(url) => choose(encodeURI(url))} onFiles={(files) => uploads.upload(files.slice(0, 1))} />
           <UploadStatus jobs={uploads} />
         </Dialog>
