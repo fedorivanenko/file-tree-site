@@ -131,7 +131,8 @@ async function save(db: Db, person: Person, item: Entry, { edits, next, keep }: 
   const links = await finder(db);
   const now = Date.now();
   const isKept = item.draft !== null && (keep || item.draftBy !== person.name || now - (item.draftAt ?? 0) > KEEP_AFTER);
-  const isSame = next === renew(links, item.path, item.source);
+  // Texts that were imported have their links as they were written there.
+  const isSame = renew(links, path, next) === renew(links, path, item.source);
   const update = db
     .update(entry)
     .set({

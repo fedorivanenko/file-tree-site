@@ -321,6 +321,17 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   const label = folder.locator("dt").first();
   expect(Math.abs((await prompt.boundingBox())!.x - (await label.boundingBox())!.x)).toBeLessThan(2);
   if (test.info().project.name === "chromium") await visual(page, "editor");
+  // A discarded draft leaves the published text, and no mark.
+  const words = row.locator("[data-search-body][contenteditable]").first();
+  const published = await words.innerText();
+  await words.click();
+  await page.keyboard.type("Not for long ");
+  await page.keyboard.press("Escape");
+  await row.locator(".draft", { hasText: "edited" }).click();
+  await row.getByRole("button", { name: "discard" }).click();
+  await row.getByRole("button", { name: "discard" }).click();
+  await expect(row.locator(".draft")).toHaveCount(0);
+  await expect.poll(() => words.innerText()).toBe(published);
   // The badge opens a menu above it, which closes like every popup.
   const site = toolbar.getByRole("group", { name: "Site menu" });
   await badge.click();

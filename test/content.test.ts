@@ -64,6 +64,19 @@ test("links to drafts lead nowhere for visitors", async () => {
   assert.doesNotMatch(nodes[0].html, /href/);
 });
 
+test("nothing is left of a discarded draft when the links of the text are as they were imported", async () => {
+  const { platform } = await createPlatform();
+  const { db } = platform;
+  await create(platform, editor, "other");
+  const { id } = await create(platform, editor, "note");
+  const imported = writeDocument(text(block([link("other", "other")])));
+  await db.update(entry).set({ source: imported, published: true }).where(eq(entry.id, id));
+  await content.saveDraft(platform, editor, { id, edits: 0, text: text("changed") });
+  await content.discard(platform, editor, id, 1);
+  const read = () => db.select({ source: entry.source, draft: entry.draft }).from(entry).where(eq(entry.id, id));
+  assert.deepEqual(await read(), [{ source: imported, draft: null }]);
+});
+
 test("visitors get the published text until the draft is published", async () => {
   const { platform } = await createPlatform();
   const { db } = platform;
