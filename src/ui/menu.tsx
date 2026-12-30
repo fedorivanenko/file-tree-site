@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import type { EditorNode } from "../content/tree.ts";
 import type { Result } from "../server/api.ts";
 import { useAction } from "./action.ts";
+import { ActionPopup } from "./action-popup.tsx";
 import type { Desk } from "./editor-session.ts";
 import { Dialog } from "./dialog.tsx";
 import { copyLink, summonKeyboard } from "./input.ts";
@@ -11,6 +12,9 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
   const { busy, problem, setProblem, run } = useAction();
   const [shown, setShown] = useState<"actions" | "folders" | "metadata" | null>(null);
   const [isAsking, setAsking] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  /** A press on the button closes the menu before the click, which would open it again. */
+  const wasOpen = useRef(false);
   const close = () => {
     setShown(null);
     setAsking(false);
@@ -26,25 +30,75 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
     close();
     next();
   };
-  const tool = (name: string, onClick: () => void) => (
-    <button type="button" disabled={busy} onClick={onClick} aria-label={name} data-danger={/delete|discard|hide/.test(name) || undefined}>
-      [{name}]
+  const tool = (name: string, onClick: () => void, title?: string) => (
+    <button type="button" disabled={busy} onClick={onClick} title={title} data-danger={/delete|hide/.test(name) || undefined}>
+      {name}
     </button>
   );
-  const remove = () => act(() => desk.commands.remove(node));
+  const atOnce = node.state.published ? "Visitors see this immediately" : undefined;
 
   return (
     <span className="actions" data-tool="" data-open={shown !== null || undefined}>
       <button
-        aria-haspopup="dialog"
+        ref={opener}
         type="button"
         aria-expanded={shown !== null}
         aria-label={`Actions for ${node.name || "the front page"}`}
-        onClick={() => (shown ? close() : setShown("actions"))}
+        onPointerDown={() => {
+          wasOpen.current = shown !== null;
+        }}
+        onClick={(event) => (shown || (event.detail && wasOpen.current) ? close() : setShown("actions"))}
       >
         […]
       </button>
-      {shown && (
+      {shown === "actions" && (
+        <ActionPopup label={node.name || "front page"} opener={opener} close={close}>
+          {isAsking ? (
+            <Fragment key="question">
+              <span role="alert">
+                Move {node.name}
+                {node.kind === "folder" ? " and everything inside it" : ""} to trash?{node.state.published && " Visitors lose it immediately."}
+              </span>
+              {tool("delete", () => act(() => desk.commands.remove(node)))}
+              {/* biome-ignore lint/a11y/noAutofocus: the button that had the focus is gone */}
+              <button type="button" autoFocus onClick={() => setAsking(false)}>
+                cancel
+              </button>
+            </Fragment>
+          ) : (
+            <Fragment key="actions">
+              {can.move &&
+                tool(
+                  "rename",
+                  () => {
+                    summonKeyboard();
+                    leave(() => desk.commands.startNaming(node))();
+                  },
+                  atOnce,
+                )}
+              {can.write && node.url !== "/" && tool("metadata", () => setShown("metadata"))}
+              {can.move && tool("move", () => setShown("folders"), atOnce)}
+              {node.state.published
+                ? can.hide && tool("hide", () => act(() => desk.commands.hide(node)), atOnce)
+                : can.publish && tool("publish", () => act(() => desk.commands.publish(node)), "Visitors see it from then on")}
+              {onFill && tool("pop-up", leave(onFill), "Open in a pop-up")}
+              {desk.features.copyLink &&
+                tool("copy link", async () => {
+                  if (await copyLink(node.url)) close();
+                  else setProblem("The browser did not allow copying.");
+                })}
+              {can.history &&
+                tool(
+                  "history",
+                  leave(() => desk.commands.openHistory(node)),
+                )}
+              {can.move && tool("delete", () => setAsking(true))}
+            </Fragment>
+          )}
+          {problem && <Problem text={problem} />}
+        </ActionPopup>
+      )}
+      {shown && shown !== "actions" && (
         <Dialog key={shown} title={shown === "folders" ? `move ${node.name} to` : node.name || "front page"} close={close}>
           {shown === "metadata" && (
             <form
@@ -67,39 +121,6 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
                 [save draft]
               </button>
             </form>
-          )}
-          {shown === "actions" && node.state.published && can.move && <span className="immediate">Rename, move, hide and delete take effect immediately.</span>}
-          {shown === "actions" && (
-            <>
-              {can.move &&
-                tool("rename", () => {
-                  summonKeyboard();
-                  leave(() => desk.commands.startNaming(node))();
-                })}
-              {can.write && node.url !== "/" && tool("metadata", () => setShown("metadata"))}
-              {can.move && tool("move", () => setShown("folders"))}
-              {node.state.published
-                ? can.hide && tool("hide", () => act(() => desk.commands.hide(node)))
-                : can.publish && tool("publish", () => act(() => desk.commands.publish(node)))}
-              {onFill && tool("open in a pop-up", leave(onFill))}
-              {desk.features.copyLink &&
-                tool("copy link", async () => {
-                  if (await copyLink(node.url)) close();
-                  else setProblem("The browser did not allow copying.");
-                })}
-              {can.history &&
-                tool(
-                  "history",
-                  leave(() => desk.commands.openHistory(node)),
-                )}
-              {isAsking && (
-                <span role="alert">
-                  Move {node.name}
-                  {node.kind === "folder" ? " and everything inside it" : ""} to trash? Published content disappears immediately.
-                </span>
-              )}
-              {can.move && tool(isAsking ? "really delete?" : "delete", isAsking ? remove : () => setAsking(true))}
-            </>
           )}
           {shown === "folders" &&
             desk.foldersFor(node).map(({ folder, isHere }) => (

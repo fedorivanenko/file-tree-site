@@ -148,6 +148,39 @@
   color: var(--strong);
 }
 
+/* Actions of a row, in words; see action-popup.tsx. The browser would give it a place and space of its own. */
+.popup[popover] {
+  inset: auto;
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: calc(100vw - 8px);
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  text-align: left;
+}
+
+.popup[popover] button {
+  width: auto;
+  padding: 0 1ch;
+  color: var(--strong);
+  white-space: nowrap;
+}
+
+.popup[popover] button[data-danger] {
+  color: var(--alert);
+}
+
+.popup[popover] > [role="alert"] {
+  padding: calc((var(--control) - var(--row)) / 2) 1ch;
+  white-space: normal;
+}
+
+/* Inside, or the border of the popup would be under it. */
+.popup[popover] button:focus-visible {
+  outline-offset: -2px;
+}
+
 .prose textarea {
   min-height: 0;
   padding: 0;

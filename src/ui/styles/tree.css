@@ -314,7 +314,7 @@ a.name {
   display: block;
   text-align: left;
 }
-.dialog > :is(strong, .immediate, p) { margin-bottom: var(--row); }
+.dialog > :is(strong, p) { margin-bottom: var(--row); }
 .dialog > button[style] { padding-left: min(calc(var(--depth) * 2ch), 50%); }
 
 /* Stays in view above what is long. */

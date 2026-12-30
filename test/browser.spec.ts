@@ -337,13 +337,29 @@ test("save and publish an inline edit", async ({ page, browser }) => {
     });
     await actions.evaluate((button) => button.scrollIntoView({ block: "center" }));
     await actions.click();
-    const menu = page.getByRole("dialog", { name: "how-it-works" });
+    const menu = page.getByRole("group", { name: "how-it-works", exact: true });
     await expect(menu).toBeVisible();
     await expect(menu.getByRole("button", { name: "rename" })).toBeFocused();
     await expect(menu.getByRole("button", { name: "history" })).toHaveCount(0);
     const bounds = (await menu.boundingBox())!;
-    expect(Math.abs(bounds.x + bounds.width / 2 - width / 2)).toBeLessThan(2);
-    expect(Math.abs(bounds.y + bounds.height / 2 - 400)).toBeLessThan(2);
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+    const at = (await actions.boundingBox())!;
+    expect(at.y - bounds.y - bounds.height, "right above its button").toBeGreaterThanOrEqual(0);
+    expect(at.y - bounds.y - bounds.height).toBeLessThan(20);
+    // A second click closes it, and deleting asks first.
+    await actions.click();
+    await expect(menu).toBeHidden();
+    await actions.click();
+    await menu.getByRole("button", { name: "delete" }).click();
+    await expect(menu).toContainText("to trash?");
+    await expect(menu.getByRole("button", { name: "cancel" })).toBeFocused();
+    const asking = (await menu.boundingBox())!;
+    expect(asking.x).toBeGreaterThanOrEqual(0);
+    // Its lines break elsewhere in a narrow window.
+    expect(Math.abs(asking.x + asking.width - bounds.x - bounds.width)).toBeLessThan(8);
+    await menu.getByRole("button", { name: "cancel" }).click();
+    await expect(menu.getByRole("button", { name: "rename" })).toBeVisible();
     if (width === 375) await page.mouse.click(2, 2);
     else await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
@@ -586,7 +602,7 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   expect((await saved).ok()).toBe(true);
   await page.goto(origin + "/notes/how-it-works/");
   await actions.click();
-  await page.getByRole("dialog", { name: "how-it-works" }).getByRole("button", { name: "history", exact: true }).click();
+  await page.getByRole("group", { name: "how-it-works", exact: true }).getByRole("button", { name: "history", exact: true }).click();
   await expect(page.getByRole("region", { name: "History of how-it-works" }).locator(".version").first()).toBeVisible();
 });
 
