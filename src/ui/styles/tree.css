@@ -403,7 +403,6 @@ a.name {
 }
 
 .dialog > button { min-height: var(--control); }
-.dialog > button[data-danger], .dialog > [role="alert"] { color: var(--alert); }
 .dialog > [role="alert"] { margin-top: var(--row); }
 .dialog > button:hover:not(:disabled), .toolbar a:hover { background: var(--panel); }
 .dialog > button:active:not(:disabled), .toolbar :is(button, a):active { background: var(--strong); color: var(--page); }

@@ -1,4 +1,4 @@
-import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
+import { type MouseEvent, type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 import { PopupBox } from "./popup-box.tsx";
 
 type Props = {
@@ -10,6 +10,26 @@ type Props = {
 };
 
 const GAP = 4;
+
+/** For the button that opens and closes one. */
+export function useOpener(isOpen: boolean, open: () => void, close: () => void) {
+  const ref = useRef<HTMLButtonElement>(null);
+  /** A press on the button closes the popup before the click, which would open it again. */
+  const wasOpen = useRef(false);
+  return {
+    ref,
+    "aria-expanded": isOpen,
+    onPointerDown: () => {
+      wasOpen.current = isOpen;
+    },
+    onClick: (event: MouseEvent<HTMLButtonElement>) => {
+      if (isOpen || (event.detail && wasOpen.current)) return close();
+      // Safari doesn't on a click, and the focus comes back to where it was.
+      event.currentTarget.focus({ preventScroll: true });
+      open();
+    },
+  };
+}
 
 /** Actions beside the button that opens them, in one line. Escape and a click elsewhere close it. */
 export function ActionPopup({ label, opener, close, children }: Props) {

@@ -6,7 +6,9 @@ import type { EditorNode } from "../content/tree.ts";
 import type { Result } from "../server/api.ts";
 import { useAction } from "./action.ts";
 import type { Desk } from "./editor-session.ts";
-import { Dialog } from "./dialog.tsx";
+import { ActionPopup, useOpener } from "./action-popup.tsx";
+import { PopupButton } from "./popup-box.tsx";
+import { Question } from "./question.tsx";
 import { Problem } from "./problem.tsx";
 
 const CurrentSave = createContext<SaveState>(null);
@@ -22,14 +24,15 @@ export function SaveScope({ children }: { children: ReactNode }) {
 
 export function Status({ node, desk, fallback = null }: { node: EditorNode; desk: Desk; fallback?: ReactNode }) {
   const { busy, problem, setProblem, run } = useAction();
-  const [isOpen, setOpen] = useState(false);
+  const [shown, setShown] = useState<"actions" | "comparison" | null>(null);
   const [isAsking, setAsking] = useState(false);
   const close = () => {
-    setOpen(false);
+    setShown(null);
     setAsking(false);
     setProblem(null);
   };
 
+  const opener = useOpener(shown !== null, () => setShown("actions"), close);
   const status = useContext(CurrentSave);
   const { published, edited, removing } = node.state;
   const feedback = status && (
@@ -42,44 +45,41 @@ export function Status({ node, desk, fallback = null }: { node: EditorNode; desk
   const act = (command: (node: EditorNode) => Promise<Result<unknown>>) => async () => {
     if (await run(() => command(node))) close();
   };
-  const tool = (name: string, onClick: () => void) => (
-    <button type="button" disabled={busy} onClick={onClick} aria-label={name} data-danger={/delet|discard|hide/.test(name) || undefined}>
-      [{name}]
-    </button>
-  );
+  const tool = (label: string, onClick: () => void, isDanger?: boolean) => <PopupButton label={label} disabled={busy} onClick={onClick} isDanger={isDanger} />;
   return (
     <span className="status" data-tool="">
       <button
         type="button"
         className="draft"
-        aria-haspopup="dialog"
-        aria-expanded={isOpen}
         title={removing ? "Visitors still see this" : published ? "Visitors see the published text" : "Visitors can't see this"}
-        onClick={() => setOpen(!isOpen)}
+        {...opener}
       >
         {feedback ?? (removing ? "deleted" : published ? "edited" : "draft")}
       </button>
-      {isOpen && (
-        <Dialog title={node.name || "front page"} close={close}>
-          {removing ? (
+      {shown === "actions" && (
+        <ActionPopup label={node.name || "front page"} opener={opener.ref} close={close}>
+          {isAsking ? (
+            <Question label="discard" disabled={busy} onNo={() => setAsking(false)} onYes={act(desk.commands.discard)}>
+              Discard your changes? The published text stays.
+            </Question>
+          ) : removing ? (
             <>
-              <p>Deleted{node.kind === "folder" && ", with everything inside it"}. Visitors see it until you publish that. Then it goes to the trash.</p>
-              {can.publish && tool("publish deletion", act(desk.commands.publishRemoval))}
+              <span>Visitors still see it.</span>
+              {can.publish && tool("publish deletion", act(desk.commands.publishRemoval), true)}
               {can.move && tool("restore", act(desk.commands.keep))}
             </>
           ) : (
             <>
-              {node.state.text && <Comparison id={node.id} />}
+              {node.state.text && tool("compare", () => setShown("comparison"))}
               {can.publish && tool("publish", act(desk.commands.publish))}
-              {edited &&
-                published &&
-                can.write &&
-                tool(isAsking ? "really discard?" : "discard", isAsking ? act(desk.commands.discard) : () => setAsking(true))}
+              {edited && published && can.write && tool("discard", () => setAsking(true), true)}
             </>
           )}
           {problem && <Problem text={problem} />}
-        </Dialog>
+        </ActionPopup>
       )}
+      {/* Whoever has compared probably wants to publish. */}
+      {shown === "comparison" && <Comparison id={node.id} close={() => setShown("actions")} />}
     </span>
   );
 }

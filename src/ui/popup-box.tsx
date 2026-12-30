@@ -17,7 +17,7 @@ type ButtonProps = {
   isDanger?: boolean;
   /** Leaves the focus where it is, or nothing would be selected any more. */
   keepsFocus?: boolean;
-} & Pick<ComponentProps<"button">, "title" | "disabled" | "autoFocus" | "onClick">;
+} & Pick<ComponentProps<"button">, "title" | "disabled" | "onClick" | "ref">;
 
 export function PopupButton({ label, icon, children, isOn, isDanger, keepsFocus, title, ...rest }: ButtonProps) {
   const shown = icon ? <Icon name={icon} /> : children;

@@ -160,7 +160,7 @@
   outline-offset: -2px;
 }
 
-.popup > [role="alert"] {
+.popup > span {
   padding: calc((var(--control) - var(--row)) / 2) 1ch;
 }
 

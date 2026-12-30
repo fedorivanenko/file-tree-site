@@ -1,10 +1,11 @@
-import { Comparison } from "./comparison.tsx";
+import { CompareButton } from "./comparison.tsx";
 import { useEffect, useRef, useState } from "react";
 import type { EditorNode } from "../content/tree.ts";
 import { getHistory, readVersion } from "../server/api.ts";
 import { useAction } from "./action.ts";
 import type { Desk } from "./editor-session.ts";
 import { Problem } from "./problem.tsx";
+import { TextButton } from "./text-button.tsx";
 
 type Version = { version: number; savedAt: number; savedBy: string; isDraft: boolean };
 
@@ -41,9 +42,7 @@ export function History({ node, desk }: { node: EditorNode; desk: Desk }) {
 
   return (
     <section ref={panel} className="versions" aria-label={`History of ${node.name || "the front page"}`} tabIndex={-1}>
-      <button type="button" onClick={onClose}>
-        [back to the text]
-      </button>
+      <TextButton label="back to the text" onClick={onClose} />
       {problem && <Problem text={problem} />}
       {!versions && !problem && <p>loading</p>}
       {versions?.map(({ version, savedAt, savedBy, isDraft }) => (
@@ -55,12 +54,10 @@ export function History({ node, desk }: { node: EditorNode; desk: Desk }) {
           </button>
           {open?.version === version && (
             <>
-              <Comparison id={id} version={version} />
+              <CompareButton id={id} version={version} />
               <div className="past prose" dangerouslySetInnerHTML={{ __html: open.html }} />
               {desk.can(node).write && (
-                <button type="button" disabled={busy} onClick={() => reuse(version)} title="Your current draft goes to the history.">
-                  [use this as the draft]
-                </button>
+                <TextButton label="use this as the draft" disabled={busy} onClick={() => reuse(version)} title="Your current draft goes to the history." />
               )}
             </>
           )}

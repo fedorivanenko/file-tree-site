@@ -7,6 +7,8 @@ import { getMedia, type Result } from "../server/api.ts";
 import { useAction } from "./action.ts";
 import { Icon } from "./icon.tsx";
 import { Problem } from "./problem.tsx";
+import { ConfirmButton } from "./question.tsx";
+import { TextButton } from "./text-button.tsx";
 
 type Props = {
   /** Saves the text, so that the list knows what it uses. */
@@ -20,7 +22,6 @@ export function Gallery({ save, remove: removeMedium, onPick, onFiles }: Props) 
   const { busy, problem, run } = useAction();
   const [media, setMedia] = useState<Medium[] | null>(null);
   const [query, setQuery] = useState("");
-  const [asking, setAsking] = useState<string | null>(null);
   const search = useRef<HTMLInputElement>(null);
   const files = useRef<HTMLInputElement>(null);
 
@@ -36,7 +37,6 @@ export function Gallery({ save, remove: removeMedium, onPick, onFiles }: Props) 
   }, []);
 
   const remove = async (id: string) => {
-    setAsking(null);
     if (await run(() => removeMedium(id))) setMedia((all) => all && all.filter((medium) => medium.id !== id));
     // The button is gone, and the keyboard needs a place to be.
     search.current?.focus();
@@ -60,9 +60,7 @@ export function Gallery({ save, remove: removeMedium, onPick, onFiles }: Props) 
           autoComplete="off"
           spellCheck={false}
         />
-        <button type="button" onClick={() => files.current?.click()}>
-          [upload]
-        </button>
+        <TextButton label="upload" onClick={() => files.current?.click()} />
         <input ref={files} type="file" accept="image/*,video/*,.html,.htm" multiple hidden onChange={(event) => onFiles([...(event.target.files ?? [])])} />
       </div>
       {problem && <Problem text={problem} />}
@@ -91,15 +89,13 @@ export function Gallery({ save, remove: removeMedium, onPick, onFiles }: Props) 
                 {usedIn.length ? `in ${usedIn.map((path) => `/${path}`).join(", ")}` : "not used"}
               </span>
             </button>
-            <button
-              type="button"
+            <ConfirmButton
+              label="delete"
+              about={`Delete ${name}`}
+              question={usedIn.length ? `Delete ${name}? It is used in ${usedIn.map((path) => `/${path}`).join(", ")}.` : `Delete ${name}?`}
               disabled={busy}
-              aria-label={`Delete ${name}`}
-              onBlur={() => setAsking(null)}
-              onClick={() => (asking === id ? remove(id) : setAsking(id))}
-            >
-              [{asking !== id ? "delete" : usedIn.length ? "used, delete?" : "really delete?"}]
-            </button>
+              onConfirm={() => remove(id)}
+            />
           </li>
         ))}
       </ul>

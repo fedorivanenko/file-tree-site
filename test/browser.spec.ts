@@ -434,7 +434,7 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   const outside = await browser.newPage();
   expect((await outside.goto(origin + "/hello.txt"))!.status()).toBe(404);
   await uploaded.locator(".draft").click();
-  await page.getByRole("dialog", { name: "hello.txt" }).getByRole("button", { name: "publish" }).click();
+  await uploaded.getByRole("group", { name: "hello.txt" }).getByRole("button", { name: "publish" }).click();
   await expect(uploaded.locator(".draft")).toHaveCount(0);
   expect((await outside.goto(origin + "/hello.txt"))!.status()).toBe(200);
   // It has no attributes, and gets its name from the menu.
@@ -453,7 +453,7 @@ test("save and publish an inline edit", async ({ page, browser }) => {
     await uploaded.locator(".draft").click();
   };
   await remove();
-  const removal = page.getByRole("dialog", { name: "hello.txt" });
+  const removal = uploaded.getByRole("group", { name: "hello.txt" });
   await removal.getByRole("button", { name: "restore" }).click();
   await expect(uploaded.locator(".draft")).toHaveCount(0);
   await remove();
@@ -509,6 +509,21 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await expect(text.locator("> *").nth(0)).toHaveText("another: first line");
   await expect(text.locator("> *").nth(1).locator("img")).toHaveAttribute("alt", "A dot");
   await expect(text.locator("> *").nth(2)).toHaveText("Second line");
+
+  // Deleting it from the gallery asks first. Escape only closes the question.
+  await text.locator("> *").nth(2).click();
+  await add.click();
+  const asking = page.getByRole("group", { name: /^Delete dot/ });
+  const gone = gallery.getByRole("button", { name: /^Delete dot/ });
+  await gone.click();
+  await expect(asking).toContainText("It is used in /another.");
+  await expect(asking.getByRole("button", { name: "cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(asking).toHaveCount(0);
+  await expect(gallery).toBeVisible();
+  await expect(gone).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(gallery).toBeHidden();
 
   // A slash in an empty line opens the same dialog, and Escape leaves the slash.
   await text.locator("> *").nth(2).click();
@@ -627,6 +642,17 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await expect(other.locator(".save-status")).toHaveCount(0);
   await expect(other.locator('li[data-url="/notes/how-it-works/"] .detail .draft')).toHaveText("edited");
   await checkSiteMetadata(page);
+
+  // What can't be undone asks beside its button.
+  await page.goto(origin + "/admin");
+  await page.getByRole("button", { name: "delete everything for good" }).click();
+  const forever = page.getByRole("group", { name: "Delete everything in the trash for good?" });
+  await forever.getByRole("button", { name: "cancel" }).click();
+  await expect(forever).toHaveCount(0);
+  await expect(page.getByText("Trash is empty.")).toHaveCount(0);
+  await page.getByRole("button", { name: "delete everything for good" }).click();
+  await forever.getByRole("button", { name: "delete" }).click();
+  await expect(page.getByText("Trash is empty.")).toBeVisible();
 
   // The history is off until an owner turns it on. What was written before is in there.
   await page.goto(origin + "/admin");

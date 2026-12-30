@@ -1,31 +1,35 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { compareText } from "../server/api.ts";
 import { useAction } from "./action.ts";
 import { Dialog } from "./dialog.tsx";
+import { Problem } from "./problem.tsx";
+import { TextButton } from "./text-button.tsx";
 
-export function Comparison({ id, version = 0 }: { id: string; version?: number }) {
+type Props = { id: string /** An earlier version, or what is published. */; version?: number };
+
+export function CompareButton(props: Props) {
   const [isOpen, setOpen] = useState(false);
-  const [pair, setPair] = useState<{ before: string; after: string } | null>(null);
-  const { busy, problem, run } = useAction();
-  const show = async () => {
-    setPair(null);
-    setOpen(true);
-    const result = await run(() => compareText({ data: { id, version } }));
-    if (result) setPair(result.value);
-  };
   return (
     <>
-      <button type="button" disabled={busy} onClick={show}>
-        [compare]
-      </button>
-      {isOpen && (
-        <Dialog title="Compare saved text" close={() => setOpen(false)} size="wide">
-          <div className="comparison">
-            {problem ?? (pair ? <Changes {...pair} label={version ? "Revision " + version : "Published"} /> : "Loading saved text…")}
-          </div>
-        </Dialog>
-      )}
+      <TextButton label="compare" onClick={() => setOpen(true)} />
+      {isOpen && <Comparison {...props} close={() => setOpen(false)} />}
     </>
+  );
+}
+
+export function Comparison({ id, version = 0, close }: Props & { close: () => void }) {
+  const [pair, setPair] = useState<{ before: string; after: string } | null>(null);
+  const { problem, run } = useAction();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read once, when it opens
+  useEffect(() => {
+    run(() => compareText({ data: { id, version } })).then((read) => read && setPair(read.value));
+  }, []);
+  return (
+    <Dialog title="Compare saved text" close={close} size="wide">
+      <div className="comparison">
+        {problem ? <Problem text={problem} /> : pair ? <Changes {...pair} label={version ? "Revision " + version : "Published"} /> : "Loading saved text…"}
+      </div>
+    </Dialog>
   );
 }
 

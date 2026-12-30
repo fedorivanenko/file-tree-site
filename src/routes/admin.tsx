@@ -17,6 +17,11 @@ import {
 import { canManage, canPublish, ROLES } from "../auth/roles.ts";
 import { FEATURES, STATES } from "../content/features.ts";
 import { useAction } from "../ui/action.ts";
+import { Problem } from "../ui/problem.tsx";
+import { ConfirmButton } from "../ui/question.tsx";
+import { copyLink } from "../ui/input.ts";
+import { Feedback } from "../ui/feedback.tsx";
+import { TextButton } from "../ui/text-button.tsx";
 
 export const Route = createFileRoute("/admin")({
   loader: async () => {
@@ -33,34 +38,20 @@ function Admin() {
   const { busy, problem, change } = useAction();
   const [saved, setSaved] = useState(false);
   const [link, setLink] = useState<{ text: string; url: string } | null>(null);
-  const [asking, setAsking] = useState<string | null>(null);
   // Only the browser knows the domain.
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
 
   const showLink = (text: string, token: string) => setLink({ text, url: `${window.location.origin}/invite#${token}` });
-  const button = (label: string, onClick: () => unknown) => (
-    <button type="button" disabled={busy} onClick={onClick}>
-      [{label}]
-    </button>
-  );
-  /** Asks once more before something that can't be undone. */
-  const confirm = (key: string, label: string, onClick: () => unknown) =>
-    asking === key
-      ? button(`really ${label}?`, () => {
-          setAsking(null);
-          onClick();
-        })
-      : button(label, () => setAsking(key));
-
+  const button = (label: string, onClick: () => unknown) => <TextButton label={label} disabled={busy} onClick={onClick} />;
   return (
     <main className="admin">
       <p>
         <a href="/">Back to the site</a>
       </p>
       {problem && (
-        <p className="problem" role="alert">
-          {problem}
+        <p>
+          <Problem text={problem} />
         </p>
       )}
       {people && (
@@ -93,7 +84,14 @@ function Admin() {
                       const made = await change(() => resetPassword({ data: { id } }));
                       if (made) showLink(`Sets a new password for ${name}`, made.value);
                     })}{" "}
-                    {id !== person.id && confirm(id, "remove", () => change(() => removePerson({ data: { id } })))}
+                    {id !== person.id && (
+                      <ConfirmButton
+                        label="remove"
+                        question={`Remove ${name} from this site?`}
+                        disabled={busy}
+                        onConfirm={() => change(() => removePerson({ data: { id } }))}
+                      />
+                    )}
                   </td>
                 </tr>
               ))}
@@ -114,7 +112,7 @@ function Admin() {
             <p className="link">
               {link.text}. Send this link to them. It works once, within 7 days.
               <br />
-              <strong>{link.url}</strong> {button("copy", () => navigator.clipboard.writeText(link.url))}
+              <strong>{link.url}</strong> {button("copy", () => copyLink(link.url))}
             </p>
           )}
           {invites.length > 0 && (
@@ -168,10 +166,7 @@ function Admin() {
               Social image
               <input name="image" placeholder="/cover.png" maxLength={2048} defaultValue={meta.image} />
             </label>
-            <button type="submit" disabled={busy}>
-              [save metadata]
-            </button>{" "}
-            <span role="status">{saved ? "saved" : "Changes go live immediately."}</span>
+            <TextButton label="save metadata" type="submit" disabled={busy} /> <span role="status">{saved ? "saved" : "Changes go live immediately."}</span>
           </form>
           <details>
             <summary>Advanced</summary>
@@ -183,9 +178,7 @@ function Admin() {
               }}
             >
               <input name="domain" defaultValue={domain} placeholder="example.com" aria-label="Main domain" />{" "}
-              <button type="submit" disabled={busy}>
-                [save]
-              </button>
+              <TextButton label="save" type="submit" disabled={busy} />
             </form>
           </details>
         </section>
@@ -225,7 +218,14 @@ function Admin() {
             {apps.map(({ id, name }) => (
               <tr key={id}>
                 <td>{name ?? id}</td>
-                <td>{confirm(id, "disconnect", () => change(() => removeApp({ data: { id } })))}</td>
+                <td>
+                  <ConfirmButton
+                    label="disconnect"
+                    question={`Disconnect ${name ?? id}?`}
+                    disabled={busy}
+                    onConfirm={() => change(() => removeApp({ data: { id } }))}
+                  />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -248,8 +248,19 @@ function Admin() {
             ))}
           </tbody>
         </table>
-        {trash.length > 0 && canManage(person.role) && <p>{confirm("trash", "delete everything for good", () => change(() => emptyTrash()))}</p>}
+        {trash.length > 0 && canManage(person.role) && (
+          <p>
+            <ConfirmButton
+              label="delete everything for good"
+              answer="delete"
+              question="Delete everything in the trash for good?"
+              disabled={busy}
+              onConfirm={() => change(() => emptyTrash())}
+            />
+          </p>
+        )}
       </section>
+      <Feedback />
     </main>
   );
 }

@@ -1,26 +1,26 @@
-import { type ComponentProps, Fragment, useRef, useState } from "react";
+import { type ComponentProps, useState } from "react";
 import type { EditorNode } from "../content/tree.ts";
 import type { Result } from "../server/api.ts";
 import { useAction } from "./action.ts";
-import { ActionPopup } from "./action-popup.tsx";
+import { ActionPopup, useOpener } from "./action-popup.tsx";
 import type { Desk } from "./editor-session.ts";
 import { Dialog } from "./dialog.tsx";
 import { copyLink, summonKeyboard } from "./input.ts";
 import { PopupButton } from "./popup-box.tsx";
 import { Problem } from "./problem.tsx";
+import { Question } from "./question.tsx";
+import { TextButton } from "./text-button.tsx";
 
 export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onFill?: () => void }) {
   const { busy, problem, setProblem, run } = useAction();
   const [shown, setShown] = useState<"actions" | "folders" | null>(null);
   const [isAsking, setAsking] = useState(false);
-  const opener = useRef<HTMLButtonElement>(null);
-  /** A press on the button closes the menu before the click, which would open it again. */
-  const wasOpen = useRef(false);
   const close = () => {
     setShown(null);
     setAsking(false);
     setProblem(null);
   };
+  const opener = useOpener(shown !== null, () => setShown("actions"), close);
   const can = desk.can(node);
   if (!can.move && !can.publish && !can.history) return null;
 
@@ -38,32 +38,16 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
 
   return (
     <span className="actions" data-tool="" data-open={shown !== null || undefined}>
-      <button
-        ref={opener}
-        type="button"
-        aria-expanded={shown !== null}
-        aria-label={`Actions for ${node.name || "the front page"}`}
-        onPointerDown={() => {
-          wasOpen.current = shown !== null;
-        }}
-        onClick={(event) => (shown || (event.detail && wasOpen.current) ? close() : setShown("actions"))}
-      >
-        […]
-      </button>
+      <TextButton label="…" aria-label={`Actions for ${node.name || "the front page"}`} {...opener} />
       {shown === "actions" && (
-        <ActionPopup label={node.name || "front page"} opener={opener} close={close}>
+        <ActionPopup label={node.name || "front page"} opener={opener.ref} close={close}>
           {isAsking ? (
-            <Fragment key="question">
-              <span role="alert">
-                Move {node.name}
-                {node.kind === "folder" ? " and everything inside it" : ""} to trash?{node.state.published && " Visitors see it until you publish that."}
-              </span>
-              {tool("delete", () => act(() => desk.commands.remove(node)), { isDanger: true })}
-              {/* The button that had the focus is gone. */}
-              <PopupButton label="cancel" autoFocus onClick={() => setAsking(false)} />
-            </Fragment>
+            <Question label="delete" disabled={busy} onNo={() => setAsking(false)} onYes={() => act(() => desk.commands.remove(node))}>
+              Move {node.name}
+              {node.kind === "folder" ? " and everything inside it" : ""} to trash?{node.state.published && " Visitors see it until you publish that."}
+            </Question>
           ) : (
-            <Fragment key="actions">
+            <>
               {/* Notes and folders have their name among their attributes. */}
               {can.move &&
                 !can.write &&
@@ -95,7 +79,7 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
                 ? can.hide && tool("hide", () => act(() => desk.commands.hide(node)), { title: atOnce, isDanger: true })
                 : can.publish && tool("publish", () => act(() => desk.commands.publish(node)), { title: "Visitors see it from then on" })}
               {can.move && !node.state.removing && tool("delete", () => setAsking(true), { isDanger: true })}
-            </Fragment>
+            </>
           )}
           {problem && <Problem text={problem} />}
         </ActionPopup>
