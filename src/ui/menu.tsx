@@ -85,9 +85,6 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
                   atOnce,
                 )}
               {can.move && iconTool("move", "Move to another folder", () => setShown("folders"))}
-              {node.state.published
-                ? can.hide && tool("hide", () => act(() => desk.commands.hide(node)), atOnce)
-                : can.publish && tool("publish", () => act(() => desk.commands.publish(node)), "Visitors see it from then on")}
               {onFill && iconTool("full", "Open in a pop-up", leave(onFill))}
               {desk.features.copyLink &&
                 iconTool("link", "Copy link", async () => {
@@ -99,6 +96,9 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
                   "history",
                   leave(() => desk.commands.openHistory(node)),
                 )}
+              {node.state.published
+                ? can.hide && tool("hide", () => act(() => desk.commands.hide(node)), atOnce)
+                : can.publish && tool("publish", () => act(() => desk.commands.publish(node)), "Visitors see it from then on")}
               {can.move && tool("delete", () => setAsking(true))}
             </Fragment>
           )}
