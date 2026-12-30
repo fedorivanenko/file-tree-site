@@ -62,7 +62,7 @@ Both commands seed an empty site from `content/`. Once the site is seeded, chang
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/editing-dark.png">
-  <img src="docs/images/editing-light.png" alt="Edit mode, with actions to add files, folders, descriptions and attributes" width="720">
+  <img src="docs/images/editing-light.png" alt="Edit mode, with actions to add notes, folders, descriptions and attributes" width="720">
 </picture>
 
 <picture>
@@ -70,7 +70,7 @@ Both commands seed an empty site from `content/`. Once the site is seeded, chang
   <img src="docs/images/search-light.png" alt="Search results highlighted in the tree" width="720">
 </picture>
 
-The public site is readable without JavaScript, works on phones and has light and dark themes. Dated notes appear in an RSS feed at `/feed.xml`. The site also has a sitemap and generated social cards, and each note or folder can set its own page title and description. Owners can configure site metadata and enable features for everyone, only logged-in users, or nobody, without deploying again. Navigation and search are available in English and Spanish.
+The public site is readable without JavaScript, works on phones and has light and dark themes. Dated notes appear in an RSS feed at `/feed.xml`. The site also has a sitemap and generated social cards, and each note or folder can set its own page title and description. On the admin page, owners can see how links to the site will look, choose a social image from the gallery, and enable features for everyone, only logged-in users, or nobody, without deploying again. Navigation and search are available in English and Spanish.
 
 ## Put a site online
 
