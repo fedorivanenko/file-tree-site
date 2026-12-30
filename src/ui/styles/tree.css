@@ -314,26 +314,22 @@ a.name {
   .match { padding-left: calc(min(var(--depth) * var(--indent), 22vw) + 3ch); }
 }
 
-/* One row, so little moves when the text arrives. */
+/* Three dots that appear one after the other. One row, which the text then opens from. */
 .entry-skeleton {
-  display: flex;
-  align-items: center;
+  display: block;
   height: var(--row);
   margin-left: min(calc((var(--depth) + 1) * var(--indent)), 22vw);
-  max-width: 48ch;
   color: var(--muted);
-  opacity: 0.25;
 }
 .entry-skeleton::before {
-  content: "";
-  flex: 1;
-  height: 0.65em;
-  background: currentColor;
-  border-radius: 2px;
+  display: block;
+  overflow: hidden;
+  width: 3ch;
+  content: "...";
 }
 @media (prefers-reduced-motion: no-preference) {
-  .entry-skeleton { animation: loading-entry 900ms ease-in-out 120ms infinite alternate; }
-  @keyframes loading-entry { from { opacity: 0.25; } to { opacity: 0.12; } }
+  .entry-skeleton::before { animation: loading-entry 900ms steps(3) infinite; }
+  @keyframes loading-entry { from { width: 1ch; } to { width: 4ch; } }
 }
 
 .menu > button, #account-tools > button { min-height: calc(1.5 * var(--row)); }

@@ -72,6 +72,39 @@ test("a slow note shows an inline placeholder until its text arrives", async ({ 
   await expect(skeleton).toHaveCount(0);
 });
 
+test("a slow folder opens from its loading row without moving back", async ({ browser }) => {
+  const page = await browser.newPage({ reducedMotion: "no-preference" });
+  await page.goto(origin + "/");
+  await expect(page.getByLabel("Search", { exact: true })).toBeEnabled();
+  const gate = Promise.withResolvers<void>();
+  await page.route("**/*", async (route) => {
+    if (route.request().resourceType() === "fetch") await gate.promise;
+    await route.continue();
+  });
+  const branch = page.locator('li[data-url="/notes/"] > .branch');
+  try {
+    await page.locator(notes).first().click();
+    await expect(branch.locator("> .entry-skeleton")).toBeVisible();
+    await branch.evaluate((element) => {
+      const heights: number[] = [];
+      Object.assign(window, { heights });
+      const measure = () => {
+        heights.push(element.getBoundingClientRect().height);
+        requestAnimationFrame(measure);
+      };
+      measure();
+    });
+  } finally {
+    gate.resolve();
+  }
+  await expect(page.locator(note).first()).toBeVisible();
+  await expect.poll(() => branch.evaluate((element) => element.getAnimations({ subtree: true }).length)).toBe(0);
+  const heights = await page.evaluate(() => (window as unknown as { heights: number[] }).heights);
+  expect(heights.at(-1)).toBeGreaterThan(heights[0]);
+  for (const [i, height] of heights.entries()) if (i) expect(height).toBeGreaterThanOrEqual(heights[i - 1] - 0.5);
+  await page.close();
+});
+
 test("nested navigation survives history and reload", async ({ page }) => {
   await page.goto(origin + "/");
   await page.locator(notes).first().click();

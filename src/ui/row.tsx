@@ -220,13 +220,17 @@ function Details({ node, view, children: summary }: { node: Node; view: View; ch
   // An entry that is closing stays open in the page until its rows are gone.
   const isClosing = closing === node.url && !isOpen;
 
+  const isWaiting = view.pending.includes(node.url) && !isOpen && !isClosing;
+  const waited = useRef(isWaiting);
   const before = useRef(isOpen);
   useLayoutEffect(() => {
+    const hasWaited = waited.current;
+    waited.current = isWaiting;
     if (before.current === isOpen) return;
     before.current = isOpen;
     if (!details.current || clicked !== node.url || isMotionReduced()) return;
-    play(details.current, isOpen, finishClosing);
-  }, [isOpen, clicked, node.url, finishClosing]);
+    play(details.current, isOpen, hasWaited, finishClosing);
+  }, [isOpen, isWaiting, clicked, node.url, finishClosing]);
 
   // Videos load when their entry opens, and stop when it closes.
   // biome-ignore lint/correctness/useExhaustiveDependencies: an edit can add a video
@@ -268,7 +272,7 @@ function Details({ node, view, children: summary }: { node: Node; view: View; ch
   return (
     <div className="branch" ref={details} data-open={isShown || undefined} data-closing={isClosing || undefined} data-revealed={isRevealed || undefined}>
       {summary}
-      {view.pending.includes(node.url) && <span className="entry-skeleton" role="status" aria-label={copyLabels.opening + " " + node.name} />}
+      {isWaiting && <span className="entry-skeleton" role="status" aria-label={copyLabels.opening + " " + node.name} />}
       <div style={{ "--depth": node.depth + 1 } as React.CSSProperties}>
         {isFolder && content}
         {metadata}
