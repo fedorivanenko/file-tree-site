@@ -12,7 +12,7 @@ import type { SiteData } from "../server/api.ts";
 import { useAction } from "./action.ts";
 import { canFill } from "./address.ts";
 import { type Desk, useDesk } from "./editor-session.ts";
-import { Full } from "./full.tsx";
+import { Viewer } from "./viewer.tsx";
 import { pointer } from "./input.ts";
 import { Menu } from "./menu.tsx";
 import { useMode } from "./mode.ts";
@@ -223,7 +223,7 @@ export function Tree({ loaded }: { loaded: SiteData }) {
             {desk && <NewRow folder={root} desk={desk} />}
           </ul>
         </View>
-        {full && <Full key={full} url={full} node={site.nodes.find(({ url, raw }) => full === url || full === raw)} onClose={place.leaveFull} />}
+        {full && <Viewer key={full} url={full} node={site.nodes.find(({ url, raw }) => full === url || full === raw)} onClose={place.leaveFull} />}
       </main>
       <Feedback />
       {desk?.panels.removed && <Undo key={desk.panels.removed.id} name={desk.panels.removed.name} desk={desk} />}

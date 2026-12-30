@@ -141,6 +141,43 @@ test("select an excerpt and open its text from the compact results", async ({ pa
   await expect(page.getByText("New notes are drafts", { exact: false })).toBeVisible();
 });
 
+test("a note opens in a dialog over the page, from its row and from its address", async ({ page }) => {
+  await page.goto(origin + "/notes/");
+  await expect(page.getByLabel("Search", { exact: true })).toBeEnabled();
+  await page.locator('li[data-url="/notes/how-it-works/"] .row').hover();
+  await page.getByRole("button", { name: "Open how-it-works in a pop-up" }).click();
+  const dialog = page.getByRole("dialog", { name: "notes/how-it-works" });
+  await expect(dialog.getByRole("heading", { name: "How it works" })).toBeVisible();
+  const box = (await dialog.boundingBox())!;
+  const size = page.viewportSize()!;
+  expect(Math.abs(box.x + box.width / 2 - size.width / 2)).toBeLessThan(2);
+  expect(Math.abs(box.y + box.height / 2 - size.height / 2)).toBeLessThan(2);
+  expect(await dialog.evaluate((element) => element.scrollTop)).toBe(0);
+  const cross = (await dialog.getByRole("button", { name: "close" }).boundingBox())!;
+  expect(cross.y - box.y).toBeLessThan(30);
+  expect(box.x + box.width - cross.x - cross.width).toBeLessThan(30);
+  await expect(page).toHaveURL(/full=notes\/how-it-works/);
+  // Without room for all of it, it is as far from the sides of the window as from its top and bottom.
+  await page.setViewportSize({ width: 380, height: 300 });
+  const small = (await dialog.boundingBox())!;
+  for (const gap of [small.x, small.y, 380 - small.x - small.width, 300 - small.y - small.height]) expect(Math.abs(gap - 20)).toBeLessThan(1);
+  await page.setViewportSize(size);
+  await page.reload();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/\/notes\/$/);
+  await page.locator('li[data-url="/notes/how-it-works/"] .row').hover();
+  await page.getByRole("button", { name: "Open how-it-works in a pop-up" }).click();
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(3, 3);
+  await expect(dialog).toHaveCount(0);
+  await page.goForward();
+  await dialog.getByRole("button", { name: "close" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/\/notes\/$/);
+});
+
 test("touch navigation", async ({ browser }) => {
   const page = await browser.newPage({ hasTouch: true, viewport: { width: 375, height: 720 } });
   await page.goto(origin);

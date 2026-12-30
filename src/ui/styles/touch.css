@@ -37,12 +37,6 @@
     gap: 0;
   }
 
-  .full header button {
-    width: var(--tap);
-    height: var(--tap);
-    margin: var(--reach) -0.6rem var(--reach) 0;
-  }
-
   .theme button {
     display: grid;
     place-items: center;

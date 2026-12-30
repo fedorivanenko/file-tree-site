@@ -1,6 +1,6 @@
 import { labels as copyLabels } from "./labels.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
-/** Use the displayed headings, including headings inside a full-window note. */
+/** Use the displayed headings, including headings of a note in a dialog. */
 export function Outline() {
   const ref = useRef<HTMLDetailsElement>(null);
   const [labels, setLabels] = useState<string[]>([]);

@@ -1,73 +1,38 @@
-/* One thing that fills the window */
+/* One note or file in a dialog; see viewer.tsx. */
 
-.full {
-  position: fixed;
-  z-index: 6;
-  inset: 0;
-  box-sizing: border-box;
-  width: 100%;
-  max-width: none;
-  height: 100dvh;
-  max-height: none;
-  margin: 0;
-  padding: 0 var(--edge) max(var(--row), env(safe-area-inset-bottom));
-  overflow: auto;
-  overscroll-behavior: contain;
-  border: 0;
-  background: var(--page);
-  color: var(--text);
+article.viewer {
+  --depth: 0;
 }
 
-.full[open] {
+article.viewer > .content {
+  margin: 0;
+}
+
+/* The dialog has one size for all of them, and they take what the title and the button leave. */
+.dialog[data-size="large"] {
   display: flex;
   flex-direction: column;
+  height: var(--tallest);
 }
 
-:root:has(.full[open]) {
-  overflow: hidden;
-}
-
-.full header {
-  position: sticky;
-  z-index: 1;
-  top: 0;
-  display: flex;
-  flex: none;
-  gap: 2ch;
-  justify-content: space-between;
-  padding: var(--row) 0;
-  background: var(--page);
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-
-.full header button {
-  flex: none;
-  height: var(--row);
-}
-
-.full article {
-  --depth: 0;
-  width: 100%;
-  max-width: 80ch;
-}
-
-.full > iframe {
+.dialog > :is(img, video, iframe).viewer {
+  display: block;
   flex: 1;
-  min-height: 0;
   width: 100%;
+  min-height: 0;
 }
 
 /* As large as fits, but never larger than it is. */
-.full > :is(img, video) {
-  flex: 1;
-  min-height: 0;
-  width: 100%;
+.dialog > img.viewer {
   object-fit: scale-down;
 }
 
-.full > video {
+.dialog > video.viewer {
   object-fit: contain;
+}
+
+:root:has(.viewer) {
+  overflow: hidden;
 }
 
 /* Images in texts are links already. */

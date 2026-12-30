@@ -36,7 +36,7 @@ export type View = {
   result: { url?: string; line: string | null };
   /** The entry that was just clicked. Only that one moves; others jump. */
   motion: { clicked: string | null; closing: string | null; finishClosing: () => void };
-  /** Lets something fill the window. */
+  /** Opens something in a dialog. */
   fill: (url: string) => void;
 };
 export const View = createContext<View | null>(null);
@@ -101,7 +101,7 @@ function Tools({ node, onFill, canCopy }: { node: Node; onFill?: () => void; can
   return (
     <span className="actions copy" data-tool="">
       {onFill && (
-        <button type="button" aria-label={`Show ${node.name} in the whole window`} title="Whole window" onClick={onFill}>
+        <button type="button" aria-label={`Open ${node.name} in a pop-up`} title="Open in a pop-up" onClick={onFill}>
           <Icon name="full" />
         </button>
       )}

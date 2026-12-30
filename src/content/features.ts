@@ -10,7 +10,7 @@ type Description = { title: string; about: string; first: FeatureState };
 const all = {
   search: { title: "Search", about: "the search field, also by meaning", first: "on" },
   lines: { title: "Tree lines", about: "lines from open folders to what is in them", first: "on" },
-  full: { title: "Whole window", about: "notes, images and videos can fill the window", first: "on" },
+  full: { title: "Pop-up", about: "notes, images and videos can also open in a dialog over the page", first: "on" },
   copyLink: { title: "Copy link", about: "a button on every entry", first: "on" },
   live: { title: "Live HTML", about: "HTML files run in the page, shut off from the site; without it they are downloaded", first: "team" },
   history: { title: "History", about: "earlier versions of texts, for people who are logged in; they are kept either way", first: "off" },

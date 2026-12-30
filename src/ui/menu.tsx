@@ -81,7 +81,7 @@ export function Menu({ node, desk, onFill }: { node: EditorNode; desk: Desk; onF
               {node.state.published
                 ? can.hide && tool("hide", () => act(() => desk.commands.hide(node)))
                 : can.publish && tool("publish", () => act(() => desk.commands.publish(node)))}
-              {onFill && tool("whole window", leave(onFill))}
+              {onFill && tool("open in a pop-up", leave(onFill))}
               {desk.features.copyLink &&
                 tool("copy link", async () => {
                   if (await copyLink(node.url)) close();

@@ -290,6 +290,11 @@ a.name {
   width: min(84ch, var(--widest));
 }
 
+.dialog[data-size="large"] {
+  width: var(--widest);
+  padding-bottom: var(--row);
+}
+
 /* Stays where it is while the list loads or gets shorter. */
 .dialog:has(.gallery) {
   display: flex;

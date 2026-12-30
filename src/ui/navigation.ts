@@ -8,7 +8,7 @@ import type { Store } from "./site-store.ts";
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
-    /** Something fills the window that was opened from the page before. */
+    /** There is a dialog that was opened from the page before. */
     isFull?: boolean;
   }
 }
@@ -59,7 +59,7 @@ export function usePlace(site: SiteData, store: Store) {
     open: useMemo(() => new Set(address.open), [address]),
     go,
     full: address.full,
-    /** Lets a note or the file of a picture fill the window. */
+    /** Opens a note or the file of a picture in a dialog. */
     fill: (url: string) => go({ full: url }, false, { isFull: true }),
     /** Back to where it was opened, so that the browser's own button doesn't show it again. */
     leaveFull: () => (router.latestLocation.state.isFull ? router.history.back() : void go({ full: null }, true)),
