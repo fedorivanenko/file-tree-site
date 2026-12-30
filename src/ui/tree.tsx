@@ -109,15 +109,6 @@ export function Tree({ loaded }: { loaded: SiteData }) {
             }}
           />
         )}
-        {desk && (
-          <datalist id="internal-links">
-            {site.nodes.map((node) => (
-              <option key={node.id} value={node.url}>
-                {node.title}
-              </option>
-            ))}
-          </datalist>
-        )}
         <SaveScope>
           <div className="root" {...dropFolder(desk, root)}>
             {desk && root.state && <Status node={root} desk={desk} />}

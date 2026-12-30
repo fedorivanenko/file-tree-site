@@ -413,6 +413,144 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await expect(uploaded.locator(".draft")).toHaveCount(0);
   expect((await outside.goto(origin + "/hello.txt"))!.status()).toBe(200);
   await outside.close();
+
+  // Media can be added beside the line that the cursor is in.
+  const text = page.locator(created + " [data-search-body][contenteditable]");
+  const add = page.getByRole("button", { name: "Add an image, video or HTML file" });
+  const middle = async (locator: typeof text) => {
+    // The button is away for a moment while the cursor moves.
+    const box = await locator.boundingBox();
+    return box ? box.y + box.height / 2 : Number.NaN;
+  };
+  await text.click();
+  await expect(add).toBeVisible();
+  await page.keyboard.type(": first line"); // After its name, which it starts with.
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => Math.abs((await middle(add)) - (await middle(text.locator("> *").nth(1))))).toBeLessThan(2);
+  await page.keyboard.type("Second line");
+  await page.keyboard.press("ArrowUp");
+  await expect.poll(async () => Math.abs((await middle(add)) - (await middle(text.locator("> *").nth(0))))).toBeLessThan(2);
+  const beside = (await add.boundingBox())!;
+  expect(beside.x).toBeGreaterThanOrEqual(0);
+  expect(beside.x + beside.width).toBeLessThanOrEqual((await text.boundingBox())!.x + 1);
+  const offset = await page.evaluate(() => getSelection()?.focusOffset);
+  expect(offset).toBeGreaterThan(0);
+  await add.click();
+  const gallery = page.getByRole("dialog", { name: "Images, videos and HTML files" });
+  await expect(gallery).toBeVisible();
+  const box = (await gallery.boundingBox())!;
+  const size = page.viewportSize()!;
+  expect(Math.abs(box.x + box.width / 2 - size.width / 2)).toBeLessThan(2);
+  expect(Math.abs(box.y + box.height / 2 - size.height / 2)).toBeLessThan(2);
+  await page.keyboard.press("Escape");
+  await expect(gallery).toBeHidden();
+  // The cursor is still there.
+  await expect(text).toBeFocused();
+  await expect.poll(() => page.evaluate(() => getSelection()?.focusOffset)).toBe(offset);
+  await expect(add).toBeVisible();
+  await add.click();
+  await expect(add).toBeHidden();
+  page.once("dialog", (dialog) => dialog.accept("A dot"));
+  await gallery.locator("input[type=file]").setInputFiles({
+    name: "dot.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"),
+  });
+  await expect(gallery).toBeHidden();
+  await expect(text.locator("> *").nth(0)).toHaveText("another: first line");
+  await expect(text.locator("> *").nth(1).locator("img")).toHaveAttribute("alt", "A dot");
+  await expect(text.locator("> *").nth(2)).toHaveText("Second line");
+
+  // A slash in an empty line opens the same dialog, and Escape leaves the slash.
+  await text.locator("> *").nth(2).click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/");
+  await expect(gallery).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(gallery).toBeHidden();
+  await expect(text.locator("> *").nth(3)).toHaveText("/");
+
+  // Selected text gets a panel above it.
+  const panel = page.getByRole("group", { name: "Format" });
+  const line = text.locator("> *").nth(2);
+  await expect(panel).toBeHidden();
+  await line.dblclick({ position: { x: 20, y: 10 } });
+  await expect(panel).toBeVisible();
+  await expect(add).toBeHidden();
+  const over = (await panel.boundingBox())!;
+  expect(over.y + over.height).toBeLessThanOrEqual((await line.boundingBox())!.y + 2);
+  for (const [name, tag] of [
+    ["Italic", "em"],
+    ["Bold", "strong"],
+  ]) {
+    const button = panel.getByRole("button", { name });
+    await button.click();
+    await expect(line.locator(tag)).toHaveText("Second");
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+  }
+  await panel.getByRole("button", { name: "Bold" }).click();
+  await expect(line.locator("strong")).toHaveCount(0);
+  const first = (await panel.boundingBox())!;
+  const look = (popup: typeof panel) =>
+    popup.evaluate((element) => {
+      const { borderColor, borderWidth, backgroundColor } = getComputedStyle(element);
+      return { borderColor, borderWidth, backgroundColor };
+    });
+  const before = await look(panel);
+  await panel.getByRole("button", { name: "Link" }).click();
+  const address = page.getByLabel("Address of the link");
+  await expect(address).toBeFocused();
+  await expect(panel).toBeHidden();
+  // It takes the place of the buttons.
+  const switched = (await page.getByRole("group", { name: "Link" }).boundingBox())!;
+  for (const side of ["x", "y", "height"] as const) expect(Math.abs(switched[side] - first[side])).toBeLessThan(2);
+  // Only the border shows the focus.
+  const focused = await look(page.getByRole("group", { name: "Link" }));
+  expect(focused).toEqual({ ...before, borderColor: focused.borderColor });
+  expect(focused.borderColor).not.toBe(before.borderColor);
+  await expect(address).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await address.fill("https://example.com");
+  await address.press("Enter");
+  await expect(line.locator(".link")).toHaveText("Second");
+  // With only the cursor in the link, the address is there without the focus.
+  await line.click({ position: { x: 20, y: 10 } });
+  await expect(address).toBeVisible();
+  await expect(address).not.toBeFocused();
+  expect(await look(page.getByRole("group", { name: "Link" }))).toEqual(before);
+  // Right after a click in the same place, WebKit sometimes selects nothing.
+  await expect(async () => {
+    await line.dblclick({ position: { x: 20, y: 10 } });
+    await expect(panel.getByRole("button", { name: "Link" })).toHaveAttribute("aria-pressed", "true", { timeout: 1000 });
+  }).toPass({ timeout: 8000 });
+  await panel.getByRole("button", { name: "Link" }).click();
+  await expect(address).toBeFocused();
+  await expect(address).toHaveValue("https://example.com");
+  await address.press("Escape");
+  await expect(line.locator(".link")).toHaveText("Second");
+  await expect(panel).toBeVisible();
+  await panel.getByRole("button", { name: "Link" }).click();
+  await address.fill("");
+  await address.press("Enter");
+  await expect(line.locator(".link")).toHaveCount(0);
+  await text.blur();
+  await expect(panel).toBeHidden();
+  await expect(add).toBeHidden();
+
+  // Attributes have the same panel, but no media.
+  await page.locator(created).getByRole("button", { name: "[+ attribute]" }).click();
+  await page.keyboard.type("Place: Garden");
+  await page.keyboard.press("Enter");
+  const value = page.locator(created).getByRole("textbox", { name: "Place" });
+  await value.dblclick({ position: { x: 15, y: 10 } });
+  await expect(panel).toBeVisible();
+  await panel.getByRole("button", { name: "Bold" }).click();
+  await expect(value.locator("strong")).toHaveText("Garden");
+  await expect(add).toBeHidden();
+  await value.blur();
+  await expect(panel).toBeHidden();
+  await expect(page.locator(created + " .detail .save-status")).toHaveCount(0);
+
   await other.route("**/_serverFn/**", (route) => (route.request().method() === "GET" ? route.abort() : route.continue()));
   await second.fill("Saved offline refresh");
   await second.press("Escape");

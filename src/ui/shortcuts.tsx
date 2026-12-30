@@ -28,7 +28,8 @@ export function Shortcuts({ search, editor }: { search: boolean; editor: boolean
           {editor && (
             <p>
               Cmd+{template.keys.edit.toUpperCase()} or Ctrl+{template.keys.edit.toUpperCase()} switches between editing and preview. Click text to edit. Esc or
-              clicking elsewhere saves it as a draft. Type / on an empty line for the gallery. Cmd+click or Ctrl+click follows a link.
+              clicking elsewhere saves it as a draft. Click [+] beside a line, or type / on an empty one, for the gallery. Select text to make it italic, bold
+              or a link. Cmd+click or Ctrl+click follows a link.
             </p>
           )}
           {editor && (

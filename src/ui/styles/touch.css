@@ -119,4 +119,6 @@
   .writer button, .draft-list button, .outline button { min-height:var(--tap); }
   body:has([contenteditable]:focus, input:focus) .toolbar { display:none; }
   .dialog:has(.gallery) { height:60dvh; }
+  .popup input { height:var(--tap); }
+  .popup button { width:var(--tap); height:var(--tap); }
 }

@@ -78,6 +78,7 @@ button:disabled {
 
 /* Every box over the page has the same border and background. What is inside decides on the space. */
 .dialog,
+.popup,
 .notice {
   border: 1px solid var(--dim);
   background: var(--page);

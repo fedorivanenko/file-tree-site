@@ -12,12 +12,13 @@ import { IMAGE, MEDIA } from "../content/paths.ts";
 import { definition } from "../content/schema.ts";
 import type { EditorNode, Node } from "../content/tree.ts";
 import { endOf, linkBehaviors, nodes, Shortcuts, Tools } from "./blocks.tsx";
+import { AddMedia } from "./add-media.tsx";
 import { Dialog } from "./dialog.tsx";
 import type { Desk } from "./editor-session.ts";
 import { useDraft } from "./draft.ts";
 import { useSaver } from "./field.tsx";
 import { Gallery } from "./gallery.tsx";
-import { LinkField } from "./link-field.tsx";
+import { TextPanel } from "./text-panel.tsx";
 import { Problem } from "./problem.tsx";
 import { describe, useUploads } from "./uploads.ts";
 
@@ -112,9 +113,9 @@ function Rich({ body, node, desk, className, onWrite, save, children }: RichProp
   // Only the front page has its title in the text. Folders show it in their row.
   const [{ title, rest }] = useState(() => (node.kind !== "folder" || node.url === "/" ? { title: [], rest: body } : splitTitle(body)));
   const editor = useRef<Editor>(null);
-  const [gallery, setGallery] = useState<{ path?: Path; isTyped?: boolean } | null>(null);
+  const [gallery, setGallery] = useState<{ path?: Path; isTyped?: boolean; isBelow?: boolean } | null>(null);
   /** The text lets go of the focus first. A dialog would give it back without the place of the cursor, which only the editor knows. */
-  const openGallery = useCallback((next: { path?: Path; isTyped?: boolean }) => {
+  const openGallery = useCallback((next: { path?: Path; isTyped?: boolean; isBelow?: boolean }) => {
     (editor.current?.dom.getEditorElement() as HTMLElement | null | undefined)?.blur();
     setGallery(next);
   }, []);
@@ -160,6 +161,9 @@ function Rich({ body, node, desk, className, onWrite, save, children }: RichProp
     const { current } = editor;
     if (!current) return;
     const path = gallery?.path;
+    // From the button beside a line, it goes below what is written there and doesn't split it.
+    const block = getFocusTextBlock(current.getSnapshot());
+    const isBelow = gallery?.isBelow && block?.node.children.some((child) => child._type !== "span" || child.text !== "");
     if (gallery) flushSync(() => setGallery(null));
     if (path) {
       current.send(
@@ -168,7 +172,8 @@ function Rich({ body, node, desk, className, onWrite, save, children }: RichProp
           : { type: "block.set", at: path, props: { src: urls[0], alt: altFor(urls[0]) } },
       );
     } else {
-      for (const url of urls) current.send({ type: "insert.block", block: { _type: "image", src: url, alt: altFor(url) }, placement: "auto", select: "end" });
+      for (const url of urls)
+        current.send({ type: "insert.block", block: { _type: "image", src: url, alt: altFor(url) }, placement: isBelow ? "after" : "auto", select: "end" });
     }
     current.send({ type: "focus" });
   };
@@ -251,7 +256,8 @@ function Rich({ body, node, desk, className, onWrite, save, children }: RichProp
             aria-label={`Text of ${node.name || "the front page"}`}
             spellCheck
           />
-          <LinkField />
+          {isReady && <TextPanel />}
+          {isReady && <AddMedia onAdd={() => openGallery({ isBelow: true })} />}
         </EditorProvider>
       </Tools>
       {gallery ? (
