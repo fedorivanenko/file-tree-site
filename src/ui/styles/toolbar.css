@@ -17,7 +17,7 @@ html:has(.toolbar) {
   gap: 1ch;
   height: var(--control);
   padding: 0 1ch;
-  border: var(--hair) solid var(--dim);
+  border: var(--hair) solid var(--border);
   background: var(--page);
   white-space: nowrap;
 }
@@ -73,7 +73,7 @@ html:has(.toolbar) {
 }
 
 .popup[data-menu] > a:hover {
-  background: var(--panel);
+  background: var(--hover);
 }
 
 .popup[data-menu] > a:focus-visible {
@@ -92,16 +92,6 @@ body:has(.toolbar) {
   padding-bottom: calc(var(--tool-space) + 2 * var(--row));
 }
 
-@media (max-width: 640px) {
-  .version {
-    grid-template-columns: 1fr 9ch;
-  }
-
-  .version span:nth-child(2) {
-    display: none;
-  }
-}
-
 @media (pointer: coarse) {
   html:has(.toolbar) { --tool-space: calc(var(--tap) + 2 * var(--row) + env(safe-area-inset-bottom)); }
   .badge, .popup[data-menu] > * { height: var(--tap); }
@@ -113,24 +103,7 @@ body:has(.toolbar) {
   }
 }
 
-.draft {
-  color: var(--alert);
-}
-
-/* With everything in a deleted folder. */
-[data-removing] .name {
-  text-decoration: line-through;
-}
-
-.broken {
-  text-decoration: underline dotted;
-}
-
 /* Keep the menu trigger clear of overlay scrollbars at the desktop breakpoint. */
 @media (min-width: 641px) and (max-width: 800px) {
   body:has(.toolbar) { --edge: 5ch; }
 }
-
-.draft-list { margin-bottom: var(--row); overflow-wrap: anywhere; }
-.draft-list summary { width: fit-content; cursor: pointer; color: var(--muted); }
-.draft-list button { text-align: left; overflow-wrap: anywhere; }

@@ -108,3 +108,10 @@ code {
   .prose img { max-height:75vh; break-inside:avoid; }
   .prose a[href^="https://"]::after {content:" (" attr(href) ")"; overflow-wrap:anywhere; }
 }
+
+@media (max-width: 640px) {
+  .prose img,
+  .prose video {
+    height: auto;
+  }
+}

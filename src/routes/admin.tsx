@@ -122,7 +122,7 @@ function Admin() {
             </li>
           </ul>
           {link && (
-            <div className="made" role="status">
+            <div className="invitation" role="status">
               {link.text}. Works once, within 7 days.
               <br />
               <strong>{link.url}</strong> {button("copy", () => copyLink(link.url))}

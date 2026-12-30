@@ -759,9 +759,9 @@ async function checkSiteMetadata(page: Page) {
   const edges = await page.locator(".admin li .tools").evaluateAll((all) => all.map((each) => Math.round(each.getBoundingClientRect().right)));
   expect(new Set(edges).size).toBe(1);
   await people.getByRole("button", { name: "Invite one editor" }).click();
-  await expect(people.locator(".made")).toContainText("/invite#");
+  await expect(people.locator(".invitation")).toContainText("/invite#");
   await people.getByRole("button", { name: "cancel" }).click();
-  await expect(people.locator(".made")).toHaveCount(0);
+  await expect(people.locator(".invitation")).toHaveCount(0);
   await expect(people.getByText("one new editor")).toHaveCount(0);
   const audit = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(audit.violations.map((v) => [v.id, v.nodes.slice(0, 3).map((n) => n.target)])).toEqual([]);

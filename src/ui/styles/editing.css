@@ -119,62 +119,6 @@
   color: var(--strong);
 }
 
-/* Beside selected text or a button; see popup-box.tsx. */
-.popup {
-  position: absolute;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  max-width: 100%;
-}
-
-.popup[data-above] {
-  translate: 0 -100%;
-}
-
-.popup:focus-within {
-  border-color: var(--popup-focus);
-}
-
-.popup button {
-  display: grid;
-  place-items: center;
-  min-width: 4ch;
-  height: var(--control);
-  padding: 0 1ch;
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-.popup button:is(:hover, [aria-pressed="true"]) {
-  background: var(--panel);
-  color: var(--strong);
-}
-
-.popup button[data-danger] {
-  color: var(--danger);
-}
-
-/* Inside, or the border of the popup would be under it. */
-.popup button:focus-visible {
-  outline-offset: -2px;
-}
-
-.popup > span {
-  padding: calc((var(--control) - var(--row)) / 2) 1ch;
-}
-
-/* Above everything on the page; see action-popup.tsx. The browser would give it a place and space of its own. */
-.popup[popover] {
-  inset: auto;
-  flex-wrap: wrap;
-  max-width: calc(100vw - 8px);
-  margin: 0;
-  padding: 0;
-  overflow: visible;
-  text-align: left;
-}
-
 .prose textarea {
   min-height: 0;
   padding: 0;
@@ -189,25 +133,6 @@
 
 .line {
   position: relative;
-}
-
-/* The panel around it is its border, and has the same background as with the buttons. */
-.popup .link-field {
-  width: 40ch;
-  border: 0;
-  background: none;
-}
-
-.notice {
-  position: fixed;
-  z-index: 3;
-  bottom: calc(var(--row) * 4);
-  left: 50%;
-  translate: -50%;
-  width: max-content;
-  max-width: calc(100vw - 4ch);
-  padding: calc(var(--row) / 4) 2ch;
-  overflow-wrap: anywhere;
 }
 
 /* The mark on a row, and what can be done about it. */
@@ -231,10 +156,6 @@
 }
 
 /* The menu for the entry as a whole. It is beside the row, so nothing moves when the mode changes. */
-.row {
-  position: relative;
-}
-
 .actions {
   position: absolute;
   top: 0;
@@ -442,7 +363,7 @@ form.new-attribute input {
 }
 
 .version[aria-expanded="true"] {
-  background: var(--panel);
+  background: var(--hover);
   color: var(--strong);
 }
 
@@ -462,10 +383,6 @@ form.new-attribute input {
   margin: var(--row) 0;
 }
 
-.field input {
-  flex: 1;
-}
-
 .rename-hint {
   display: none;
 }
@@ -482,16 +399,43 @@ form.new-attribute input {
 .comparison del { background:light-dark(#ffdedb,#572222); }
 .comparison ins { background:light-dark(#defadb,#20411e); }
 
-
 /* The editor positions its placeholder at the left edge of the editable box. */
 .writer .content[contenteditable] {
   margin-left: calc(var(--depth) * var(--indent));
   padding-left: 0;
 }
 @media (max-width: 640px) {
-  .writer .content[contenteditable] { margin-left: min(calc(var(--depth) * var(--indent)), 22vw); }
+  .writer .content[contenteditable] { margin-left: min(calc(var(--depth) * var(--indent)), var(--tree-limit)); }
 }
 
 .metadata .own { color: var(--muted); }
 .metadata .own:focus-within { color: var(--strong); }
 .metadata .own dd:hover { color: var(--strong); }
+
+/* What visitors see differently, or not yet. */
+.draft {
+  color: var(--draft);
+}
+
+/* With everything in a deleted folder. */
+[data-removing] .name {
+  text-decoration: line-through;
+}
+
+.broken {
+  text-decoration: underline dotted;
+}
+
+.draft-list { margin-bottom: var(--row); overflow-wrap: anywhere; }
+.draft-list summary { width: fit-content; cursor: pointer; color: var(--muted); }
+.draft-list button { text-align: left; overflow-wrap: anywhere; }
+
+@media (max-width: 640px) {
+  .version {
+    grid-template-columns: 1fr 9ch;
+  }
+
+  .version span:nth-child(2) {
+    display: none;
+  }
+}

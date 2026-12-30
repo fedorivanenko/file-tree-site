@@ -44,7 +44,7 @@
 }
 
 .admin select:hover {
-  background: var(--panel);
+  background: var(--hover);
   color: var(--strong);
 }
 
@@ -62,12 +62,13 @@
   justify-self: start;
 }
 
-.made {
+/* Its link is only shown once. */
+.invitation {
   margin-top: var(--row);
   overflow-wrap: anywhere;
 }
 
-.made strong {
+.invitation strong {
   color: var(--strong);
   font-weight: inherit;
 }

@@ -2,6 +2,7 @@
 @import "./styles/base.css";
 @import "./styles/tree.css";
 @import "./styles/prose.css";
+@import "./styles/boxes.css";
 @import "./styles/editing.css";
 @import "./styles/viewer.css";
 @import "./styles/toolbar.css";

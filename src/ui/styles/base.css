@@ -9,8 +9,10 @@
   --strong: light-dark(#0c0c0c, #fafafa); /* names, icons, headings, links */
   --text: light-dark(#4a4a4a, #aeaeae);
   --muted: light-dark(#666666, #8f8f8f); /* summaries, descriptions, labels */
-  --dim: light-dark(#686868, #989898); /* underlines */
-  --popup-focus: var(--dim); /* the border of a popup with the focus: its own color, but the same gray */
+  --dim: light-dark(#686868, #989898); /* underlines, placeholders, and what can't be used */
+  --hover: var(--panel); /* behind what is pointed at or chosen */
+  --border: var(--dim); /* around everything over the page */
+  --popup-focus: var(--border); /* the same around a popup with the focus */
   --line: light-dark(#c4c4c4, #3f3f3f); /* between folders and what is in them */
   --hair: 1px; /* every border and line */
   --row: 1.25rem;
@@ -19,10 +21,17 @@
   --indent: 4ch;
   --depth: 0;
   --edge: 4ch; /* beside the page */
-  --alert: light-dark(#a33a00, #ffa066); /* problems and drafts */
+  --alert: light-dark(#a33a00, #ffa066); /* problems */
+  --draft: var(--alert); /* what visitors don't see yet */
   --selection: light-dark(#ff7a47, #e05d3a); /* behind selected text */
   --selected: #161616; /* selected text */
   --danger: light-dark(#c03f14, #e05d3a); /* buttons that hide or take away: like selected text, but readable */
+}
+
+@media (max-width: 640px) {
+  :root {
+    --edge: 2ch;
+  }
 }
 
 /* Screens with smaller pixels can draw thinner lines. */
@@ -78,7 +87,7 @@ button {
 }
 
 button:hover {
-  background: var(--panel);
+  background: var(--hover);
 }
 
 .badge:active,
@@ -104,7 +113,7 @@ button:disabled {
 .dialog,
 .popup,
 .notice {
-  border: var(--hair) solid var(--dim);
+  border: var(--hair) solid var(--border);
   background: var(--page);
   color: var(--text);
 }
@@ -206,4 +215,20 @@ input[type="checkbox"] {
   --panel: light-dark(#dceff7,#153548);
   --strong: light-dark(#00445e,#98e7ff);
   --muted: light-dark(#425f6a,#9ec5d4);
+}
+
+/* The keyboard is here. */
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
 }

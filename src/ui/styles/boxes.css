@@ -1,0 +1,173 @@
+/* Everything that opens over the page: dialogs, popups and notices. Their border and background are in base.css. */
+
+/* In the middle, with the page behind it out of reach; see dialog.tsx. */
+.dialog {
+  position: fixed;
+  z-index: 6;
+  inset: 0;
+  /* At least this far from every side of the window. */
+  --gap: var(--row);
+  --widest: calc(100% - 2 * var(--gap));
+  --tallest: calc(100dvh - 2 * var(--gap));
+  max-width: none;
+  max-height: var(--tallest);
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: left;
+  font: inherit;
+  width: min(52ch, var(--widest));
+  margin: auto;
+  /* A line has some space of its own above and below its letters. Without it, all sides look the same. */
+  --edge: calc(var(--row) - 0.3rem);
+  padding: 0 var(--row) var(--edge);
+}
+
+/* It has the focus when there is nothing else to do than read. */
+.dialog:focus-visible {
+  outline: none;
+}
+
+.dialog strong {
+  color: var(--strong);
+}
+
+.dialog[data-size="wide"] {
+  width: min(84ch, var(--widest));
+}
+
+/* Stays where it is while the list loads or gets shorter. */
+.dialog:has(.gallery) {
+  display: flex;
+  flex-direction: column;
+  height: 70dvh;
+}
+
+.dialog > .gallery {
+  flex: 1 0 auto;
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.dialog > :is(strong, span, button) {
+  display: block;
+  text-align: left;
+}
+.dialog > :is(strong, p) { margin-bottom: var(--row); }
+.dialog > button[style] { padding-left: min(calc(var(--depth) * 2ch), 50%); }
+
+/* Stays in view above what is long. */
+.dialog > header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  flex: none;
+  gap: 2ch;
+  align-items: start;
+  justify-content: space-between;
+  padding-block: var(--edge) var(--row);
+  /* What scrolls under it fades out towards the top. */
+  background: linear-gradient(var(--page), transparent);
+  pointer-events: none;
+}
+
+.dialog > header > * {
+  pointer-events: auto;
+}
+
+.dialog > header > button {
+  flex: none;
+}
+
+.dialog > p {
+  margin-top: 0;
+  white-space: normal;
+}
+
+/* The one for the shortcuts opens from the search. */
+.search .dialog button {
+  width: auto;
+  height: auto;
+}
+
+.dialog > button { min-height: var(--control); }
+.dialog > [role="alert"] { margin-top: var(--row); }
+
+/* Beside selected text or a button; see popup-box.tsx. */
+.popup {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+}
+
+.popup[data-above] {
+  translate: 0 -100%;
+}
+
+.popup:focus-within {
+  border-color: var(--popup-focus);
+}
+
+.popup button {
+  display: grid;
+  place-items: center;
+  min-width: 4ch;
+  height: var(--control);
+  padding: 0 1ch;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.popup button:is(:hover, [aria-pressed="true"]) {
+  background: var(--hover);
+  color: var(--strong);
+}
+
+.popup button[data-danger] {
+  color: var(--danger);
+}
+
+/* Inside, or the border of the popup would be under it. */
+.popup button:focus-visible {
+  outline-offset: -2px;
+}
+
+.popup > span {
+  padding: calc((var(--control) - var(--row)) / 2) 1ch;
+}
+
+/* Above everything on the page; see action-popup.tsx. The browser would give it a place and space of its own. */
+.popup[popover] {
+  inset: auto;
+  flex-wrap: wrap;
+  max-width: calc(100vw - 8px);
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  text-align: left;
+}
+
+/* The panel around it is its border, and has the same background as with the buttons. */
+.popup .link-field {
+  width: 40ch;
+  border: 0;
+  background: none;
+}
+
+.notice {
+  position: fixed;
+  z-index: 3;
+  bottom: calc(var(--row) * 4);
+  left: 50%;
+  translate: -50%;
+  width: max-content;
+  max-width: calc(100vw - 4ch);
+  padding: calc(var(--row) / 4) 2ch;
+  overflow-wrap: anywhere;
+}
