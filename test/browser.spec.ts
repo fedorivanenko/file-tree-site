@@ -163,7 +163,8 @@ test("a note opens in a dialog over the page, from its row and from its address"
   for (const gap of [small.x, small.y, 380 - small.x - small.width, 300 - small.y - small.height]) expect(Math.abs(gap - 20)).toBeLessThan(1);
   await page.setViewportSize(size);
   await page.reload();
-  await expect(dialog).toBeVisible();
+  // The server sends it with the page. It listens to the keyboard once the scripts have started.
+  await expect(page.locator("dialog:modal")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(/\/notes\/$/);
@@ -473,7 +474,7 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await uploaded.locator(".draft").click();
   await uploaded.getByRole("group", { name: "hello.txt" }).getByRole("button", { name: "publish" }).click();
   await expect(uploaded.locator(".draft")).toHaveCount(0);
-  expect((await outside.goto(origin + "/hello.txt"))!.status()).toBe(200);
+  expect([200, 304], "a browser may ask whether its copy is still good").toContain((await outside.goto(origin + "/hello.txt"))!.status());
   // It has no attributes, and gets its name from the menu.
   await uploaded.getByRole("button", { name: "Actions for hello.txt" }).click();
   await uploaded.getByRole("button", { name: "rename" }).click();
@@ -494,7 +495,7 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await removal.getByRole("button", { name: "restore" }).click();
   await expect(uploaded.locator(".draft")).toHaveCount(0);
   await remove();
-  expect((await outside.goto(origin + "/hello.txt"))!.status()).toBe(200);
+  expect([200, 304], "a browser may ask whether its copy is still good").toContain((await outside.goto(origin + "/hello.txt"))!.status());
   await removal.getByRole("button", { name: "publish deletion" }).click();
   await expect(uploaded).toHaveCount(0);
   expect((await outside.goto(origin + "/hello.txt"))!.status()).toBe(404);
