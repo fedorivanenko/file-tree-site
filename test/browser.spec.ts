@@ -737,13 +737,30 @@ async function checkSiteMetadata(page: Page) {
   await page.setViewportSize(original);
   await page.getByLabel("Site title").fill("Browser title");
   await page.getByLabel("Homepage description").fill("Site summary");
-  await page.getByLabel("Social image").fill("/share.png");
+  // A look at the result, first with what the front page says.
+  const card = page.getByRole("figure", { name: "A link to the site" });
+  await expect(card).toContainText("Browser title");
+  await expect(card).toContainText("Site summary");
+  await expect(card.locator("img")).toHaveAttribute("src", /^\/api\/preview\.png/);
+  await page.getByRole("button", { name: "choose image" }).click();
+  const images = page.getByRole("dialog", { name: "Social image" });
+  await images.locator("input[type=file]").setInputFiles({ name: "share.png", mimeType: "image/png", buffer: await page.screenshot() });
+  await expect(images).toHaveCount(0);
+  await expect(card.locator("img")).toHaveAttribute("src", "/media/share.png");
+  // The same from the gallery.
+  await page.getByRole("button", { name: "use default" }).click();
+  await expect(card.locator("img")).toHaveAttribute("src", /^\/api\/preview\.png/);
+  await page.getByRole("button", { name: "choose image" }).click();
+  await images.getByTitle("Choose share.png").click();
+  await expect(card.locator("img")).toHaveAttribute("src", "/media/share.png");
   await page.getByRole("button", { name: /save metadata/ }).click();
   await expect(page.locator(".site-meta [role=status]")).toHaveText("saved");
   await page.goto(origin + "/");
   await expect(page).toHaveTitle("Browser title");
   await expect(page.locator("meta[name=description]")).toHaveAttribute("content", "Site summary");
-  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/share.png$/);
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/media\/share.png$/);
+  // Sites that ask for it are not logged in.
+  expect((await fetch(origin + "/media/share.png")).status).toBe(200);
   await expect(page.locator(".intro h1")).not.toHaveText("Browser title");
 }
 

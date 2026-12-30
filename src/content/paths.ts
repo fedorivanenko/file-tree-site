@@ -1,6 +1,8 @@
 import { Problem } from "../db/problem.ts";
 
 export const IMAGE = /\.(png|jpe?g|webp|gif|avif|svg)$/i;
+/** The pictures that other sites can show with a link. */
+export const SOCIAL = /\.(png|jpe?g|webp|gif)$/i;
 export const VIDEO = /\.(mp4|m4v|webm|mov)$/i;
 /** Pages with scripts of their own. They run in a frame that can't reach the site; see server/handler.ts. */
 export const PAGE = /\.html?$/i;

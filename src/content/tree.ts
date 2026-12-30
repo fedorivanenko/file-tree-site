@@ -359,8 +359,9 @@ function buildSite<N extends Node>(
       html: "",
     });
   }
-  // Visitors can open a picture once a text with it is published, not before.
-  if (!withDrafts) for (const { id, url } of media) if (!uses.has(id)) targets.delete(url);
+  // Visitors can open a picture once a text with it is published, not before. Other sites ask for the social image.
+  const social = siteMetadata(settings).image;
+  if (!withDrafts) for (const { id, url } of media) if (!uses.has(id) && url !== social) targets.delete(url);
   return { find, uses, moved, site: { meta: siteMetadata(settings), name: root.title, domain: settings.get("domain") ?? null, root, nodes }, targets };
 }
 

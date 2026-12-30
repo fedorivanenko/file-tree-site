@@ -111,6 +111,35 @@
   resize: vertical;
 }
 
+.admin .dialog > p { margin-top: 0; }
+
+/* Like a link in a chat or a post. */
+.link-card {
+  width: min(100%, 60ch);
+  margin: var(--row) 0;
+  border: var(--hair) solid var(--line);
+}
+
+.link-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1200 / 630;
+  object-fit: cover;
+  background: var(--panel);
+}
+
+.link-card figcaption {
+  display: grid;
+  padding: calc(var(--row) / 2) 1ch;
+  border-top: var(--hair) solid var(--line);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.link-card strong {
+  color: var(--strong);
+}
+
 .admin :is(p, td) { overflow-wrap: anywhere; }
 .admin td:first-child { color: var(--strong); }
 .admin td button { white-space: nowrap; }

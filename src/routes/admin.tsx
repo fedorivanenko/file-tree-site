@@ -21,6 +21,7 @@ import { Problem } from "../ui/problem.tsx";
 import { ConfirmButton } from "../ui/question.tsx";
 import { copyLink } from "../ui/input.ts";
 import { Feedback } from "../ui/feedback.tsx";
+import { SiteMetadata } from "../ui/site-metadata.tsx";
 import { TextButton } from "../ui/text-button.tsx";
 
 export const Route = createFileRoute("/admin")({
@@ -34,9 +35,8 @@ export const Route = createFileRoute("/admin")({
 });
 
 function Admin() {
-  const { person, people, invites, trash, domain, meta, features, apps } = Route.useLoaderData();
+  const { person, people, invites, trash, domain, meta, front, largest, features, apps } = Route.useLoaderData();
   const { busy, problem, change } = useAction();
-  const [saved, setSaved] = useState(false);
   const [link, setLink] = useState<{ text: string; url: string } | null>(null);
   // Only the browser knows the domain.
   const [origin, setOrigin] = useState("");
@@ -140,34 +140,18 @@ function Admin() {
           <p>Writers draft. Editors publish. Owners also manage access.</p>
         </section>
       )}
-      {people && (
+      {front && (
         <section className="site-meta">
           <h1>Site metadata</h1>
-          <p>Blank fields use the homepage heading, summary and default image.</p>
-          <form
-            onInput={() => setSaved(false)}
-            onSubmit={async (event) => {
-              event.preventDefault();
-              const values = new FormData(event.currentTarget);
-              const data = { title: String(values.get("title")), description: String(values.get("description")), image: String(values.get("image")) };
-              setSaved(false);
-              if (await change(() => setSiteMetadata({ data }))) setSaved(true);
-            }}
-          >
-            <label>
-              Site title
-              <input name="title" maxLength={200} defaultValue={meta.title} />
-            </label>
-            <label>
-              Homepage description
-              <textarea name="description" rows={3} maxLength={1000} defaultValue={meta.description} />
-            </label>
-            <label>
-              Social image
-              <input name="image" placeholder="/cover.png" maxLength={2048} defaultValue={meta.image} />
-            </label>
-            <TextButton label="save metadata" type="submit" disabled={busy} /> <span role="status">{saved ? "saved" : "Changes go live immediately."}</span>
-          </form>
+          <p>For search engines and links on other sites. Empty fields use what the front page says. An image chosen here is shown for every page.</p>
+          <SiteMetadata
+            meta={meta}
+            front={front}
+            host={domain || origin.replace(/^https?:\/\//, "")}
+            largest={largest}
+            busy={busy}
+            onSave={(data) => change(() => setSiteMetadata({ data }))}
+          />
           <details>
             <summary>Advanced</summary>
             <p>Preferred domain for sites with multiple addresses.</p>

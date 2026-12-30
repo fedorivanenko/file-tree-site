@@ -508,6 +508,20 @@ test("media belong to texts and are not in the tree", async () => {
   await content.restore(platform, editor, find("/media/image.png").id);
   assert.equal((await listMedia(platform)).length, 4);
 
+  // Other sites ask for the social image, which no text has to use.
+  const meta = { title: "", description: "", image: "/media/image-2.png" };
+  await content.setSiteMetadata(platform, owner, meta);
+  assert.equal(await isPublic(meta.image), true);
+  const social = (await listMedia(platform)).filter(({ isSocial }) => isSocial);
+  assert.deepEqual(
+    social.map(({ url }) => url),
+    [meta.image],
+  );
+  await assert.rejects(removeMedium(platform, writer, social[0].id), problem(/Visitors can see/));
+  await removeMedium(platform, editor, social[0].id);
+  assert.equal((await loadSite(db, "public")).meta?.image, "", "links don't show what is gone");
+  await content.restore(platform, editor, social[0].id);
+
   await removeMedium(platform, editor, find(shot).id);
   assert.match((await loadSite(db, "public")).nodes[0].html, /class="broken"/);
   await content.emptyTrash(platform, owner);

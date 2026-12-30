@@ -16,7 +16,7 @@ import { type ProblemCode, Problem } from "../db/problem.ts";
 import { canManage, type Person, type Role } from "../auth/roles.ts";
 import { updateIndex } from "../search/index.ts";
 import { loadDraft, withPatch } from "../content/site-diff.ts";
-import { searchable, findEntryByPath, loadSite, getSettings } from "../content/tree.ts";
+import { searchable, findEntryByPath, loadSite, getRevision, getSettings } from "../content/tree.ts";
 import { readMode } from "./mode.ts";
 
 /** Problems are answers, not crashes: the page shows them next to the button. */
@@ -201,6 +201,7 @@ export const getAdmin = createServerFn({ method: "GET" }).handler(async () => {
   if (!person) return null;
   const isOwner = canManage(person.role);
   const settings = await getSettings(platform.db);
+  const site = await loadSite(platform.db, "public");
   return {
     person,
     trash: await content.trash(platform),
@@ -208,6 +209,8 @@ export const getAdmin = createServerFn({ method: "GET" }).handler(async () => {
     people: isOwner ? await people.listPeople(platform, person) : null,
     invites: isOwner ? await people.listInvites(platform, person) : [],
     meta: siteMetadata(settings),
+    front: isOwner ? { title: site.name, summary: site.root.summary, revision: await getRevision(platform.db) } : null,
+    largest: platform.files.largest,
     domain: settings.get("domain") ?? "",
     features: isOwner ? FEATURE_NAMES.map((name) => ({ name, state: stateOf(settings, name) })) : null,
   };

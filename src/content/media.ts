@@ -3,11 +3,12 @@
 import { and, desc, eq } from "drizzle-orm";
 import { canChange, type Person } from "../auth/roles.ts";
 import { Problem } from "../db/problem.ts";
-import { entry } from "../db/schema.ts";
+import { entry, setting } from "../db/schema.ts";
 import type { Db, Platform } from "../platform/types.ts";
+import { siteMetadata } from "./metadata.ts";
 import { MEDIA, nameOf } from "./paths.ts";
 import { isLive, write } from "./store.ts";
-import { findOriginal, usesOf } from "./tree.ts";
+import { findOriginal, getSettings, usesOf } from "./tree.ts";
 
 export type Medium = {
   id: string;
@@ -19,6 +20,8 @@ export type Medium = {
   height: number | null;
   /** Paths of the texts that show or link it, drafts included. */
   usedIn: string[];
+  /** Whether links to the site show it elsewhere. */
+  isSocial: boolean;
 };
 
 /** Turns any file name into one that is easy to write in a text. */
@@ -47,12 +50,13 @@ export async function freePath(db: Db, name: string) {
 /** The newest first. */
 export async function listMedia({ db }: Platform): Promise<Medium[]> {
   const uses = await usesOf(db);
+  const social = siteMetadata(await getSettings(db)).image;
   const rows = await db
     .select()
     .from(entry)
     .where(and(eq(entry.kind, "media"), isLive))
     .orderBy(desc(entry.updatedAt), entry.path);
-  return rows.map(({ id, path, size, width, height }) => ({
+  return rows.map(({ id, path, url, size, width, height }) => ({
     id,
     url: `/${path}`,
     name: nameOf(path),
@@ -60,6 +64,7 @@ export async function listMedia({ db }: Platform): Promise<Medium[]> {
     width,
     height,
     usedIn: [...(uses.get(id) ?? [])].sort(),
+    isSocial: url === social,
   }));
 }
 
@@ -72,5 +77,12 @@ export async function removeMedium({ db }: Platform, person: Person, id: string)
   if (!item) throw new Problem("This no longer exists. Open the gallery again.");
   const published = (await findOriginal(db, "public", item.url)) !== undefined;
   if (!canChange(person.role, { published })) throw new Problem("Visitors can see this. Ask an editor to delete it.");
-  await write(db, [db.update(entry).set({ deletedAt: Date.now() }).where(eq(entry.id, id))]);
+  await write(db, [
+    db.update(entry).set({ deletedAt: Date.now() }).where(eq(entry.id, id)),
+    // Links to the site would show nothing.
+    db
+      .update(setting)
+      .set({ value: "" })
+      .where(and(eq(setting.key, "meta.image"), eq(setting.value, item.url))),
+  ]);
 }
