@@ -1,0 +1,121 @@
+/* The admin page. Its rows, attributes and buttons are those of the tree. */
+
+/* Names are shorter here than in the tree, and there is more to do. */
+@media (min-width: 641px) {
+  .admin .row {
+    grid-template-columns: 20ch minmax(0, 1fr) auto;
+  }
+
+  .admin .metadata {
+    grid-template-columns: 20ch minmax(0, 1fr);
+  }
+}
+
+.admin section {
+  margin-top: calc(var(--row) * 3);
+}
+
+.admin :is(h1, h2, p) {
+  margin: 0;
+  font-size: inherit;
+}
+
+.admin section > header {
+  margin-bottom: var(--row);
+}
+
+/* Like the tools under a folder, until they are pointed at. */
+.admin .detail > button:not(:hover) {
+  color: var(--muted);
+}
+
+.admin .detail {
+  align-items: start;
+  align-content: start;
+  justify-content: flex-end;
+}
+
+.admin select {
+  height: var(--row);
+  padding: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.admin select:hover {
+  background: var(--hover);
+  color: var(--strong);
+}
+
+.admin .metadata {
+  gap: calc(var(--row) / 2) 2ch;
+}
+
+.admin .metadata :is(input, textarea) {
+  display: block;
+  width: 100%;
+  resize: vertical;
+}
+
+.admin form.row > button {
+  justify-self: start;
+}
+
+/* Its link is only shown once. */
+.invitation {
+  margin-top: var(--row);
+  overflow-wrap: anywhere;
+}
+
+.invitation strong {
+  color: var(--strong);
+  font-weight: inherit;
+}
+
+/* Like a link in a chat or a post. */
+.link-card {
+  max-width: 44ch;
+  margin: 0;
+  padding: 1ch 1ch 0;
+  background: var(--panel);
+}
+
+.link-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1200 / 630;
+  object-fit: cover;
+}
+
+.link-card figcaption {
+  display: grid;
+  padding: calc(var(--row) / 2) 0;
+  color: var(--muted);
+}
+
+.link-card strong {
+  color: var(--strong);
+}
+
+@media (max-width: 640px) {
+  .admin .summary:not(:empty) {
+    padding-left: 0;
+  }
+
+  .admin .listing:not(.features) .detail {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+
+  .admin li + li {
+    margin-top: calc(var(--row) / 2);
+  }
+}
+
+@media (pointer: coarse) {
+  .admin :is(input, textarea, select):not(.dialog *) {
+    height: auto;
+    min-height: var(--tap);
+  }
+}

@@ -1,0 +1,1 @@
+ALTER TABLE `entry` ADD `removing` integer DEFAULT false NOT NULL;

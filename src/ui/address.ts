@@ -2,7 +2,7 @@
 //   /software/kbs/                      that entry and the folders around it
 //   /?open=collabs,collabs/alkamind,CONTACT        any other combination
 // A search is added as `q`, and `result` when it is not at the first one.
-// `full` is what fills the window: a note, or the file of an image, video or page.
+// `full` is what is open in a dialog: a note, or the file of an image, video or page.
 // Folders that are only open to reveal a result are not part of the address;
 // they follow from the search.
 import type { Features } from "../content/features.ts";
@@ -29,7 +29,7 @@ export function stringifySearch(values: Values) {
 
 export type Address = { open: string[]; query: string; result: number; full: string | null };
 
-/** What fills the window for an entry, if anything can. */
+/** What the dialog shows for an entry, if it can be in one. */
 export const fullOf = ({ kind, url, raw }: Node) => (kind === "note" ? url : raw && isMedium(raw) ? raw : null);
 
 export const canFill = ({ full, live }: Features, url: string) => full && (live || !PAGE.test(url));

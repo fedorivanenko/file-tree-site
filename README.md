@@ -52,17 +52,17 @@ Both commands seed an empty site from `content/`. Once the site is seeded, chang
 ## How the site works
 
 - Folders and notes open in place. Search highlights matching entries in the tree and can find notes by meaning as well as by words. Move through the tree with the arrow keys and open `[?]` for all shortcuts.
-- Log in at `/login` and press Cmd+E or Ctrl+E to switch between preview and editing. Click the text, name or attribute you want to change. Clicking away or pressing Esc saves it.
-- Changes to note content are drafts. Click the orange `edited` or `draft` indicator to publish. Preview shows the site as it would look if your edits were published. `[compare]` shows what changed before you publish, and earlier versions stay in the history.
+- Log in at `/login` and press Cmd+E or Ctrl+E to switch between editing and what is published. Click the text, name or attribute you want to change. Clicking away or pressing Esc saves it.
+- Changes to note content are drafts. Click the orange `edited` or `draft` indicator to publish. They only show while editing; the published view is what visitors see. Earlier versions are kept. To see them, go back to one, or compare what changed before you publish, turn on History on the admin page; it is off by default.
 - If someone else changed the same text while you were writing, you see their version and choose which to keep. Unsaved writing can be recovered after a reload in the same tab.
 - Links to missing or hidden entries are listed next to the drafts, so you can fix them.
-- The menu at the end of each row lets you move, rename, hide, publish or delete an entry and see its history. Editors and owners can restore deleted entries from the trash. Renaming takes effect immediately; old URLs and links keep working.
-- Upload ordinary files into folders, or drop images, videos and HTML files into notes. Type `/` on an empty line to open the media gallery.
+- The menu at the end of each row lets you move, hide, publish or delete an entry, rename an uploaded file, and see its history if that is turned on. Deleting something published only marks it as `deleted`: visitors see it until you click the mark and publish the deletion, or restore it. Editors and owners can restore deleted entries from the trash. Hiding and moving take effect immediately. Renaming takes effect immediately; old URLs and links keep working.
+- Upload ordinary files into folders. They are drafts until you publish them, but a file that replaces a published one is public at once. You can also drop images, videos and HTML files into notes. Select an HTML file in a note to set its height or its ratio, such as 16:9. Click `[+]` beside the line you are writing in, or type `/` on an empty line, to open the media gallery. Select text to make it italic, bold or a link.
 - Invite people as owners, editors or writers with one-time links. No email service is needed.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/editing-dark.png">
-  <img src="docs/images/editing-light.png" alt="Edit mode, with actions to add files, folders, descriptions and attributes" width="720">
+  <img src="docs/images/editing-light.png" alt="Edit mode, with actions to add notes, folders, descriptions and attributes" width="720">
 </picture>
 
 <picture>
@@ -70,7 +70,7 @@ Both commands seed an empty site from `content/`. Once the site is seeded, chang
   <img src="docs/images/search-light.png" alt="Search results highlighted in the tree" width="720">
 </picture>
 
-The public site is readable without JavaScript, works on phones and has light and dark themes. Dated notes appear in an RSS feed at `/feed.xml`. The site also has a sitemap and generated social cards, and each note or folder can set its own page title and description. Owners can configure site metadata and enable features for everyone, only logged-in users, or nobody, without deploying again. Navigation and search are available in English and Spanish.
+The public site is readable without JavaScript, works on phones and has light and dark themes. Dated notes appear in an RSS feed at `/feed.xml`. The site also has a sitemap and generated social cards, and each note or folder can set its own page title and description. On the admin page, owners can see how links to the site will look, choose a social image from the gallery, and enable features for everyone, only logged-in users, or nobody, without deploying again. Navigation and search are available in English and Spanish.
 
 ## Put a site online
 

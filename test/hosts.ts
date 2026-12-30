@@ -12,6 +12,7 @@ import { bundleForNetlify, bundleForVercel } from "../cli/hosts/bundle.ts";
 import { ROOT } from "../cli/config.ts";
 import { stretch } from "../src/auth/password.ts";
 import { acceptInvite, readSalt } from "../src/auth/people.ts";
+import { publish } from "../src/content/changes.ts";
 import { finishUpload, startUpload } from "../src/content/uploads.ts";
 import { user } from "../src/db/schema.ts";
 import { createPlatform, type Host } from "../src/platform/serverless.ts";
@@ -116,6 +117,8 @@ for (const host of ["vercel", "netlify"] as const) {
     }
     assert.equal((await ask(`/api/upload/${id}/1`, { method: "PUT", body: video.subarray(0, part) })).status, 401);
     await finishUpload(platform, owner, id, tags);
+    assert.notEqual((await ask("/demo.mp4")).status, 200, "a draft at first");
+    await publish(platform, owner, id, 0);
     const whole = await ask("/demo.mp4");
     assert.ok(Buffer.from(await whole.arrayBuffer()).equals(video));
     const some = await ask("/demo.mp4", { headers: { range: "bytes=3999998-4000002" } });

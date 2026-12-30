@@ -16,7 +16,7 @@ import { type ProblemCode, Problem } from "../db/problem.ts";
 import { canManage, type Person, type Role } from "../auth/roles.ts";
 import { updateIndex } from "../search/index.ts";
 import { loadDraft, withPatch } from "../content/site-diff.ts";
-import { searchable, findEntryByPath, loadSite, getSettings } from "../content/tree.ts";
+import { searchable, findEntryByPath, loadSite, getRevision, getSettings } from "../content/tree.ts";
 import { readMode } from "./mode.ts";
 
 /** Problems are answers, not crashes: the page shows them next to the button. */
@@ -39,6 +39,12 @@ const asPerson = <T>(work: (person: Person) => Promise<T>) =>
     return work(person);
   });
 
+/** For what has to do with earlier versions, which the site can have turned off. */
+const withHistory = async <T>(work: () => Promise<T>) => {
+  if (!featuresFor(await getSettings(platform.db), true).history) throw new Problem("The history is turned off on this site.");
+  return work();
+};
+
 /** The same for what changes the tree: the answer also has what is different now. */
 const asEditor = <T>(work: (person: Person) => Promise<T>) => asPerson((person) => withPatch(platform.db, () => work(person)));
 
@@ -56,14 +62,10 @@ export const getSite = createServerFn({ method: "GET" }).handler(async () => {
   const person = await whoIs(platform, getRequest());
   const { origin } = new URL(getRequest().url);
   const features = featuresFor(await getSettings(platform.db), person !== null);
-  if (!person) {
+  const viewer = person && { id: person.id, name: person.name, role: person.role, largest: platform.files.largest };
+  if (!viewer || !readMode(getRequest().headers.get("cookie"))) {
     const site = await loadSite(platform.db, "public");
-    return { ...site, nodes: site.nodes.map((node): typeof node => searchable(node)), origin, features, isEditing: false as const, viewer: null };
-  }
-  const viewer = { id: person.id, name: person.name, role: person.role, largest: platform.files.largest };
-  if (!readMode(getRequest().headers.get("cookie"))) {
-    const preview = await loadSite(platform.db, "preview");
-    return { ...preview, nodes: preview.nodes.map((node): typeof node => searchable(node)), origin, features, isEditing: false as const, viewer };
+    return { ...site, nodes: site.nodes.map((node): typeof node => searchable(node)), origin, features, isEditing: false as const, viewer };
   }
   return { ...(await loadDraft(platform.db)), origin, features, isEditing: true as const, viewer };
 });
@@ -106,10 +108,6 @@ export const saveBody = post
   })
   .handler(({ data }) => asEditor((person) => content.saveBody(platform, person, data)));
 
-export const setPageMetadata = post
-  .validator(fields({ id: "string", edits: "number", title: "string", description: "string" }))
-  .handler(({ data }) => asEditor((person) => content.setPageMetadata(platform, person, data)));
-
 export const setAttribute = post
   .validator((data: { id: string; name: string; value: Block }) => {
     if (typeof data?.id !== "string" || typeof data.name !== "string" || !isBlock(data.value)) throw new Error("id, name and value are needed");
@@ -119,7 +117,7 @@ export const setAttribute = post
 
 export const reuseVersion = post
   .validator(fields({ id: "string", version: "number", edits: "number" }))
-  .handler(({ data }) => asEditor((person) => content.reuse(platform, person, data)));
+  .handler(({ data }) => asEditor((person) => withHistory(() => content.reuse(platform, person, data))));
 
 export const discardDraft = post
   .validator(fields({ id: "string", edits: "number" }))
@@ -144,6 +142,12 @@ export const moveEntry = post
   .handler(({ data }) => asEditor((person) => content.move(platform, person, data.id, data.folder)));
 
 export const removeEntry = post.validator(fields({ id: "string" })).handler(({ data }) => asEditor((person) => content.remove(platform, person, data.id)));
+
+export const publishRemoval = post
+  .validator(fields({ id: "string" }))
+  .handler(({ data }) => asEditor((person) => content.publishRemoval(platform, person, data.id)));
+
+export const keepEntry = post.validator(fields({ id: "string" })).handler(({ data }) => asEditor((person) => content.keep(platform, person, data.id)));
 
 /** Adds a file that fits in one request. Larger ones come in pieces; see handler.ts. */
 export const existingFile = post
@@ -177,11 +181,11 @@ export const finishUpload = post
   })
   .handler(({ data }) => asPerson((person) => uploads.finishUpload(platform, person, data.id, data.tags)));
 
-export const getHistory = post.validator(fields({ id: "string" })).handler(({ data }) => asPerson(() => content.history(platform, data.id)));
+export const getHistory = post.validator(fields({ id: "string" })).handler(({ data }) => asPerson(() => withHistory(() => content.history(platform, data.id))));
 
 export const readVersion = post
   .validator(fields({ id: "string", version: "number" }))
-  .handler(({ data }) => asPerson(() => content.readVersion(platform, data.id, data.version)));
+  .handler(({ data }) => asPerson(() => withHistory(() => content.readVersion(platform, data.id, data.version))));
 
 export const restoreEntry = post.validator(fields({ id: "string" })).handler(({ data }) => asEditor((person) => content.restore(platform, person, data.id)));
 
@@ -193,6 +197,7 @@ export const getAdmin = createServerFn({ method: "GET" }).handler(async () => {
   if (!person) return null;
   const isOwner = canManage(person.role);
   const settings = await getSettings(platform.db);
+  const site = await loadSite(platform.db, "public");
   return {
     person,
     trash: await content.trash(platform),
@@ -200,6 +205,8 @@ export const getAdmin = createServerFn({ method: "GET" }).handler(async () => {
     people: isOwner ? await people.listPeople(platform, person) : null,
     invites: isOwner ? await people.listInvites(platform, person) : [],
     meta: siteMetadata(settings),
+    front: isOwner ? { title: site.name, summary: site.root.summary, revision: await getRevision(platform.db) } : null,
+    largest: platform.files.largest,
     domain: settings.get("domain") ?? "",
     features: isOwner ? FEATURE_NAMES.map((name) => ({ name, state: stateOf(settings, name) })) : null,
   };
@@ -260,8 +267,9 @@ export const acceptInvite = post
   .validator(fields({ token: "string", name: "string", email: "string", password: "string" }))
   .handler(({ data }) => answer(() => people.acceptInvite(platform, data)));
 
-export const compareText = post
-  .validator(fields({ id: "string", version: "number" }))
-  .handler(({ data }) => asPerson(() => content.compareText(platform, data.id, data.version)));
+export const compareText = post.validator(fields({ id: "string", version: "number" })).handler(({ data }) =>
+  // Without a version, it is the draft beside what is published.
+  asPerson(() => withHistory(() => content.compareText(platform, data.id, data.version))),
+);
 
 export const draftVersion = createServerFn({ method: "GET" }).handler(() => asPerson(async () => (await loadDraft(platform.db)).version));

@@ -53,7 +53,7 @@ export function useSite(loaded: SiteData): { site: SiteData; store: Store } {
       index: () =>
         inTurn(async () => {
           const before = now();
-          if (before.viewer || before.indexed || !before.isPartial) return;
+          if (before.isEditing || before.indexed || !before.isPartial) return;
           const index = new Map((await getIndex()).map(({ id, passages }) => [id, passages]));
           // A complete refresh already carries the current passages. Never overlay the older index.
           if (before.nodes.length !== index.size || before.nodes.some((node) => !index.has(node.id))) return read();
@@ -66,7 +66,7 @@ export function useSite(loaded: SiteData): { site: SiteData; store: Store } {
           const branch = await getBranch({ data: { url } });
           const received = new Map(branch.map((node) => [node.url, node]));
           if (!received.has(url) || branch.some((node) => !before.nodes.some((old) => old.url === node.url && old.id === node.id))) return false;
-          if (!before.viewer)
+          if (!before.isEditing)
             cache.setQueryData<SiteData>(KEY, {
               ...before,
               loadedUrls: [...(before.loadedUrls ?? []), ...received.keys()],

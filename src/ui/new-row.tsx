@@ -4,17 +4,16 @@ import type { Node } from "../content/tree.ts";
 import { useAction } from "./action.ts";
 import type { Desk } from "./editor-session.ts";
 import { Problem } from "./problem.tsx";
-import { canPublish } from "../auth/roles.ts";
 import { useUploads } from "./uploads.ts";
+import { TextButton } from "./text-button.tsx";
 
 /** The last row of a folder, to upload files, or to write the name of something new. */
 export function NewRow({ folder, desk }: { folder: Node; desk: Desk }) {
   const { busy, problem, setProblem, run } = useAction();
   const [name, setName] = useState<string | null>(null);
-  const [kind, setKind] = useState<"file" | "folder">("file");
+  const [kind, setKind] = useState<"note" | "folder">("note");
   const field = useRef<HTMLInputElement>(null);
   const files = useRef<HTMLInputElement>(null);
-  const hint = canPublish(desk.viewer.role) ? "New uploads go live immediately." : "Matching files are replaced.";
   const uploads = useUploads(folder.path, desk.viewer.largest, desk.commands.showFiles);
   const isNaming = name !== null;
   useEffect(() => {
@@ -67,29 +66,23 @@ export function NewRow({ folder, desk }: { folder: Node; desk: Desk }) {
       ) : (
         <div className="row">
           <span className="entry">
-            {(["file", "folder"] as const).map((type) => (
-              <button
+            {(["note", "folder"] as const).map((type) => (
+              <TextButton
+                label={`+ ${type}`}
                 key={type}
-                type="button"
                 onClick={() => {
                   setKind(type);
                   setName("");
                 }}
                 aria-label={`New ${type} in ${folder.url}`}
-              >
-                [+ {type}]
-              </button>
+              />
             ))}
-            <button
-              type="button"
-              className="upload"
-              title={hint}
+            <TextButton
+              label="upload"
               disabled={uploads.progress !== null}
               onClick={() => files.current?.click()}
               aria-label={`Upload files into ${folder.url}`}
-            >
-              [upload]
-            </button>
+            />
             <input
               ref={files}
               type="file"
@@ -104,7 +97,6 @@ export function NewRow({ folder, desk }: { folder: Node; desk: Desk }) {
           </span>
           <span className="summary">
             <UploadStatus jobs={uploads} />
-            <span className="upload-hint">{hint}</span>
           </span>
         </div>
       )}

@@ -61,15 +61,16 @@ export function useTreeNavigation(
     if (isClosing && search.current) {
       setFolded({ result: search.current, urls: [...(folded.result === search.current ? folded.urls : []), url] });
     }
-    go({ open: isClosing ? [...open].filter((each) => each !== url) : [...open, url] });
+    return go({ open: isClosing ? [...open].filter((each) => each !== url) : [...open, url] });
   };
 
   const latest = useRef(toggle);
   latest.current = toggle;
   /** Does what needs the text of an entry. If that can't be loaded, the browser opens the page instead. */
-  const withText = (url: string, next: () => void) => {
+  const withText = (url: string, next: () => unknown) => {
     if (!site.isPartial || site.loadedUrls?.includes(url)) return next();
     if (pending.includes(url)) return;
+    // Until the entry is open, or its loading dots would leave a gap for a moment.
     setPending((urls) => [...urls, url]);
     loadBranch(url)
       .catch(() => false)
@@ -117,8 +118,9 @@ export function useTreeNavigation(
     } else {
       withText(url, () => {
         jump();
-        place.show(url);
+        const shown = place.show(url);
         showRow(url);
+        return shown;
       });
     }
   };

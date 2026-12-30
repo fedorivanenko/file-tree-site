@@ -1,5 +1,5 @@
 declare module "#platform" {
-  export const platform: import("./core/platform.ts").Platform;
+  export const platform: import("./platform/types.ts").Platform;
 }
 declare module "cloudflare:workers" {
   export const env: unknown;

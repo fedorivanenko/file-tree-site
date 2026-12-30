@@ -55,7 +55,13 @@ export function useDesk(site: SiteData, store: Store, place: Place, jump: () => 
     can: (node) => {
       const isTop = node.url === "/";
       const isOwn = canChange(viewer.role, node.state);
-      return { write: isOwn && isTextual(node), move: isOwn && !isTop, publish: isEditor, hide: isEditor && !isTop, history: isTextual(node) };
+      return {
+        write: isOwn && isTextual(node),
+        move: isOwn && !isTop,
+        publish: isEditor,
+        hide: isEditor && !isTop,
+        history: site.features.history && isTextual(node),
+      };
     },
     canUndo: isEditor,
     features: site.features,

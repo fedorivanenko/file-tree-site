@@ -11,6 +11,7 @@ export function pageHead(site: SiteData | undefined, pathname: string) {
   const summary = (node ? node.pageMeta?.description || node.summary : site.meta?.description || site.root.summary) || template.description;
   const title = node ? node.pageMeta?.title || node.title : siteTitle;
   const origin = site.domain ? `https://${site.domain}` : site.origin;
+  const image = origin + (site.meta?.image || template.socialImage || previewOf(url));
   const date = node?.kind === "note" && /^\d{4}-\d{2}-\d{2}$/.test(node.detail) ? node.detail : null;
   const website = { "@type": "WebSite", name: siteTitle, url: `${origin}/` };
   const about = { ...(summary ? { description: summary } : {}) };
@@ -28,9 +29,14 @@ export function pageHead(site: SiteData | undefined, pathname: string) {
       { property: "og:site_name", content: siteTitle },
       { property: "og:type", content: date ? "article" : "website" },
       { property: "og:url", content: origin + url },
-      { property: "og:image", content: origin + (site.meta?.image || template.socialImage || previewOf(url)) },
-      { property: "og:image:width", content: "1200" },
-      { property: "og:image:height", content: "630" },
+      { property: "og:image", content: image },
+      // A picture from the gallery can have any size.
+      ...(site.meta?.image
+        ? []
+        : [
+            { property: "og:image:width", content: "1200" },
+            { property: "og:image:height", content: "630" },
+          ]),
       { property: "og:image:alt", content: summary ? `${title}: ${summary}` : title },
       { name: "twitter:card", content: "summary_large_image" },
       ...(date ? [{ property: "article:published_time", content: date }] : []),
@@ -45,7 +51,7 @@ export function pageHead(site: SiteData | undefined, pathname: string) {
                 ...about,
                 datePublished: date,
                 url: origin + url,
-                image: origin + (site.meta?.image || template.socialImage || previewOf(url)),
+                image,
                 isPartOf: website,
               },
             },

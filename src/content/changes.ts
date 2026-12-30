@@ -6,7 +6,6 @@ import { entry, moved as movedTable, passage, revision, setting } from "../db/sc
 import type { Db, Platform } from "../platform/types.ts";
 import { type Attribute, type Block, checkText, type Document, isBlank, mustBeWhole, readDocument, toBlock, toDocument } from "./document.ts";
 import { toMarkdown } from "./markdown.ts";
-import { isPageMetadata } from "./metadata.ts";
 import { isFeature, isState, keyOf } from "./features.ts";
 import { type Find, open, store } from "./links.ts";
 import { baseOf, checkPath, type Kind, kindOf, nameOf, parentOf, urlOf } from "./paths.ts";
@@ -132,7 +131,8 @@ async function save(db: Db, person: Person, item: Entry, { edits, next, keep }: 
   const links = await finder(db);
   const now = Date.now();
   const isKept = item.draft !== null && (keep || item.draftBy !== person.name || now - (item.draftAt ?? 0) > KEEP_AFTER);
-  const isSame = next === renew(links, item.path, item.source);
+  // Texts that were imported have their links as they were written there.
+  const isSame = renew(links, path, next) === renew(links, path, item.source);
   const update = db
     .update(entry)
     .set({
@@ -180,16 +180,6 @@ export async function setAttribute(platform: Platform, person: Person, { id, nam
   throw new Problem("Someone is changing this right now. Try again.");
 }
 
-export async function setPageMetadata(platform: Platform, person: Person, data: { id: string; edits: number; title: string; description: string }) {
-  const { id, edits, title, description } = data;
-  if (title.length > 200 || description.length > 1000) throw new Problem("Shorten the metadata fields.");
-  const { text } = await read(platform, id);
-  const attributes = text.attributes.filter(([key]) => !isPageMetadata(key));
-  if (title.trim()) attributes.push(["meta.title", toBlock(title.trim())]);
-  if (description.trim()) attributes.push(["meta.description", toBlock(description.trim())]);
-  if (!(await saveDraft(platform, person, { id, edits, text: { ...text, attributes } })).saved) throw new Problem(LATE);
-}
-
 const LATE = "Someone changed this a moment ago. Look at it again first.";
 
 /** Makes an earlier version the draft. The current one goes to the history. */
@@ -201,7 +191,8 @@ export async function reuse({ db }: Platform, person: Person, { id, version, edi
 /** Shows an entry to visitors, with the draft as its new text. */
 export async function publish({ db }: Platform, person: Person, id: string, edits: number) {
   if (!canPublish(person.role)) throw new Problem("Writers can't publish. Ask an editor.");
-  const { draft } = await find(db, id);
+  const { draft, removing } = await find(db, id);
+  if (removing) throw new Problem("Someone has deleted this. Restore it first.");
   if (draft === null) {
     const [shown] = await write(db, [db.update(entry).set({ published: true }).where(isAt(id, edits)).returning({ id: entry.id })]);
     if (!shown.length) throw new Problem(LATE);
@@ -320,16 +311,38 @@ function pinned(db: Db, find: Find<Entry>, { id, path, kind, source, draft, edit
 
 const sameExtension = (a: string, b: string) => a.split(".").at(-1)?.toLowerCase() === b.split(".").at(-1)?.toLowerCase();
 
-/** Moves an entry and everything in it to the trash. */
+const toTrash = (db: Db, path: string) =>
+  db
+    .update(entry)
+    .set({ deletedAt: Date.now(), removing: false })
+    .where(and(within(path), isLive));
+
+/**
+ * Deletes an entry and everything in it. What visitors can see is only marked, until that is
+ * published. The rest goes to the trash at once. Answers whether it did.
+ */
 export async function remove({ db }: Platform, person: Person, id: string) {
   const item = await find(db, id);
   await mustChangeAll(db, person, item);
-  await write(db, [
-    db
-      .update(entry)
-      .set({ deletedAt: Date.now() })
-      .where(and(within(item.path), isLive)),
-  ]);
+  // In a hidden folder there is nothing that visitors can see.
+  if (item.published) await write(db, [db.update(entry).set({ removing: true }).where(eq(entry.id, id))], undefined, "draftRevision");
+  else await write(db, [toTrash(db, item.path)]);
+  return !item.published;
+}
+
+/** Moves what was deleted to the trash, for visitors too. */
+export async function publishRemoval({ db }: Platform, person: Person, id: string) {
+  if (!canPublish(person.role)) throw new Problem("Writers can't publish. Ask an editor.");
+  const item = await find(db, id);
+  // Someone else can have kept it in the meantime.
+  if (!item.removing) throw new Problem(LATE);
+  await write(db, [toTrash(db, item.path)]);
+}
+
+/** Takes back a deletion that was not published. */
+export async function keep({ db }: Platform, person: Person, id: string) {
+  mustChange(person, await find(db, id));
+  await write(db, [db.update(entry).set({ removing: false }).where(eq(entry.id, id))], undefined, "draftRevision");
 }
 
 /** What was deleted, without the contents of deleted folders. */

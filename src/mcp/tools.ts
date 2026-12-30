@@ -35,7 +35,8 @@ const attributes = z
   .record(z.string(), z.string())
   .describe('Values by name, each one line of Markdown, like {"summary": "What it is about", "date": "2026-01-31"}. An empty value removes the attribute.');
 
-const statusOf = ({ published, edited }: EditorNode["state"]) => (published ? (edited ? "published, with changes that are not" : "published") : "draft");
+const statusOf = ({ published, edited, removing }: EditorNode["state"]) =>
+  removing ? "published, but deleted once an editor publishes that" : published ? (edited ? "published, with changes that are not" : "published") : "draft";
 
 const markdownOf = (text: Document) => toMarkdown(text.content);
 

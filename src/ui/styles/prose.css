@@ -63,9 +63,13 @@ iframe[data-loaded] {
   display: block;
 }
 
+/* It has one of these. The other property then has no effect. */
 .prose iframe {
   width: 100%;
   height: calc(var(--row) * var(--lines));
+  min-height: calc(var(--row) * 4);
+  max-height: calc(var(--row) * 100);
+  aspect-ratio: var(--ratio);
 }
 
 .writer iframe {
@@ -103,4 +107,11 @@ code {
   .prose :is(h1,h2,h3) { break-after:avoid; }
   .prose img { max-height:75vh; break-inside:avoid; }
   .prose a[href^="https://"]::after {content:" (" attr(href) ")"; overflow-wrap:anywhere; }
+}
+
+@media (max-width: 640px) {
+  .prose img,
+  .prose video {
+    height: auto;
+  }
 }

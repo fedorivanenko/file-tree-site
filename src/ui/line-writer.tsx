@@ -8,7 +8,7 @@ import type { Result } from "../server/api.ts";
 import { lineNodes, linkBehaviors, Shortcuts, Tools } from "./blocks.tsx";
 import type { Desk } from "./editor-session.ts";
 import { useLine } from "./field.tsx";
-import { LinkField } from "./link-field.tsx";
+import { TextPanel } from "./text-panel.tsx";
 import { Problem } from "./problem.tsx";
 
 type Props = {
@@ -70,7 +70,7 @@ export default function LineWriter({ desk, name, value, onSave, children }: Prop
     <div
       onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && save()}
       onKeyDownCapture={(event) => {
-        if (event.nativeEvent.isComposing || (event.target as Element).closest(".link-field")) return;
+        if (event.nativeEvent.isComposing || (event.target as Element).closest(".popup")) return;
         if (event.key !== "Enter" && event.key !== "Escape") return;
         event.preventDefault();
         event.stopPropagation();
@@ -96,7 +96,7 @@ export default function LineWriter({ desk, name, value, onSave, children }: Prop
             }}
           />
           <PortableTextEditable className={isReady ? undefined : "behind"} tabIndex={0} aria-label={name} spellCheck />
-          <LinkField />
+          {isReady && <TextPanel />}
         </EditorProvider>
       </Tools>
       {problem && <Problem text={problem} />}

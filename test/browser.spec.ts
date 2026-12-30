@@ -72,6 +72,39 @@ test("a slow note shows an inline placeholder until its text arrives", async ({ 
   await expect(skeleton).toHaveCount(0);
 });
 
+test("a slow folder opens from its loading row without moving back", async ({ browser }) => {
+  const page = await browser.newPage({ reducedMotion: "no-preference" });
+  await page.goto(origin + "/");
+  await expect(page.getByLabel("Search", { exact: true })).toBeEnabled();
+  const gate = Promise.withResolvers<void>();
+  await page.route("**/*", async (route) => {
+    if (route.request().resourceType() === "fetch") await gate.promise;
+    await route.continue();
+  });
+  const branch = page.locator('li[data-url="/notes/"] > .branch');
+  try {
+    await page.locator(notes).first().click();
+    await expect(branch.locator("> .entry-skeleton")).toBeVisible();
+    await branch.evaluate((element) => {
+      const heights: number[] = [];
+      Object.assign(window, { heights });
+      const measure = () => {
+        heights.push(element.getBoundingClientRect().height);
+        requestAnimationFrame(measure);
+      };
+      measure();
+    });
+  } finally {
+    gate.resolve();
+  }
+  await expect(page.locator(note).first()).toBeVisible();
+  await expect.poll(() => branch.evaluate((element) => element.getAnimations({ subtree: true }).length)).toBe(0);
+  const heights = await page.evaluate(() => (window as unknown as { heights: number[] }).heights);
+  expect(heights.at(-1)).toBeGreaterThan(heights[0]);
+  for (const [i, height] of heights.entries()) if (i) expect(height).toBeGreaterThanOrEqual(heights[i - 1] - 0.5);
+  await page.close();
+});
+
 test("nested navigation survives history and reload", async ({ page }) => {
   await page.goto(origin + "/");
   await page.locator(notes).first().click();
@@ -106,6 +139,44 @@ test("select an excerpt and open its text from the compact results", async ({ pa
   await input.press("Enter");
   await expect(page.locator(note)).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByText("New notes are drafts", { exact: false })).toBeVisible();
+});
+
+test("a note opens in a dialog over the page, from its row and from its address", async ({ page }) => {
+  await page.goto(origin + "/notes/");
+  await expect(page.getByLabel("Search", { exact: true })).toBeEnabled();
+  await page.locator('li[data-url="/notes/how-it-works/"] .row').hover();
+  await page.getByRole("button", { name: "Open how-it-works in a pop-up" }).click();
+  const dialog = page.getByRole("dialog", { name: "notes/how-it-works" });
+  await expect(dialog.getByRole("heading", { name: "How it works" })).toBeVisible();
+  const box = (await dialog.boundingBox())!;
+  const size = page.viewportSize()!;
+  expect(Math.abs(box.x + box.width / 2 - size.width / 2)).toBeLessThan(2);
+  expect(Math.abs(box.y + box.height / 2 - size.height / 2)).toBeLessThan(2);
+  expect(await dialog.evaluate((element) => element.scrollTop)).toBe(0);
+  const cross = (await dialog.getByRole("button", { name: "close" }).boundingBox())!;
+  expect(cross.y - box.y).toBeLessThan(30);
+  expect(box.x + box.width - cross.x - cross.width).toBeLessThan(30);
+  await expect(page).toHaveURL(/full=notes\/how-it-works/);
+  // Without room for all of it, it is as far from the sides of the window as from its top and bottom.
+  await page.setViewportSize({ width: 380, height: 300 });
+  const small = (await dialog.boundingBox())!;
+  for (const gap of [small.x, small.y, 380 - small.x - small.width, 300 - small.y - small.height]) expect(Math.abs(gap - 20)).toBeLessThan(1);
+  await page.setViewportSize(size);
+  await page.reload();
+  // The server sends it with the page. It listens to the keyboard once the scripts have started.
+  await expect(page.locator("dialog:modal")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/\/notes\/$/);
+  await page.locator('li[data-url="/notes/how-it-works/"] .row').hover();
+  await page.getByRole("button", { name: "Open how-it-works in a pop-up" }).click();
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(3, 3);
+  await expect(dialog).toHaveCount(0);
+  await page.goForward();
+  await dialog.getByRole("button", { name: "close" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/\/notes\/$/);
 });
 
 test("touch navigation", async ({ browser }) => {
@@ -157,7 +228,7 @@ test("retry a failed search without losing the query", async ({ page }) => {
 test("visitor shortcuts explain search and omit editor commands", async ({ page }) => {
   await page.goto(origin + "/");
   await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
-  const panel = page.locator("#shortcuts");
+  const panel = page.getByRole("dialog", { name: "Keyboard shortcuts" });
   await expect(panel).toContainText("focuses search");
   await expect(panel).not.toContainText("Ctrl+E");
   await page.keyboard.press("Escape");
@@ -230,7 +301,12 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await page.getByLabel("Email").fill("editor@example.com");
   await page.getByLabel("Password").fill("sample test password for local use");
   await page.getByRole("button", { name: /join/ }).click();
-  await page.getByRole("button", { name: "edit", exact: true }).click();
+  const toolbar = page.getByRole("complementary", { name: "Site tools" });
+  const badge = toolbar.locator(".badge");
+  await expect(badge).toHaveText("published");
+  await badge.click();
+  await toolbar.getByRole("button", { name: "edit", exact: true }).click();
+  await expect(badge).toHaveText("editing");
   await page.locator(notes).first().click();
   await page.locator(note).first().click();
   const row = page.locator('li[data-url="/notes/how-it-works/"]');
@@ -238,7 +314,7 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await expect(row.locator("[data-search-editor] [data-search-body][contenteditable]")).toBeAttached();
   await expect(page.locator(".draft-list")).toHaveCount(0);
   await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
-  await expect(page.locator("#shortcuts")).toContainText("Preview includes saved drafts");
+  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toContainText("Drafts only show while editing");
   await page.keyboard.press("Escape");
   const folder = page.locator('li[data-url="/notes/"]');
   const prompt = folder.getByText("[+ description]", { exact: true }).first();
@@ -246,18 +322,35 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   const label = folder.locator("dt").first();
   expect(Math.abs((await prompt.boundingBox())!.x - (await label.boundingBox())!.x)).toBeLessThan(2);
   if (test.info().project.name === "chromium") await visual(page, "editor");
-  const toolbar = page.getByRole("complementary", { name: "Site tools" });
-  await expect(toolbar.getByRole("button", { name: "preview", exact: true })).toBeVisible();
-  await toolbar.getByRole("button", { name: "Account" }).click();
-  await expect(toolbar.getByText("[log out]")).toBeVisible();
+  // A discarded draft leaves the published text, and no mark.
+  const words = row.locator("[data-search-body][contenteditable]").first();
+  const published = await words.innerText();
+  await words.click();
+  await page.keyboard.type("Not for long ");
   await page.keyboard.press("Escape");
-  await expect(toolbar.getByText("[log out]")).toBeHidden();
+  await row.locator(".draft", { hasText: "edited" }).click();
+  await row.getByRole("button", { name: "discard" }).click();
+  await row.getByRole("button", { name: "discard" }).click();
+  await expect(row.locator(".draft")).toHaveCount(0);
+  await expect.poll(() => words.innerText()).toBe(published);
+  // The badge opens a menu above it, which closes like every popup.
+  const site = toolbar.getByRole("group", { name: "Site menu" });
+  await badge.click();
+  await expect(site.getByRole("button", { name: "view published" })).toBeFocused();
+  await expect(site.getByRole("link", { name: "admin" })).toBeVisible();
+  await expect(site.getByRole("button", { name: "log out" })).toContainText("Editor (owner)");
+  const [above, below] = [(await site.boundingBox())!, (await badge.boundingBox())!];
+  expect(above.y + above.height).toBeLessThanOrEqual(below.y);
+  expect(Math.abs(above.x + above.width - below.x - below.width)).toBeLessThan(2);
+  await page.keyboard.press("Escape");
+  await expect(site).toBeHidden();
+  await expect(badge).toBeFocused();
   const viewport = page.viewportSize()!;
   const actions = row.getByRole("button", { name: /Actions for how-it-works/ });
   for (const width of [375, 641, 1100]) {
     await page.setViewportSize({ width, height: 800 });
     const panel = await toolbar.boundingBox();
-    expect(panel!.x).toBeLessThan(30);
+    expect(width - panel!.x - panel!.width).toBeLessThan(30);
     expect(panel!.y + panel!.height).toBeGreaterThan(770);
     await expect(actions).toBeAttached();
     const fits = await actions.evaluate((button) => {
@@ -267,22 +360,49 @@ test("save and publish an inline edit", async ({ page, browser }) => {
     });
     await actions.evaluate((button) => button.scrollIntoView({ block: "center" }));
     await actions.click();
-    const menu = page.getByRole("dialog", { name: "how-it-works" });
+    const menu = page.getByRole("group", { name: "how-it-works", exact: true });
     await expect(menu).toBeVisible();
+    await expect(menu.getByRole("button", { name: "Move to another folder" })).toBeFocused();
+    await expect(menu.getByRole("button", { name: "rename" })).toHaveCount(0);
+    await expect(menu.getByRole("button", { name: "history" })).toHaveCount(0);
     const bounds = (await menu.boundingBox())!;
-    expect(Math.abs(bounds.x + bounds.width / 2 - width / 2)).toBeLessThan(2);
-    expect(Math.abs(bounds.y + bounds.height / 2 - 400)).toBeLessThan(2);
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+    const at = (await actions.boundingBox())!;
+    expect(at.y - bounds.y - bounds.height, "right above its button").toBeGreaterThanOrEqual(0);
+    expect(at.y - bounds.y - bounds.height).toBeLessThan(20);
+    // A second click closes it, and deleting asks first.
+    await actions.click();
+    await expect(menu).toBeHidden();
+    await actions.click();
+    await menu.getByRole("button", { name: "delete" }).click();
+    await expect(menu).toContainText("Delete");
+    await expect(menu.getByRole("button", { name: "cancel" })).toBeFocused();
+    const asking = (await menu.boundingBox())!;
+    expect(asking.x).toBeGreaterThanOrEqual(0);
+    // Without room for one line, it takes what there is.
+    if (width === 1100) expect(Math.abs(asking.x + asking.width - bounds.x - bounds.width)).toBeLessThan(2);
+    else expect(asking.x + asking.width).toBeLessThanOrEqual(width);
+    await menu.getByRole("button", { name: "cancel" }).click();
+    await expect(menu.getByRole("button", { name: "Copy link" })).toBeVisible();
     if (width === 375) await page.mouse.click(2, 2);
     else await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
     expect(fits, `Menu trigger at ${width}px`).toBe(true);
   }
   await page.setViewportSize(viewport);
+  // What only search engines and shared links show is not among the attributes on the page.
+  for (const attribute of ["meta.title: Reading guide", "meta.description: Page description"]) {
+    await row.getByRole("button", { name: "[+ attribute]" }).click();
+    await page.keyboard.type(attribute);
+    await page.keyboard.press("Enter");
+    await expect(row.getByRole("button", { name: "[+ attribute]" })).toBeVisible();
+  }
+  await expect(row).not.toContainText("Reading guide");
   await actions.click();
-  await page.getByRole("button", { name: "metadata", exact: true }).click();
-  await page.getByLabel("Page title").fill("Reading guide");
-  await page.getByLabel("Description", { exact: true }).fill("Page description");
-  await page.getByRole("button", { name: "[save draft]" }).click();
+  await page.getByRole("button", { name: "Move to another folder" }).click();
+  await expect(page.getByRole("dialog", { name: "move how-it-works to" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await search.fill("restored");
   await expect(row.locator(".match")).toContainText("restored");
@@ -293,10 +413,25 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await summary.fill("Browser test summary");
   await summary.press("Escape");
   await row.getByRole("button", { name: "edited" }).click();
-  await row.getByRole("button", { name: /compare/ }).click();
-  const diff = page.getByRole("dialog", { name: "Compare saved text" });
-  await expect(diff).toContainText("Browser test summary");
-  await diff.getByRole("button", { name: /close/ }).click();
+  // Comparing is part of the history, which is off at first.
+  await expect(row.getByRole("button", { name: "publish" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "compare" })).toHaveCount(0);
+  // The badge counts what is not published, and leads to it.
+  await page.keyboard.press("Escape");
+  await expect(badge).toContainText("1 draft");
+  await badge.click();
+  await site.getByRole("button", { name: "drafts" }).click();
+  await expect(page.locator(".draft-list")).toHaveAttribute("open");
+  // The other mode has what visitors see, and the draft is still there afterwards.
+  await badge.click();
+  await site.getByRole("button", { name: "view published" }).click();
+  await expect(badge).toHaveText("published");
+  await expect(row).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("Browser test summary");
+  await page.keyboard.press("ControlOrMeta+e");
+  await expect(badge).toContainText("editing");
+  await expect(row.locator(".summary").first()).toContainText("Browser test summary");
+  await row.getByRole("button", { name: "edited" }).click();
   const visitor = await browser.newPage();
   await visitor.goto(origin + "/notes/");
   await expect(visitor.locator("main")).not.toContainText("Browser test summary");
@@ -321,12 +456,201 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await other.goto(origin + "/notes/how-it-works/");
   const second = other.locator('li[data-url="/notes/how-it-works/"]').getByLabel("summary", { exact: true });
   await expect(second).toBeVisible();
-  await page.getByLabel("New file in /", { exact: true }).click();
-  const name = page.getByLabel("Name of the new file in /", { exact: true });
+  await page.getByLabel("New note in /", { exact: true }).click();
+  const name = page.getByLabel("Name of the new note in /", { exact: true });
   await name.fill("another");
   await name.press("Enter");
   const created = 'li[data-url="/another/"]';
   await expect(page.locator(created)).toBeVisible();
+
+  // An upload is a draft, with the same mark as a note.
+  const chosen = page.waitForEvent("filechooser");
+  await page.getByLabel("Upload files into /", { exact: true }).click();
+  await (await chosen).setFiles({ name: "hello.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
+  const uploaded = page.locator("li[data-url]").filter({ hasText: "hello.txt" });
+  await expect(uploaded.locator(".draft")).toHaveText("draft");
+  const outside = await browser.newPage();
+  expect((await outside.goto(origin + "/hello.txt"))!.status()).toBe(404);
+  await uploaded.locator(".draft").click();
+  await uploaded.getByRole("group", { name: "hello.txt" }).getByRole("button", { name: "publish" }).click();
+  await expect(uploaded.locator(".draft")).toHaveCount(0);
+  expect([200, 304], "a browser may ask whether its copy is still good").toContain((await outside.goto(origin + "/hello.txt"))!.status());
+  // It has no attributes, and gets its name from the menu.
+  await uploaded.getByRole("button", { name: "Actions for hello.txt" }).click();
+  await uploaded.getByRole("button", { name: "rename" }).click();
+  await expect(uploaded.getByLabel("name", { exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  // Deleting it changes nothing for visitors until that is published.
+  const entry = uploaded.getByRole("group", { name: "hello.txt" });
+  const remove = async () => {
+    await uploaded.getByRole("button", { name: "Actions for hello.txt" }).click();
+    await entry.getByRole("button", { name: "delete" }).click();
+    await expect(entry).toContainText("Delete? Live until you publish.");
+    await entry.getByRole("button", { name: "delete" }).click();
+    await expect(uploaded.locator(".draft")).toHaveText("deleted");
+    await uploaded.locator(".draft").click();
+  };
+  await remove();
+  const removal = uploaded.getByRole("group", { name: "hello.txt" });
+  await removal.getByRole("button", { name: "restore" }).click();
+  await expect(uploaded.locator(".draft")).toHaveCount(0);
+  await remove();
+  expect([200, 304], "a browser may ask whether its copy is still good").toContain((await outside.goto(origin + "/hello.txt"))!.status());
+  await removal.getByRole("button", { name: "publish deletion" }).click();
+  await expect(uploaded).toHaveCount(0);
+  expect((await outside.goto(origin + "/hello.txt"))!.status()).toBe(404);
+  await outside.close();
+
+  // Media can be added beside the line that the cursor is in.
+  const text = page.locator(created + " [data-search-body][contenteditable]");
+  const add = page.getByRole("button", { name: "Add an image, video or HTML file" });
+  const middle = async (locator: typeof text) => {
+    // The button is away for a moment while the cursor moves.
+    const box = await locator.boundingBox();
+    return box ? box.y + box.height / 2 : Number.NaN;
+  };
+  await text.click();
+  await expect(add).toBeVisible();
+  await page.keyboard.type(": first line"); // After its name, which it starts with.
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => Math.abs((await middle(add)) - (await middle(text.locator("> *").nth(1))))).toBeLessThan(2);
+  await page.keyboard.type("Second line");
+  await page.keyboard.press("ArrowUp");
+  await expect.poll(async () => Math.abs((await middle(add)) - (await middle(text.locator("> *").nth(0))))).toBeLessThan(2);
+  const beside = (await add.boundingBox())!;
+  expect(beside.x).toBeGreaterThanOrEqual(0);
+  expect(beside.x + beside.width).toBeLessThanOrEqual((await text.boundingBox())!.x + 1);
+  const offset = await page.evaluate(() => getSelection()?.focusOffset);
+  expect(offset).toBeGreaterThan(0);
+  await add.click();
+  const gallery = page.getByRole("dialog", { name: "Images, videos and HTML files" });
+  await expect(gallery).toBeVisible();
+  const box = (await gallery.boundingBox())!;
+  const size = page.viewportSize()!;
+  expect(Math.abs(box.x + box.width / 2 - size.width / 2)).toBeLessThan(2);
+  expect(Math.abs(box.y + box.height / 2 - size.height / 2)).toBeLessThan(2);
+  await page.keyboard.press("Escape");
+  await expect(gallery).toBeHidden();
+  // The cursor is still there.
+  await expect(text).toBeFocused();
+  await expect.poll(() => page.evaluate(() => getSelection()?.focusOffset)).toBe(offset);
+  await expect(add).toBeVisible();
+  await add.click();
+  await expect(add).toBeHidden();
+  page.once("dialog", (dialog) => dialog.accept("A dot"));
+  await gallery.locator("input[type=file]").setInputFiles({
+    name: "dot.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"),
+  });
+  await expect(gallery).toBeHidden();
+  await expect(text.locator("> *").nth(0)).toHaveText("another: first line");
+  await expect(text.locator("> *").nth(1).locator("img")).toHaveAttribute("alt", "A dot");
+  await expect(text.locator("> *").nth(2)).toHaveText("Second line");
+
+  // Deleting it from the gallery asks first. Escape only closes the question.
+  await text.locator("> *").nth(2).click();
+  await add.click();
+  const asking = page.getByRole("group", { name: /^Delete dot/ });
+  const gone = gallery.getByRole("button", { name: /^Delete dot/ });
+  await gone.click();
+  await expect(asking).toContainText("It is used in /another.");
+  await expect(asking.getByRole("button", { name: "cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(asking).toHaveCount(0);
+  await expect(gallery).toBeVisible();
+  await expect(gone).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(gallery).toBeHidden();
+
+  // A slash in an empty line opens the same dialog, and Escape leaves the slash.
+  await text.locator("> *").nth(2).click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/");
+  await expect(gallery).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(gallery).toBeHidden();
+  await expect(text.locator("> *").nth(3)).toHaveText("/");
+
+  // Selected text gets a panel above it.
+  const panel = page.getByRole("group", { name: "Format" });
+  const line = text.locator("> *").nth(2);
+  await expect(panel).toBeHidden();
+  await line.dblclick({ position: { x: 20, y: 10 } });
+  await expect(panel).toBeVisible();
+  await expect(add).toBeHidden();
+  const over = (await panel.boundingBox())!;
+  expect(over.y + over.height).toBeLessThanOrEqual((await line.boundingBox())!.y + 2);
+  for (const [name, tag] of [
+    ["Italic", "em"],
+    ["Bold", "strong"],
+  ]) {
+    const button = panel.getByRole("button", { name });
+    await button.click();
+    await expect(line.locator(tag)).toHaveText("Second");
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+  }
+  await panel.getByRole("button", { name: "Bold" }).click();
+  await expect(line.locator("strong")).toHaveCount(0);
+  const first = (await panel.boundingBox())!;
+  const look = (popup: typeof panel) =>
+    popup.evaluate((element) => {
+      const { borderColor, borderWidth, backgroundColor } = getComputedStyle(element);
+      return { borderColor, borderWidth, backgroundColor };
+    });
+  const before = await look(panel);
+  await panel.getByRole("button", { name: "Link" }).click();
+  const address = page.getByLabel("Address of the link");
+  await expect(address).toBeFocused();
+  await expect(panel).toBeHidden();
+  // It takes the place of the buttons.
+  const switched = (await page.getByRole("group", { name: "Link" }).boundingBox())!;
+  for (const side of ["x", "y", "height"] as const) expect(Math.abs(switched[side] - first[side])).toBeLessThan(2);
+  // The box looks the same with the focus inside.
+  expect(await look(page.getByRole("group", { name: "Link" }))).toEqual(before);
+  await expect(address).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await address.fill("https://example.com");
+  await address.press("Enter");
+  await expect(line.locator(".link")).toHaveText("Second");
+  // With only the cursor in the link, the address is there without the focus.
+  await line.click({ position: { x: 20, y: 10 } });
+  await expect(address).toBeVisible();
+  await expect(address).not.toBeFocused();
+  expect(await look(page.getByRole("group", { name: "Link" }))).toEqual(before);
+  // Right after a click in the same place, WebKit sometimes selects nothing.
+  await expect(async () => {
+    await line.dblclick({ position: { x: 20, y: 10 } });
+    await expect(panel.getByRole("button", { name: "Link" })).toHaveAttribute("aria-pressed", "true", { timeout: 1000 });
+  }).toPass({ timeout: 8000 });
+  await panel.getByRole("button", { name: "Link" }).click();
+  await expect(address).toBeFocused();
+  await expect(address).toHaveValue("https://example.com");
+  await address.press("Escape");
+  await expect(line.locator(".link")).toHaveText("Second");
+  await expect(panel).toBeVisible();
+  await panel.getByRole("button", { name: "Link" }).click();
+  await address.fill("");
+  await address.press("Enter");
+  await expect(line.locator(".link")).toHaveCount(0);
+  await text.blur();
+  await expect(panel).toBeHidden();
+  await expect(add).toBeHidden();
+
+  // Attributes have the same panel, but no media.
+  await page.locator(created).getByRole("button", { name: "[+ attribute]" }).click();
+  await page.keyboard.type("Place: Garden");
+  await page.keyboard.press("Enter");
+  const value = page.locator(created).getByRole("textbox", { name: "Place" });
+  await value.dblclick({ position: { x: 15, y: 10 } });
+  await expect(panel).toBeVisible();
+  await panel.getByRole("button", { name: "Bold" }).click();
+  await expect(value.locator("strong")).toHaveText("Garden");
+  await expect(add).toBeHidden();
+  await value.blur();
+  await expect(panel).toBeHidden();
+  await expect(page.locator(created + " .detail .save-status")).toHaveCount(0);
+
   await other.route("**/_serverFn/**", (route) => (route.request().method() === "GET" ? route.abort() : route.continue()));
   await second.fill("Saved offline refresh");
   await second.press("Escape");
@@ -354,6 +678,38 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await expect(other.locator(".save-status")).toHaveCount(0);
   await expect(other.locator('li[data-url="/notes/how-it-works/"] .detail .draft')).toHaveText("edited");
   await checkSiteMetadata(page);
+
+  // What can't be undone asks beside its button.
+  await page.goto(origin + "/admin");
+  await page.getByRole("button", { name: "delete everything for good" }).click();
+  const forever = page.getByRole("group", { name: "Delete everything in the trash for good?" });
+  await forever.getByRole("button", { name: "cancel" }).click();
+  await expect(forever).toHaveCount(0);
+  await expect(page.getByText("Trash is empty.")).toHaveCount(0);
+  await page.getByRole("button", { name: "delete everything for good" }).click();
+  await forever.getByRole("button", { name: "delete" }).click();
+  await expect(page.getByText("Trash is empty.")).toBeVisible();
+
+  // The history is off until an owner turns it on. What was written before is in there.
+  await page.goto(origin + "/admin");
+  const saved = page.waitForResponse((response) => response.request().method() === "POST");
+  await page.locator(".features li").filter({ hasText: "earlier versions" }).locator("select").selectOption("on");
+  expect((await saved).ok()).toBe(true);
+  await page.goto(origin + "/notes/how-it-works/");
+  await actions.click();
+  await page.getByRole("group", { name: "how-it-works", exact: true }).getByRole("button", { name: "history", exact: true }).click();
+  await expect(page.getByRole("region", { name: "History of how-it-works" }).locator(".version").first()).toBeVisible();
+  await page.getByRole("button", { name: "back to the text" }).click();
+  const again = page.locator('li[data-url="/notes/how-it-works/"]');
+  await again.getByLabel("summary", { exact: true }).fill("Compared summary");
+  await again.getByLabel("summary", { exact: true }).press("Escape");
+  await again.getByRole("button", { name: "edited" }).click();
+  await again.getByRole("button", { name: "compare" }).click();
+  const diff = page.getByRole("dialog", { name: "Compare saved text" });
+  await expect(diff).toContainText("Compared summary");
+  await diff.getByRole("button", { name: /close/ }).click();
+  // Whoever has compared probably wants to publish.
+  await expect(again.getByRole("button", { name: "publish" })).toBeVisible();
 });
 
 if (process.env.TREE_BENCH)
@@ -388,27 +744,54 @@ async function checkSiteMetadata(page: Page) {
   await page.goto(origin + "/admin");
   const original = page.viewportSize()!;
   await page.setViewportSize({ width: 320, height: 640 });
-  const people = page.locator(".admin table").first().locator("td");
-  const name = await people.nth(0).boundingBox();
-  const email = await people.nth(1).boundingBox();
-  expect(email!.y).toBeGreaterThan(name!.y);
+  const people = page.getByRole("region", { name: "People" });
+  const [name, tools] = [people.locator("li .entry").first(), people.locator("li .tools").first()];
+  expect((await tools.boundingBox())!.y).toBeGreaterThan((await name.boundingBox())!.y);
   await expect(page.locator(".features select").first()).toBeVisible();
+  // The switches stay beside the names.
   expect(
     await page
-      .locator(".features tr")
-      .evaluateAll((rows) => rows.every((row) => row.children[2].getBoundingClientRect().top >= row.children[1].getBoundingClientRect().bottom - 1)),
+      .locator(".features .row")
+      .evaluateAll((rows) => rows.every((row) => row.children[2].getBoundingClientRect().top < row.children[1].getBoundingClientRect().top)),
   ).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.setViewportSize(original);
+  // What can be done is at the right edge in every row and foot.
+  const edges = await page.locator(".admin li .tools").evaluateAll((all) => all.map((each) => Math.round(each.getBoundingClientRect().right)));
+  expect(new Set(edges).size).toBe(1);
+  await people.getByRole("button", { name: "Invite one editor" }).click();
+  await expect(people.locator(".invitation")).toContainText("/invite#");
+  await people.getByRole("button", { name: "cancel" }).click();
+  await expect(people.locator(".invitation")).toHaveCount(0);
+  await expect(people.getByText("one new editor")).toHaveCount(0);
+  const audit = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(audit.violations.map((v) => [v.id, v.nodes.slice(0, 3).map((n) => n.target)])).toEqual([]);
   await page.getByLabel("Site title").fill("Browser title");
   await page.getByLabel("Homepage description").fill("Site summary");
-  await page.getByLabel("Social image").fill("/share.png");
+  // A look at the result, first with what the front page says.
+  const card = page.getByRole("figure", { name: "A link to the site" });
+  await expect(card).toContainText("Browser title");
+  await expect(card).toContainText("Site summary");
+  await expect(card.locator("img")).toHaveAttribute("src", /^\/api\/preview\.png/);
+  await page.getByRole("button", { name: "choose image" }).click();
+  const images = page.getByRole("dialog", { name: "Social image" });
+  await images.locator("input[type=file]").setInputFiles({ name: "share.png", mimeType: "image/png", buffer: await page.screenshot() });
+  await expect(images).toHaveCount(0);
+  await expect(card.locator("img")).toHaveAttribute("src", "/media/share.png");
+  // The same from the gallery.
+  await page.getByRole("button", { name: "use default" }).click();
+  await expect(card.locator("img")).toHaveAttribute("src", /^\/api\/preview\.png/);
+  await page.getByRole("button", { name: "choose image" }).click();
+  await images.getByTitle("Choose share.png").click();
+  await expect(card.locator("img")).toHaveAttribute("src", "/media/share.png");
   await page.getByRole("button", { name: /save metadata/ }).click();
   await expect(page.locator(".site-meta [role=status]")).toHaveText("saved");
   await page.goto(origin + "/");
   await expect(page).toHaveTitle("Browser title");
   await expect(page.locator("meta[name=description]")).toHaveAttribute("content", "Site summary");
-  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/share.png$/);
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/media\/share.png$/);
+  // Sites that ask for it are not logged in.
+  expect((await fetch(origin + "/media/share.png")).status).toBe(200);
   await expect(page.locator(".intro h1")).not.toHaveText("Browser title");
 }
 

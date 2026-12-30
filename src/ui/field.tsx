@@ -7,6 +7,7 @@ import type { Result } from "../server/api.ts";
 import { useAction } from "./action.ts";
 import type { Desk } from "./editor-session.ts";
 import { Problem } from "./problem.tsx";
+import { TextButton } from "./text-button.tsx";
 
 /** The page has the new value by the time this answers. */
 type Save<T> = (value: T) => Promise<Result<unknown>>;
@@ -162,9 +163,7 @@ export function RemoveAttribute({ name, onRemove }: { name: string; onRemove: ()
   const { busy, problem, run } = useAction();
   return (
     <>
-      <button type="button" className="remove" disabled={busy} aria-label={`Delete ${name}`} title={`Delete ${name}`} onClick={() => run(onRemove)}>
-        [-]
-      </button>
+      <TextButton label="-" className="remove" disabled={busy} aria-label={`Delete ${name}`} title={`Delete ${name}`} onClick={() => run(onRemove)} />
       {problem && <Problem text={problem} />}
     </>
   );
@@ -194,11 +193,7 @@ export function NewAttribute({ desk, onSave }: { desk: Desk; onSave: (name: stri
     else stop();
   };
   if (text === null) {
-    return (
-      <button type="button" className="new-attribute" onClick={() => setText("")}>
-        [+ attribute]
-      </button>
-    );
+    return <TextButton label="+ attribute" className="new-attribute" onClick={() => setText("")} />;
   }
   return (
     <form

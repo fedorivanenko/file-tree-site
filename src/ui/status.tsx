@@ -3,10 +3,10 @@ import { Comparison } from "./comparison.tsx";
 import type { SaveState } from "./draft.ts";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import type { EditorNode } from "../content/tree.ts";
-import type { Result } from "../server/api.ts";
-import { useAction } from "./action.ts";
 import type { Desk } from "./editor-session.ts";
-import { MenuDialog } from "./menu-dialog.tsx";
+import { ActionPopup, useActions } from "./action-popup.tsx";
+import { PopupButton } from "./popup-box.tsx";
+import { Question } from "./question.tsx";
 import { Problem } from "./problem.tsx";
 
 const CurrentSave = createContext<SaveState>(null);
@@ -21,52 +21,64 @@ export function SaveScope({ children }: { children: ReactNode }) {
 }
 
 export function Status({ node, desk, fallback = null }: { node: EditorNode; desk: Desk; fallback?: ReactNode }) {
-  const { busy, problem, setProblem, run } = useAction();
-  const [isOpen, setOpen] = useState(false);
-  const [isAsking, setAsking] = useState(false);
-  const close = () => {
-    setOpen(false);
-    setAsking(false);
-    setProblem(null);
-  };
-
+  const { busy, problem, shown, setShown, isAsking, setAsking, close, opener, act } = useActions<"comparison">();
   const status = useContext(CurrentSave);
-  const { published, edited } = node.state;
+  const { published, edited, removing } = node.state;
   const feedback = status && (
     <span role="status" className="save-status" data-state={status}>
       {status}
     </span>
   );
-  if (published && !edited) return feedback ? <span className="status">{feedback}</span> : fallback;
+  if (published && !edited && !removing) return feedback ? <span className="status">{feedback}</span> : fallback;
   const can = desk.can(node);
-  const act = (command: (node: EditorNode) => Promise<Result<unknown>>) => async () => {
-    if (await run(() => command(node))) close();
-  };
-  const tool = (name: string, onClick: () => void) => (
-    <button type="button" disabled={busy} onClick={onClick} aria-label={name} data-danger={/delete|discard|hide/.test(name) || undefined}>
-      [{name}]
-    </button>
-  );
+  const tool = (label: string, onClick: () => void, isDanger?: boolean) => <PopupButton label={label} disabled={busy} onClick={onClick} isDanger={isDanger} />;
   return (
     <span className="status" data-tool="">
       <button
         type="button"
         className="draft"
-        aria-haspopup="dialog"
-        aria-expanded={isOpen}
-        title={published ? "Visitors see the published text" : "Visitors can't see this"}
-        onClick={() => setOpen(!isOpen)}
+        title={removing ? "Visitors still see this" : published ? "Visitors see the published text" : "Visitors can't see this"}
+        {...opener}
       >
-        {feedback ?? (published ? "edited" : "draft")}
+        {feedback ?? (removing ? "deleted" : published ? "edited" : "draft")}
       </button>
-      {isOpen && (
-        <MenuDialog title={node.name || "front page"} close={close}>
-          {node.state.text && <Comparison id={node.id} />}
-          {can.publish && tool("publish", act(desk.commands.publish))}
-          {edited && published && can.write && tool(isAsking ? "really discard?" : "discard", isAsking ? act(desk.commands.discard) : () => setAsking(true))}
+      {shown === "actions" && (
+        <ActionPopup label={node.name || "front page"} opener={opener.ref} close={close}>
+          {isAsking ? (
+            <Question label="discard" disabled={busy} onNo={() => setAsking(false)} onYes={act(() => desk.commands.discard(node))}>
+              Discard your changes? The published text stays.
+            </Question>
+          ) : removing ? (
+            <>
+              <span>Visitors still see it.</span>
+              {can.publish &&
+                tool(
+                  "publish deletion",
+                  act(() => desk.commands.publishRemoval(node)),
+                  true,
+                )}
+              {can.move &&
+                tool(
+                  "restore",
+                  act(() => desk.commands.keep(node)),
+                )}
+            </>
+          ) : (
+            <>
+              {can.history && node.state.text && tool("compare", () => setShown("comparison"))}
+              {can.publish &&
+                tool(
+                  "publish",
+                  act(() => desk.commands.publish(node)),
+                )}
+              {edited && published && can.write && tool("discard", () => setAsking(true), true)}
+            </>
+          )}
           {problem && <Problem text={problem} />}
-        </MenuDialog>
+        </ActionPopup>
       )}
+      {/* Whoever has compared probably wants to publish. */}
+      {shown === "comparison" && <Comparison id={node.id} close={() => setShown("actions")} />}
     </span>
   );
 }

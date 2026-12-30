@@ -14,7 +14,8 @@
   position: relative;
 }
 
-/* Behind the text, until it can take its place. The editor sets its own position on the element. */
+/* An editor behind the text, until it can take its place. It sets its own position on the element. */
+.behind,
 .preparing > .content + .content,
 .preparing > .intro + .intro {
   position: absolute !important;
@@ -81,7 +82,7 @@
 }
 
 [data-selected] > :is(img, video, iframe) {
-  outline: 1px solid var(--strong);
+  outline: var(--hair) solid var(--strong);
 }
 
 .media {
@@ -103,7 +104,25 @@
   height: 0;
 }
 
+/* In the space before the text, over the lines of the tree. */
+.add-media {
+  position: absolute;
+  z-index: 1;
+  translate: -100% -50%;
+  padding: 0 0.5ch;
+  background: var(--page);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.add-media:hover {
+  color: var(--strong);
+}
+
 .prose textarea {
+  min-height: 0;
+  padding: 0;
+  border: 0;
   display: block;
   width: 100%;
   overflow: hidden auto;
@@ -114,55 +133,6 @@
 
 .line {
   position: relative;
-}
-
-/* An editor that is not ready yet, behind the value it is about to replace. */
-.behind {
-  position: absolute !important;
-  top: 0;
-  width: 100%;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.link-field {
-  position: absolute;
-  z-index: 2;
-  width: 40ch;
-  max-width: 100%;
-  padding: 0 1ch;
-  background: var(--page);
-}
-
-.link-field,
-.sheet,
-.notice {
-  border: 1px solid var(--dim);
-  overflow-wrap: anywhere;
-}
-
-.sheet,
-.notice {
-  position: fixed;
-  z-index: 3;
-  left: 50%;
-  translate: -50%;
-  width: min(80ch, 100vw - 4ch);
-  padding: var(--row) 2ch;
-  background: var(--page);
-}
-
-.sheet {
-  overflow-y: auto;
-  top: calc(var(--row) * 3);
-  max-height: calc(100dvh - var(--row) * 6);
-}
-
-.notice {
-  bottom: calc(var(--row) * 4);
-  width: max-content;
-  max-width: calc(100vw - 4ch);
-  padding-block: calc(var(--row) / 4);
 }
 
 /* The mark on a row, and what can be done about it. */
@@ -186,10 +156,6 @@
 }
 
 /* The menu for the entry as a whole. It is beside the row, so nothing moves when the mode changes. */
-.row {
-  position: relative;
-}
-
 .actions {
   position: absolute;
   top: 0;
@@ -294,7 +260,7 @@ form.new-attribute input {
 }
 
 .branch:has(> div > .writer:focus-within) > .row {
-  background: var(--panel);
+  background: var(--highlight);
 }
 
 .tools {
@@ -332,20 +298,16 @@ form.new-attribute input {
   flex: 1;
 }
 
-/* Phones zoom in on fields with smaller letters. */
-@media (pointer: coarse) {
-  .gallery input {
-    font-size: 1rem;
-  }
-}
-
 .gallery {
   color: var(--muted);
 }
 
+.gallery .tools {
+  align-items: center;
+}
+
 .gallery .tools input {
   flex: 1;
-  padding: 0 1ch;
 }
 
 .gallery ul {
@@ -401,7 +363,7 @@ form.new-attribute input {
 }
 
 .version[aria-expanded="true"] {
-  background: var(--panel);
+  background: var(--hover);
   color: var(--strong);
 }
 
@@ -421,30 +383,11 @@ form.new-attribute input {
   margin: var(--row) 0;
 }
 
-input,
-textarea,
-select {
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  outline: 0;
-  background: var(--panel);
-  color: var(--strong);
-  font: inherit;
-}
-
-.field input {
-  flex: 1;
-}
-
-.rename-hint,
-.upload-hint {
+.rename-hint {
   display: none;
 }
 
-[data-field]:focus + .rename-hint,
-.new:has(.upload:is(:hover, :focus)) .upload-hint {
+[data-field]:focus + .rename-hint {
   display: block;
   color: var(--muted);
 }
@@ -452,11 +395,9 @@ select {
 .save-status { color: var(--muted); font: inherit; }
 .save-status:is([data-state="offline"], [data-state="unsaved"]) { color: var(--alert); }
 
-dialog.comparison { width: min(75ch, 90vw); }
 .comparison pre { white-space:pre-wrap; overflow-wrap:anywhere; }
 .comparison del { background:light-dark(#ffdedb,#572222); }
 .comparison ins { background:light-dark(#defadb,#20411e); }
-
 
 /* The editor positions its placeholder at the left edge of the editable box. */
 .writer .content[contenteditable] {
@@ -464,9 +405,37 @@ dialog.comparison { width: min(75ch, 90vw); }
   padding-left: 0;
 }
 @media (max-width: 640px) {
-  .writer .content[contenteditable] { margin-left: min(calc(var(--depth) * var(--indent)), 22vw); }
+  .writer .content[contenteditable] { margin-left: min(calc(var(--depth) * var(--indent)), var(--tree-limit)); }
 }
 
 .metadata .own { color: var(--muted); }
 .metadata .own:focus-within { color: var(--strong); }
 .metadata .own dd:hover { color: var(--strong); }
+
+/* What visitors see differently, or not yet. */
+.draft {
+  color: var(--draft);
+}
+
+/* With everything in a deleted folder. */
+[data-removing] .name {
+  text-decoration: line-through;
+}
+
+.broken {
+  text-decoration: underline dotted;
+}
+
+.draft-list { margin-bottom: var(--row); overflow-wrap: anywhere; }
+.draft-list summary { width: fit-content; cursor: pointer; color: var(--muted); }
+.draft-list button { text-align: left; overflow-wrap: anywhere; }
+
+@media (max-width: 640px) {
+  .version {
+    grid-template-columns: 1fr 9ch;
+  }
+
+  .version span:nth-child(2) {
+    display: none;
+  }
+}

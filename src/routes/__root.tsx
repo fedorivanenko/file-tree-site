@@ -23,7 +23,7 @@ function Document({ children }: { children: ReactNode }) {
   const { ssr } = useRouter().options;
   return (
     // The theme is set on this element before React starts.
-    <html lang={template.locale} data-palette={template.palette} suppressHydrationWarning>
+    <html lang={template.locale} suppressHydrationWarning>
       <head>
         {/* Browsers hide the nonce from React. */}
         <script nonce={ssr?.nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: applyTheme + markFrames }} />

@@ -6,7 +6,7 @@ import type { MouseEvent } from "react";
 export const isPlainClick = (event: MouseEvent) =>
   event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && getSelection()?.isCollapsed !== false;
 
-/** Copies the full address of an entry. False if the browser doesn't allow it. */
+/** Copies a full address. False if the browser doesn't allow it. */
 export const copyLink = (url: string) =>
   Promise.resolve()
     .then(() => navigator.clipboard.writeText(new URL(url, window.location.origin).href))
@@ -16,7 +16,7 @@ export const copyLink = (url: string) =>
         return true;
       },
       () => {
-        announce("Copy failed. Open the entry and copy its address.");
+        announce("Copy failed. Select the address and copy it by hand.");
         return false;
       },
     );

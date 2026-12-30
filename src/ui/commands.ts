@@ -80,8 +80,6 @@ export function createCommands({ store, place, panels, saveAll, jump, showRow }:
       const { value } = result;
       return { ok: true as const, value: value.saved ? { ...value, text: findIn(store.now(), id)?.state.text ?? null } : value };
     },
-    setPageMetadata: (id: string, edits: number, title: string, description: string) =>
-      store.change(() => api.setPageMetadata({ data: { id, edits, title, description } })),
     setAttribute: (node: Node, name: string, value: Block) => store.change(() => api.setAttribute({ data: { id: node.id, name, value } })),
     rename: async (node: Node, name: string) => {
       const result = await store.change(() => api.renameEntry({ data: { id: node.id, name } }));
@@ -113,11 +111,25 @@ export function createCommands({ store, place, panels, saveAll, jump, showRow }:
       const wasOpen = place.isOpen(url);
       const result = await after(node, () => api.removeEntry({ data: { id } }));
       if (!result.ok) return result;
+      if (!result.value) {
+        announce("Deleted " + url + ". Visitors see it until you publish that.");
+        return result;
+      }
       jump();
       panels.setRemoved({ id, name, url, wasOpen });
       await place.follow(url);
       return result;
     },
+    /** The deletion of something that visitors can see. */
+    publishRemoval: async (node: EditorNode) => {
+      const result = await after(node, ({ id }) => api.publishRemoval({ data: { id } }));
+      if (!result.ok) return result;
+      jump();
+      await place.follow(node.url);
+      announce("Moved " + node.url + " to the trash");
+      return result;
+    },
+    keep: (node: EditorNode) => after(node, ({ id }) => api.keepEntry({ data: { id } })),
     /** Takes back the last `remove`. */
     undo: async () => {
       if (!panels.removed) return DONE;

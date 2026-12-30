@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { getRequestOfApp } from "../server/api.ts";
 import { answerApp } from "../ui/login.ts";
 import { Message } from "../ui/message.tsx";
+import { Problem } from "../ui/problem.tsx";
+import { TextButton } from "../ui/text-button.tsx";
 
 export const Route = createFileRoute("/connect")({
   loaderDeps: ({ search }) => ({ request: (search as Record<string, string | undefined>).request }),
@@ -43,16 +45,11 @@ function Connect() {
       </p>
       <p>You go back to {app.to} after this. You can disconnect it at any time on the admin page.</p>
       <p>
-        <button type="button" disabled={busy} onClick={() => answer(true)}>
-          [connect]
-        </button>{" "}
-        <button type="button" disabled={busy} onClick={() => answer(false)}>
-          [cancel]
-        </button>
+        <TextButton label="connect" disabled={busy} onClick={() => answer(true)} /> <TextButton label="cancel" disabled={busy} onClick={() => answer(false)} />
       </p>
       {problem && (
-        <p className="problem" role="alert">
-          {problem}
+        <p>
+          <Problem text={problem} />
         </p>
       )}
     </main>

@@ -15,9 +15,10 @@ import {
 import { defineBehavior, effect } from "@portabletext/editor/behaviors";
 import { getActiveAnnotations } from "@portabletext/editor/selectors";
 import { MarkdownShortcutsPlugin } from "@portabletext/plugin-markdown-shortcuts";
-import { createContext, type ReactNode, useContext } from "react";
+import { createContext, type ReactNode, useContext, useRef } from "react";
 import type { Block } from "../content/document.ts";
-import { linesOf, nameOf, PAGE, VIDEO, withLines } from "../content/paths.ts";
+import { linesOf, nameOf, PAGE, ratioOf, sizeOfPage, VIDEO, withLines, withRatio } from "../content/paths.ts";
+import { TextButton } from "./text-button.tsx";
 
 export type Tools = {
   /** The address of an image, which may be written relative to the note. */
@@ -46,39 +47,60 @@ function Media({ node, path, selected }: Pick<BlockObjectRenderProps, "node" | "
       )}
       {selected && swap && (
         // The focus stays in the text, or the image would no longer be selected.
-        <button type="button" onPointerDown={(event) => event.stopPropagation()} onMouseDown={(event) => event.preventDefault()} onClick={() => swap(path)}>
-          [replace]
-        </button>
+        <TextButton
+          label="replace"
+          onPointerDown={(event) => event.stopPropagation()}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => swap(path)}
+        />
       )}
     </span>
   );
 }
 
+const RATIOS = ["21:9", "16:9", "4:3", "1:1"];
+
 /** An HTML file. Clicks select it, and don't reach what is in it. */
 function Page({ src, alt, onResize }: { src: string; alt: string; onResize?: (src: string) => void }) {
   const { resolve } = useContext(Tools) as Tools;
-  const lines = linesOf(src);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [property, size] = sizeOfPage(src);
   const url = resolve(src);
   const name = decodeURIComponent(nameOf(url));
-  const button = (label: string, change: number) => (
-    <button
-      type="button"
+  /** With a ratio, it starts from how tall that is here. */
+  const resize = (change: number) => {
+    const page = frame.current;
+    const lines = page && ratioOf(src) ? Math.round(page.clientHeight / Number.parseFloat(getComputedStyle(page).lineHeight)) : linesOf(src);
+    onResize?.(withLines(src, linesOf(`#height=${lines + change}`)));
+  };
+  const button = (label: string, onClick: () => void, isOn?: boolean) => (
+    <TextButton
+      label={label}
+      key={label}
+      aria-pressed={isOn}
       onPointerDown={(event) => event.stopPropagation()}
       onMouseDown={(event) => event.preventDefault()}
-      onClick={() => onResize?.(withLines(src, linesOf(`#height=${lines + change}`)))}
-    >
-      {label}
-    </button>
+      onClick={onClick}
+    />
   );
   return (
     <>
-      <iframe src={url} title={alt || name} sandbox="allow-scripts" loading="lazy" tabIndex={-1} style={{ "--lines": lines } as React.CSSProperties} />
+      <iframe
+        ref={frame}
+        src={url}
+        title={alt || name}
+        sandbox="allow-scripts"
+        loading="lazy"
+        tabIndex={-1}
+        style={{ [property]: size } as React.CSSProperties}
+      />
       <span className="live">
         {name}
         {onResize && (
           <>
             {" "}
-            {button("[shorter]", -4)} {button("[taller]", 4)}
+            {button("shorter", () => resize(-4))} {button("taller", () => resize(4))}
+            {RATIOS.map((ratio) => [" ", button(ratio, () => onResize(withRatio(src, ratio)), ratioOf(src) === ratio)])}
           </>
         )}
       </span>

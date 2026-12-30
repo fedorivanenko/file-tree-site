@@ -6,7 +6,7 @@ import path from "node:path";
 import { after, test } from "node:test";
 import { saveBody, setFeature } from "../src/content/changes.ts";
 import { toBlock } from "../src/content/document.ts";
-import { linesOf } from "../src/content/paths.ts";
+import { linesOf, sizeOfPage, withRatio } from "../src/content/paths.ts";
 import { addFile, addPiece, cancelUpload, finishUpload, startUpload } from "../src/content/uploads.ts";
 import { blob } from "../src/db/schema.ts";
 import { loadSite } from "../src/content/tree.ts";
@@ -16,7 +16,7 @@ import { createDiskFiles } from "../src/platform/files/disk.ts";
 import { createS3Files } from "../src/platform/files/s3.ts";
 import { type Db, type Files, PART } from "../src/platform/types.ts";
 import { handle, readRange } from "../src/server/handler.ts";
-import { create, createPlatform, person } from "./setup.ts";
+import { create, createPlatform, person, publish } from "./setup.ts";
 
 /** Enough of S3 to notice wrong addresses, orders and tags. */
 async function startS3() {
@@ -90,6 +90,7 @@ for (const [name, start] of Object.entries(storages)) {
     // In any order, and one of them twice, as after a lost answer.
     for (const at of [...pieces.keys(), 0].reverse()) tags[at] = await addPiece(platform, editor, id, at + 1, buffer(pieces[at]));
     assert.equal(await finishUpload(platform, editor, id, tags), "/demo/");
+    await publish(platform, "demo.mp4");
     const [node] = (await loadSite(platform.db, "public")).nodes;
     assert.equal(node.kind, "video");
     assert.match(node.html, /<video src="\/demo.mp4"[^>]* width="1280" height="720" controls playsinline preload="none">/);
@@ -199,6 +200,7 @@ test("an HTML file runs shut off from the site, for whoever has the feature", as
   assert.equal(await add("", "demo.html"), "/demo/");
   assert.equal(await add("media/", "My game.html", ""), "/media/My-game.html");
   await add("", "cat.txt");
+  for (const name of ["demo.html", "cat.txt"]) await publish(platform, name);
   const ask = (at: string, headers = {}) => handle(platform, new Request(`https://site.example${at}`, { headers }), async () => new Response("page"));
 
   const off = await ask("/demo.html");
@@ -223,6 +225,8 @@ test("an HTML file runs shut off from the site, for whoever has the feature", as
   assert.match(html("/demo/"), /^<iframe src="\/demo.html" title="demo.html" sandbox="allow-scripts" loading="lazy" style="--lines:24"><\/iframe>$/);
   assert.match(html("/note/"), /<iframe src="\/demo.html"[^>]*--lines:30"><\/iframe><a class="live" href="\/demo.html">demo.html<\/a>/);
   assert.equal(linesOf("/a.html#height=9999"), 100);
+  assert.deepEqual(sizeOfPage(withRatio("/a.html#height=30", "16:9")), ["--ratio", "16/9"]);
+  for (const wrong of ["0:9", "16:0", "16", "1:2;color:red", "100:1"]) assert.deepEqual(sizeOfPage(`/a.html#ratio=${wrong}`), ["--lines", "24"]);
 });
 
 test("host adapters expose expected upload limits and parts", async () => {

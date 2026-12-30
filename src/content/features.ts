@@ -8,12 +8,13 @@ export type FeatureState = (typeof STATES)[number];
 
 type Description = { title: string; about: string; first: FeatureState };
 const all = {
-  search: { title: "Search", about: "the search field, also by meaning", first: "on" },
-  lines: { title: "Tree lines", about: "lines from open folders to what is in them", first: "on" },
-  full: { title: "Whole window", about: "notes, images and videos can fill the window", first: "on" },
-  copyLink: { title: "Copy link", about: "a button on every entry", first: "on" },
-  live: { title: "Live HTML", about: "HTML files run in the page, shut off from the site; without it they are downloaded", first: "team" },
-  theme: { title: "Light and dark", about: "a switch at the top; without it, pages follow the system", first: "on" },
+  search: { title: "Search", about: "also finds by meaning", first: "on" },
+  lines: { title: "Tree lines", about: "from folders to what is inside", first: "on" },
+  full: { title: "Pop-up", about: "notes and media open over the page", first: "on" },
+  copyLink: { title: "Copy link", about: "on every entry", first: "on" },
+  live: { title: "Live HTML", about: "HTML files run in the page; off: downloaded", first: "team" },
+  history: { title: "History", about: "earlier versions of texts, kept even when off", first: "off" },
+  theme: { title: "Light and dark", about: "a switch; off: follows the system", first: "on" },
 } satisfies Record<string, Description>;
 
 export type Feature = keyof typeof all;

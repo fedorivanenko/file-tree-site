@@ -21,8 +21,11 @@ export function settle() {
   for (const finish of [...running]) finish();
 }
 
-/** Plays inside an entry that is open now. `onFinish` always runs, once. */
-export function play(entry: HTMLDivElement, opening: boolean, onFinish: () => void) {
+/**
+ * Plays inside an entry that is open now. `onFinish` always runs, once.
+ * After `waited`, it goes on from the row that showed the loading dots.
+ */
+export function play(entry: HTMLDivElement, opening: boolean, waited: boolean, onFinish: () => void) {
   settle();
   const body = entry.querySelector<HTMLElement>(":scope > div");
   if (!body) return onFinish();
@@ -33,9 +36,10 @@ export function play(entry: HTMLDivElement, opening: boolean, onFinish: () => vo
   const edge = Math.min(EDGE, seen);
   // The edge goes on until it has left, or the last lines would light up at once.
   const way = seen + edge;
+  const start = waited ? Math.min(seen, Number.parseFloat(getComputedStyle(body).lineHeight)) : 0;
   const duration = Math.min(LONGEST, SHORTEST + seen / 4);
   const animation = body.animate(
-    { height: ["0px", `${seen}px`], maskPosition: [`0 ${-way}px`, "0 0"] },
+    { height: [`${start}px`, `${seen}px`], maskPosition: [`0 ${start - way}px`, "0 0"] },
     {
       duration: opening ? duration : duration * CLOSING,
       direction: opening ? "normal" : "reverse",

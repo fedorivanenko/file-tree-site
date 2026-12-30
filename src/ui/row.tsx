@@ -36,7 +36,7 @@ export type View = {
   result: { url?: string; line: string | null };
   /** The entry that was just clicked. Only that one moves; others jump. */
   motion: { clicked: string | null; closing: string | null; finishClosing: () => void };
-  /** Lets something fill the window. */
+  /** Opens something in a dialog. */
   fill: (url: string) => void;
 };
 export const View = createContext<View | null>(null);
@@ -101,7 +101,7 @@ function Tools({ node, onFill, canCopy }: { node: Node; onFill?: () => void; can
   return (
     <span className="actions copy" data-tool="">
       {onFill && (
-        <button type="button" aria-label={`Show ${node.name} in the whole window`} title="Whole window" onClick={onFill}>
+        <button type="button" aria-label={`Open ${node.name} in a pop-up`} title="Open in a pop-up" onClick={onFill}>
           <Icon name="full" />
         </button>
       )}
@@ -160,7 +160,12 @@ export function Row({ node }: { node: Node }) {
     </a>
   );
   const item = (
-    <li data-url={node.url} data-current={isCurrent || undefined} style={{ "--depth": node.depth } as React.CSSProperties}>
+    <li
+      data-url={node.url}
+      data-current={isCurrent || undefined}
+      data-removing={node.state?.removing || undefined}
+      style={{ "--depth": node.depth } as React.CSSProperties}
+    >
       {node.kind === "file" ? (
         <div data-search-row="" className="row">
           {desk?.panels.isOpen("name", node) ? (
@@ -220,13 +225,17 @@ function Details({ node, view, children: summary }: { node: Node; view: View; ch
   // An entry that is closing stays open in the page until its rows are gone.
   const isClosing = closing === node.url && !isOpen;
 
+  const isWaiting = view.pending.includes(node.url) && !isOpen && !isClosing;
+  const waited = useRef(isWaiting);
   const before = useRef(isOpen);
   useLayoutEffect(() => {
+    const hasWaited = waited.current;
+    waited.current = isWaiting;
     if (before.current === isOpen) return;
     before.current = isOpen;
     if (!details.current || clicked !== node.url || isMotionReduced()) return;
-    play(details.current, isOpen, finishClosing);
-  }, [isOpen, clicked, node.url, finishClosing]);
+    play(details.current, isOpen, hasWaited, finishClosing);
+  }, [isOpen, isWaiting, clicked, node.url, finishClosing]);
 
   // Videos load when their entry opens, and stop when it closes.
   // biome-ignore lint/correctness/useExhaustiveDependencies: an edit can add a video
@@ -268,7 +277,7 @@ function Details({ node, view, children: summary }: { node: Node; view: View; ch
   return (
     <div className="branch" ref={details} data-open={isShown || undefined} data-closing={isClosing || undefined} data-revealed={isRevealed || undefined}>
       {summary}
-      {view.pending.includes(node.url) && <span className="entry-skeleton" role="status" aria-label={copyLabels.opening + " " + node.name} />}
+      {isWaiting && <span className="entry-skeleton" role="status" aria-label={copyLabels.opening + " " + node.name} />}
       <div style={{ "--depth": node.depth + 1 } as React.CSSProperties}>
         {isFolder && content}
         {metadata}

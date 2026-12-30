@@ -79,3 +79,10 @@ export async function create(platform: Platform, by: Person, path: string) {
   const [found] = await platform.db.select().from(schema.entry).where(eq(schema.entry.path, folder));
   return content.create(platform, by, { folder: found?.id ?? "", name, kind: slash ? "folder" : "note" });
 }
+
+/** Shows visitors what is at this path. Uploads are drafts at first. */
+export async function publish(platform: Platform, path: string) {
+  const all = await platform.db.select().from(schema.entry).where(eq(schema.entry.path, path));
+  const item = all.find(({ deletedAt }) => deletedAt === null);
+  await content.publish(platform, person("editor"), item?.id ?? "", item?.edits ?? 0);
+}

@@ -1,6 +1,8 @@
 import { Problem } from "../db/problem.ts";
 
 export const IMAGE = /\.(png|jpe?g|webp|gif|avif|svg)$/i;
+/** The pictures that other sites can show with a link. */
+export const SOCIAL = /\.(png|jpe?g|webp|gif)$/i;
 export const VIDEO = /\.(mp4|m4v|webm|mov)$/i;
 /** Pages with scripts of their own. They run in a frame that can't reach the site; see server/handler.ts. */
 export const PAGE = /\.html?$/i;
@@ -57,6 +59,14 @@ const LINES = 24;
 /** How many lines tall an HTML file is in a text: 30 for "/demo.html#height=30". */
 export const linesOf = (src: string) => Math.min(100, Math.max(4, Number(/#height=(\d{1,4})$/.exec(src)?.[1] ?? LINES)));
 export const withLines = (src: string, lines: number) => `${src.replace(/#.*$/, "")}#height=${lines}`;
+/** The shape of an HTML file that is as wide as the text: "16:9" for "/demo.html#ratio=16:9". */
+export const ratioOf = (src: string) => /#ratio=([1-9]\d?:[1-9]\d?)$/.exec(src)?.[1];
+export const withRatio = (src: string, ratio: string) => `${src.replace(/#.*$/, "")}#ratio=${ratio}`;
+/** What the stylesheet needs to know about its size. */
+export const sizeOfPage = (src: string): [name: "--ratio" | "--lines", value: string] => {
+  const ratio = ratioOf(src);
+  return ratio ? ["--ratio", ratio.replace(":", "/")] : ["--lines", String(linesOf(src))];
+};
 
 /** Notes, images, videos and HTML files open inside the tree, at their name without its extension. */
 export function urlOf(path: string) {

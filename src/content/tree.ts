@@ -8,6 +8,7 @@ import type { Db } from "../platform/types.ts";
 import { entry, moved } from "../db/schema.ts";
 import { isLive, sizeOf } from "./store.ts";
 import { readSettings } from "../db/settings.ts";
+import { formatSize } from "./size.ts";
 
 /** Content contract. Persistence can carry additional columns without changing callers. */
 export type Entry = {
@@ -21,6 +22,7 @@ export type Entry = {
   draftBy: string | null;
   edits: number;
   published: boolean;
+  removing: boolean;
   version: number;
   indexed: number;
   size: number;
@@ -59,6 +61,8 @@ export type State = {
   published: boolean;
   /** Whether there is a draft that visitors can't see. */
   edited: boolean;
+  /** Deleted, which visitors don't see yet. */
+  removing: boolean;
   /** Counts the saves of the draft; see changes.ts. */
   edits: number;
   /** The text as it is written, with its attributes. Files have none, nor do texts that can't be read. */
@@ -91,7 +95,7 @@ type Built<N extends Node = Node> = {
 };
 type Moved = typeof moved.$inferSelect;
 /** What visitors get, the same with all drafts, or what they would get if every edit was published. */
-type Sites = { public: Built<PublicNode>; drafts: Built<EditorNode>; preview: Built<PublicNode> };
+type Sites = { public: Built<PublicNode>; drafts: Built<EditorNode> };
 export type Version = keyof Sites;
 type Snapshot = { draftRevision: string; revision: string; entries: Entry[]; moved: Moved[]; settings: Map<string, string>; sites: Partial<Sites> };
 const snapshots = new WeakMap<Db, Snapshot>();
@@ -127,7 +131,6 @@ const withDrafts = (entries: Entry[]) => entries.map((item) => withText(item, it
 
 const makers: { [V in Version]: (snapshot: Snapshot) => Sites[V] } = {
   public: (snapshot) => buildSite<PublicNode>(snapshot, snapshot.entries, false, (node) => node),
-  preview: (snapshot) => buildSite<PublicNode>(snapshot, withDrafts(snapshot.entries), false, (node) => node),
   drafts: (snapshot) => buildSite<EditorNode>(snapshot, withDrafts(snapshot.entries), true, (node, state) => ({ ...node, state: state() })),
 };
 
@@ -149,11 +152,6 @@ export const findMoved = async (db: Db, version: Version, url: string) => (await
 export async function findOriginal(db: Db, version: Version, raw: string) {
   const id = (await build(db, version)).targets.get(raw)?.id;
   return (await snapshot(db)).entries.find((item) => item.id === id);
-}
-
-function formatSize(bytes: number) {
-  if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(bytes < 10_000_000 ? 1 : 0)} MB`;
-  return bytes < 1000 ? `${bytes} B` : `${(bytes / 1000).toFixed(bytes < 10_000 ? 1 : 0)} kB`;
 }
 
 /** Which texts show or link what, in what visitors get and in the drafts. */
@@ -315,7 +313,13 @@ function buildSite<N extends Node>(
       metadata: attributes.filter(visibleAttribute).map(([key, value]) => [labelOf(key), render.line(value)]),
       html,
     };
-    const completed = finish(node, () => ({ published: item.published, edited: item.draft !== null, edits: item.edits, text: openSafely(find, item) }));
+    const completed = finish(node, () => ({
+      published: item.published,
+      edited: item.draft !== null,
+      removing: item.removing,
+      edits: item.edits,
+      text: openSafely(find, item),
+    }));
     if (!withDrafts)
       plain.set(
         completed,
@@ -348,8 +352,9 @@ function buildSite<N extends Node>(
       html: "",
     });
   }
-  // Visitors can open a picture once a text with it is published, not before.
-  if (!withDrafts) for (const { id, url } of media) if (!uses.has(id)) targets.delete(url);
+  // Visitors can open a picture once a text with it is published, not before. Other sites ask for the social image.
+  const social = siteMetadata(settings).image;
+  if (!withDrafts) for (const { id, url } of media) if (!uses.has(id) && url !== social) targets.delete(url);
   return { find, uses, moved, site: { meta: siteMetadata(settings), name: root.title, domain: settings.get("domain") ?? null, root, nodes }, targets };
 }
 

@@ -8,7 +8,7 @@ import { getSettings } from "../src/content/tree.ts";
 import { addFile } from "../src/content/uploads.ts";
 import * as people from "../src/auth/people.ts";
 import { whoIs } from "../src/auth/sessions.ts";
-import { create, createPlatform, person } from "./setup.ts";
+import { create, createPlatform, person, publish } from "./setup.ts";
 
 const SALT = "salt";
 const A = "https://site.example";
@@ -106,6 +106,8 @@ test("files of drafts need a login, and can't run scripts", async () => {
   const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><script>1</script></svg>').buffer;
   await addFile(platform, person("writer"), { folder: "", name: "x.svg", type: "image/svg+xml" }, svg);
   await addFile(platform, person("editor"), { folder: "", name: "y.html", type: "text/html" }, svg);
+  assert.equal(await (await ask(`${A}/y.html`)).text(), "page", "also from an editor");
+  await publish(platform, "y.html");
   assert.equal(await (await ask(`${A}/x.svg`)).text(), "page", "left to the page, which answers 404");
   const cookie = cookieOf(await login(A));
   const response = await ask(`${A}/x.svg`, { headers: { cookie } });

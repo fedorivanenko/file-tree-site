@@ -20,7 +20,7 @@ import { findMoved, findOriginal, findRowless, loadSite, renderFeed } from "../s
 import { type Block, type Document, toBlock, writeDocument } from "../src/content/document.ts";
 import { baseOf, isFileAddress } from "../src/content/paths.ts";
 import { handle } from "../src/server/handler.ts";
-import { create, createPlatform, person } from "./setup.ts";
+import { create, createPlatform, person, publish as publishPath } from "./setup.ts";
 import { block, image, link, text } from "./text.ts";
 
 const [owner, editor, writer] = [person("owner"), person("editor"), person("writer")];
@@ -49,20 +49,32 @@ test("drafts stay hidden until an editor publishes them", async () => {
   await assert.rejects(content.rename(platform, writer, note.id, "other"), denied);
 });
 
-test("a preview is the visitors' site with the drafts of what they can see", async () => {
+test("links to drafts lead nowhere for visitors", async () => {
   const { platform } = await createPlatform();
   const { db } = platform;
   const { id } = await create(platform, editor, "open");
   await create(platform, editor, "other");
-  await content.publish(platform, editor, id, 0);
-  await content.saveDraft(platform, editor, { id, edits: 0, text: text(block([{ text: "new", marks: ["strong"] }, link("other", "other")])) });
-  const { nodes } = await loadSite(db, "preview");
+  await content.saveDraft(platform, editor, { id, edits: 0, text: text(block([link("other", "other")])) });
+  await content.publish(platform, editor, id, 1);
+  const { nodes } = await loadSite(db, "public");
   assert.deepEqual(
     nodes.map(({ path }) => path),
     ["open"],
   );
-  assert.match(nodes[0].html, /<strong>new<\/strong>/);
-  assert.doesNotMatch(nodes[0].html, /href/, "visitors can't follow links to drafts");
+  assert.doesNotMatch(nodes[0].html, /href/);
+});
+
+test("nothing is left of a discarded draft when the links of the text are as they were imported", async () => {
+  const { platform } = await createPlatform();
+  const { db } = platform;
+  await create(platform, editor, "other");
+  const { id } = await create(platform, editor, "note");
+  const imported = writeDocument(text(block([link("other", "other")])));
+  await db.update(entry).set({ source: imported, published: true }).where(eq(entry.id, id));
+  await content.saveDraft(platform, editor, { id, edits: 0, text: text("changed") });
+  await content.discard(platform, editor, id, 1);
+  const read = () => db.select({ source: entry.source, draft: entry.draft }).from(entry).where(eq(entry.id, id));
+  assert.deepEqual(await read(), [{ source: imported, draft: null }]);
 });
 
 test("visitors get the published text until the draft is published", async () => {
@@ -79,7 +91,6 @@ test("visitors get the published text until the draft is published", async () =>
   assert.deepEqual(await show(false), ["<p>first</p> false"]);
   assert.deepEqual(await show(true), ["<p>second</p> true"]);
   assert.doesNotMatch(JSON.stringify(await loadSite(db, "public")), /second|"state":\{/);
-  assert.match((await loadSite(db, "preview")).nodes[0].html, /second/);
   await assert.rejects(content.publish(platform, editor, id, 1), problem(/changed this/));
   assert.deepEqual(await show(false), ["<p>first</p> false"]);
   await content.discard(platform, editor, id, 2);
@@ -382,6 +393,66 @@ test("links and images are found next to the note", async () => {
   await assert.rejects(addFile(platform, editor, { folder: "a/", name: "x.png", type: "image/png" }, bytes(Buffer.from("no"))), problem(/not an image/));
 });
 
+test("visitors keep what is deleted until that is published", async () => {
+  const { platform } = await createPlatform();
+  const { db } = platform;
+  const folder = await create(platform, editor, "a/");
+  const note = await create(platform, editor, "a/note");
+  await publishPath(platform, "a/");
+  await publishPath(platform, "a/note");
+  const paths = async (version: "public" | "drafts") => (await loadSite(db, version)).nodes.map(({ path }) => path);
+  const isMarked = async () => (await loadSite(db, "drafts")).nodes.find(({ id }) => id === folder.id)?.state?.removing;
+  await assert.rejects(content.remove(platform, writer, folder.id), problem(/only change drafts/));
+  assert.equal(await content.remove(platform, editor, folder.id), false);
+  assert.equal(await isMarked(), true);
+  assert.deepEqual(await paths("public"), ["a/", "a/note"]);
+  assert.deepEqual(await paths("drafts"), ["a/", "a/note"]);
+  assert.deepEqual(await content.trash(platform), []);
+  const { edits } = (await loadSite(db, "drafts")).nodes[0].state as { edits: number };
+  await assert.rejects(content.publish(platform, editor, folder.id, edits), problem(/has deleted this/));
+  await assert.rejects(content.publishRemoval(platform, writer, folder.id), problem(/Writers can't publish/));
+
+  await content.keep(platform, editor, folder.id);
+  assert.equal(await isMarked(), false);
+  await assert.rejects(content.publishRemoval(platform, editor, folder.id), problem(/a moment ago/), "someone else has kept it");
+
+  await content.remove(platform, editor, folder.id);
+  await content.publishRemoval(platform, editor, folder.id);
+  assert.deepEqual(await paths("public"), []);
+  assert.deepEqual(await paths("drafts"), []);
+  assert.deepEqual(
+    (await content.trash(platform)).map(({ path }) => path),
+    ["a/"],
+  );
+  await content.restore(platform, editor, folder.id);
+  assert.equal(await isMarked(), false);
+  assert.deepEqual(await paths("public"), ["a/", "a/note"]);
+
+  await content.hide(platform, editor, note.id);
+  assert.equal(await content.remove(platform, editor, note.id), true, "a draft goes to the trash at once");
+  assert.deepEqual(await paths("drafts"), ["a/"]);
+});
+
+test("an upload is a draft until it is published, and what replaces it is as public", async () => {
+  const { platform } = await createPlatform();
+  const { db } = platform;
+  const add = (who: typeof owner) => addFile(platform, who, { folder: "", name: "pic.png", type: "image/png" }, bytes(PNG));
+  const isPublic = async () => (await findOriginal(db, "public", "/pic.png")) !== undefined;
+  const idOf = async () => (await findOriginal(db, "drafts", "/pic.png"))?.id;
+  await add(owner);
+  const first = await idOf();
+  assert.ok(first);
+  assert.equal(await isPublic(), false, "also from an owner");
+  await add(editor);
+  assert.notEqual(await idOf(), first);
+  assert.equal(await isPublic(), false, "in place of a draft");
+  await publishPath(platform, "pic.png");
+  assert.equal(await isPublic(), true);
+  await add(editor);
+  assert.equal(await isPublic(), true, "visitors don't lose what they had");
+  await assert.rejects(add(writer), problem(/only change drafts/));
+});
+
 test("a file that a note shows has no row of its own for visitors", async () => {
   const { platform } = await createPlatform();
   const { db } = platform;
@@ -389,7 +460,10 @@ test("a file that a note shows has no row of its own for visitors", async () => 
   const paths = async (all = false) => (await loadSite(db, all ? "drafts" : "public")).nodes.map(({ path }) => path);
   await create(platform, owner, "images/");
   const { id } = await create(platform, owner, "note");
-  for (const name of ["text.png", "meta.png", "linked.png"]) await add("images/", name);
+  for (const name of ["text.png", "meta.png", "linked.png"]) {
+    await add("images/", name);
+    await publishPath(platform, `images/${name}`);
+  }
   const publish = async (text: Document) => {
     const { edits } = (await loadSite(db, "drafts")).nodes.find((node) => node.id === id)?.state as { edits: number };
     await content.saveDraft(platform, owner, { id, edits, text });
@@ -442,6 +516,20 @@ test("media belong to texts and are not in the tree", async () => {
   assert.equal(await add(writer, "image.png"), "/media/image-3.png", "names in the trash stay taken");
   await content.restore(platform, editor, find("/media/image.png").id);
   assert.equal((await listMedia(platform)).length, 4);
+
+  // Other sites ask for the social image, which no text has to use.
+  const meta = { title: "", description: "", image: "/media/image-2.png" };
+  await content.setSiteMetadata(platform, owner, meta);
+  assert.equal(await isPublic(meta.image), true);
+  const social = (await listMedia(platform)).filter(({ isSocial }) => isSocial);
+  assert.deepEqual(
+    social.map(({ url }) => url),
+    [meta.image],
+  );
+  await assert.rejects(removeMedium(platform, writer, social[0].id), problem(/Visitors can see/));
+  await removeMedium(platform, editor, social[0].id);
+  assert.equal((await loadSite(db, "public")).meta?.image, "", "links don't show what is gone");
+  await content.restore(platform, editor, social[0].id);
 
   await removeMedium(platform, editor, find(shot).id);
   assert.match((await loadSite(db, "public")).nodes[0].html, /class="broken"/);

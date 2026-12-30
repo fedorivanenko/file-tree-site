@@ -1,7 +1,7 @@
 // Files that are not notes: images, videos and anything else.
 import { and, eq, lt } from "drizzle-orm";
 import { imageSize } from "image-size";
-import { canPublish, type Person } from "../auth/roles.ts";
+import type { Person } from "../auth/roles.ts";
 import { Problem } from "../db/problem.ts";
 import { entry, moved, upload } from "../db/schema.ts";
 import type { Platform } from "../platform/types.ts";
@@ -10,6 +10,7 @@ import { freePath } from "./media.ts";
 import { checkPath, IMAGE, isMedium, kindOf, MEDIA, VIDEO } from "./paths.ts";
 import { newEntry, write } from "./store.ts";
 import { type Entry, findEntryByPath } from "./tree.ts";
+import { formatLimit } from "./size.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -25,8 +26,6 @@ function measure(name: string, data: ArrayBuffer): Size {
     throw new Problem(`${name} is not an image that browsers can show.`);
   }
 }
-
-const formatLimit = (bytes: number) => (bytes >= 1e9 ? `${Math.floor(bytes / 1e9)} GB` : `${Math.floor(bytes / 1e6)} MB`);
 
 async function check({ db, files }: Platform, person: Person, { folder, name, size }: About): Promise<{ path: string; existing?: Entry }> {
   const isMedia = folder === MEDIA;
@@ -56,8 +55,9 @@ async function place(
   const fresh = newEntry(person.name, path, "");
   const row = {
     ...fresh,
-    // Visitors get media with the first published text that uses it; see tree.ts.
-    published: fresh.kind === "media" || (existing?.published ?? canPublish(person.role)),
+    // Visitors get media with the first published text that uses it; see tree.ts. Anything else is
+    // a draft at first, like a note. In place of what they can see already, it can't be missing.
+    published: fresh.kind === "media" || (existing?.published ?? false),
     ...file,
   };
   await write(

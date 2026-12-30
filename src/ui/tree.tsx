@@ -1,6 +1,6 @@
 import { labels as copyLabels } from "./labels.ts";
 import { SyncNotice } from "./sync-notice.tsx";
-import { DraftList } from "./draft-list.tsx";
+import { DraftList, draftsOf, showDrafts } from "./draft-list.tsx";
 import { dropFolder } from "./organize.ts";
 import { Feedback } from "./feedback.tsx";
 import { template } from "./template.ts";
@@ -12,7 +12,7 @@ import type { SiteData } from "../server/api.ts";
 import { useAction } from "./action.ts";
 import { canFill } from "./address.ts";
 import { type Desk, useDesk } from "./editor-session.ts";
-import { Full } from "./full.tsx";
+import { Viewer } from "./viewer.tsx";
 import { pointer } from "./input.ts";
 import { Menu } from "./menu.tsx";
 import { useMode } from "./mode.ts";
@@ -27,6 +27,8 @@ import { Shortcuts } from "./shortcuts.tsx";
 import { SaveScope, Status } from "./status.tsx";
 import { NoThemeSwitch, ThemeSwitch } from "./theme.tsx";
 import { Toolbar } from "./toolbar.tsx";
+import { Notice } from "./notice.tsx";
+import { TextButton } from "./text-button.tsx";
 
 export function Tree({ loaded }: { loaded: SiteData }) {
   const [ready, setReady] = useState(false);
@@ -102,21 +104,13 @@ export function Tree({ loaded }: { loaded: SiteData }) {
         {site.isEditing && <SyncNotice store={store} stale={!!site.outOfSync} version={site.version} save={stop} />}
         {desk && (
           <DraftList
+            canCompare={features.history}
             site={site}
             show={(url) => {
               if (url === "/") window.scrollTo(0, 0);
               else void place.show(url).then(() => showRow(url));
             }}
           />
-        )}
-        {desk && (
-          <datalist id="internal-links">
-            {site.nodes.map((node) => (
-              <option key={node.id} value={node.url}>
-                {node.title}
-              </option>
-            ))}
-          </datalist>
         )}
         <SaveScope>
           <div className="root" {...dropFolder(desk, root)}>
@@ -165,17 +159,15 @@ export function Tree({ loaded }: { loaded: SiteData }) {
                 ↓
               </button>
             )}
-            <button
+            <TextButton
+              label="x"
               className="clear"
-              type="button"
               aria-label={copyLabels.clear}
               onClick={() => {
                 type("");
                 input.current?.focus();
               }}
-            >
-              [x]
-            </button>
+            />
             <Shortcuts search editor={Boolean(viewer)} />
           </search>
         )}
@@ -206,15 +198,12 @@ export function Tree({ loaded }: { loaded: SiteData }) {
           </details>
         )}
         {failed && search.searching && (
-          <p role="alert">
-            {copyLabels.failed}{" "}
-            <button type="button" onClick={retry}>
-              [{copyLabels.retry}]
-            </button>
+          <p>
+            <Problem text={copyLabels.failed} /> <TextButton label={copyLabels.retry} onClick={retry} />
           </p>
         )}
         {search.searching && !search.count && search.isComplete && (!site.isPartial || site.indexed) && <p>{copyLabels.hint}</p>}
-        {!site.nodes.length && <p>{desk ? "Start with [+ file] or [+ folder]." : copyLabels.first}</p>}
+        {!site.nodes.length && <p>{desk ? "Start with [+ note] or [+ folder]." : copyLabels.first}</p>}
         <View value={view}>
           <ul ref={listing} className="listing" aria-label="Contents of /" data-searching={search.searching || undefined}>
             {children.get("/")?.map((node) => (
@@ -223,11 +212,21 @@ export function Tree({ loaded }: { loaded: SiteData }) {
             {desk && <NewRow folder={root} desk={desk} />}
           </ul>
         </View>
-        {full && <Full key={full} url={full} node={site.nodes.find(({ url, raw }) => full === url || full === raw)} onClose={place.leaveFull} />}
+        {full && <Viewer key={full} url={full} node={site.nodes.find(({ url, raw }) => full === url || full === raw)} onClose={place.leaveFull} />}
       </main>
       <Feedback />
       {desk?.panels.removed && <Undo key={desk.panels.removed.id} name={desk.panels.removed.name} desk={desk} />}
-      {viewer && <Toolbar viewer={viewer} isPreview={!site.isEditing} busy={mode.busy} problem={mode.problem} onSwitch={mode.toggle} />}
+      {viewer && (
+        <Toolbar
+          viewer={viewer}
+          isPublished={!site.isEditing}
+          drafts={desk ? draftsOf(site).length : 0}
+          onDrafts={showDrafts}
+          busy={mode.busy}
+          problem={mode.problem}
+          onSwitch={mode.toggle}
+        />
+      )}
     </>
   );
 }
@@ -242,13 +241,9 @@ function Undo({ name, desk }: { name: string; desk: Desk }) {
     return () => clearTimeout(timer);
   }, [busy, problem]);
   return (
-    <div className="notice" role="status">
+    <Notice role="status">
       {problem ? <Problem text={problem} /> : `${name} deleted `}
-      {desk.canUndo && (
-        <button type="button" disabled={busy} onClick={() => run(desk.commands.undo)}>
-          [undo]
-        </button>
-      )}
-    </div>
+      {desk.canUndo && <TextButton label="undo" disabled={busy} onClick={() => run(desk.commands.undo)} />}
+    </Notice>
   );
 }

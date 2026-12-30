@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { draftVersion } from "../server/api.ts";
+import { TextButton } from "./text-button.tsx";
 import type { Store } from "./site-store.ts";
 export function SyncNotice({ store, stale, version, save }: { store: Store; stale: boolean; version: string; save: () => Promise<boolean> }) {
   const [remote, setRemote] = useState(false);
@@ -48,9 +49,7 @@ export function SyncNotice({ store, stale, version, save }: { store: Store; stal
           : stale
             ? "Your change was saved. Other changes may be missing."
             : "Changes are available from another session."}{" "}
-      <button type="button" disabled={busy} onClick={refresh}>
-        {stale || failed ? "[retry sync]" : "[save and refresh]"}
-      </button>
+      <TextButton label={stale || failed ? "retry sync" : "save and refresh"} disabled={busy} onClick={refresh} />
     </p>
   );
 }
