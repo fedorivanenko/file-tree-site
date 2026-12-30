@@ -302,6 +302,7 @@ test("save and publish an inline edit", async ({ page, browser }) => {
     await actions.click();
     const menu = page.getByRole("dialog", { name: "how-it-works" });
     await expect(menu).toBeVisible();
+    await expect(menu.getByRole("button", { name: "history" })).toHaveCount(0);
     const bounds = (await menu.boundingBox())!;
     expect(Math.abs(bounds.x + bounds.width / 2 - width / 2)).toBeLessThan(2);
     expect(Math.abs(bounds.y + bounds.height / 2 - 400)).toBeLessThan(2);
@@ -401,6 +402,16 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   await expect(other.locator(".save-status")).toHaveCount(0);
   await expect(other.locator('li[data-url="/notes/how-it-works/"] .detail .draft')).toHaveText("edited");
   await checkSiteMetadata(page);
+
+  // The history is off until an owner turns it on. What was written before is in there.
+  await page.goto(origin + "/admin");
+  const saved = page.waitForResponse((response) => response.request().method() === "POST");
+  await page.locator(".features tr").filter({ hasText: "earlier versions" }).locator("select").selectOption("on");
+  expect((await saved).ok()).toBe(true);
+  await page.goto(origin + "/notes/how-it-works/");
+  await actions.click();
+  await page.getByRole("dialog", { name: "how-it-works" }).getByRole("button", { name: "history", exact: true }).click();
+  await expect(page.getByRole("region", { name: "History of how-it-works" }).locator(".version").first()).toBeVisible();
 });
 
 if (process.env.TREE_BENCH)

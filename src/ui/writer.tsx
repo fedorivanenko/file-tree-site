@@ -63,7 +63,7 @@ export default function Writer({ node, text, desk, className, children }: Props)
           <button type="button" onClick={() => draft.resolve("theirs")}>
             [use theirs]
           </button>
-          <span>The history keeps the other one.</span>
+          {desk.features.history && <span>The history keeps the other one.</span>}
         </div>
       </div>
     );

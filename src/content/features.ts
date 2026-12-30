@@ -13,6 +13,7 @@ const all = {
   full: { title: "Whole window", about: "notes, images and videos can fill the window", first: "on" },
   copyLink: { title: "Copy link", about: "a button on every entry", first: "on" },
   live: { title: "Live HTML", about: "HTML files run in the page, shut off from the site; without it they are downloaded", first: "team" },
+  history: { title: "History", about: "earlier versions of texts, for people who are logged in; they are kept either way", first: "off" },
   theme: { title: "Light and dark", about: "a switch at the top; without it, pages follow the system", first: "on" },
 } satisfies Record<string, Description>;
 

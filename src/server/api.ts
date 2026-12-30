@@ -39,6 +39,12 @@ const asPerson = <T>(work: (person: Person) => Promise<T>) =>
     return work(person);
   });
 
+/** For what has to do with earlier versions, which the site can have turned off. */
+const withHistory = async <T>(work: () => Promise<T>) => {
+  if (!featuresFor(await getSettings(platform.db), true).history) throw new Problem("The history is turned off on this site.");
+  return work();
+};
+
 /** The same for what changes the tree: the answer also has what is different now. */
 const asEditor = <T>(work: (person: Person) => Promise<T>) => asPerson((person) => withPatch(platform.db, () => work(person)));
 
@@ -119,7 +125,7 @@ export const setAttribute = post
 
 export const reuseVersion = post
   .validator(fields({ id: "string", version: "number", edits: "number" }))
-  .handler(({ data }) => asEditor((person) => content.reuse(platform, person, data)));
+  .handler(({ data }) => asEditor((person) => withHistory(() => content.reuse(platform, person, data))));
 
 export const discardDraft = post
   .validator(fields({ id: "string", edits: "number" }))
@@ -177,11 +183,11 @@ export const finishUpload = post
   })
   .handler(({ data }) => asPerson((person) => uploads.finishUpload(platform, person, data.id, data.tags)));
 
-export const getHistory = post.validator(fields({ id: "string" })).handler(({ data }) => asPerson(() => content.history(platform, data.id)));
+export const getHistory = post.validator(fields({ id: "string" })).handler(({ data }) => asPerson(() => withHistory(() => content.history(platform, data.id))));
 
 export const readVersion = post
   .validator(fields({ id: "string", version: "number" }))
-  .handler(({ data }) => asPerson(() => content.readVersion(platform, data.id, data.version)));
+  .handler(({ data }) => asPerson(() => withHistory(() => content.readVersion(platform, data.id, data.version))));
 
 export const restoreEntry = post.validator(fields({ id: "string" })).handler(({ data }) => asEditor((person) => content.restore(platform, person, data.id)));
 
@@ -260,8 +266,12 @@ export const acceptInvite = post
   .validator(fields({ token: "string", name: "string", email: "string", password: "string" }))
   .handler(({ data }) => answer(() => people.acceptInvite(platform, data)));
 
-export const compareText = post
-  .validator(fields({ id: "string", version: "number" }))
-  .handler(({ data }) => asPerson(() => content.compareText(platform, data.id, data.version)));
+export const compareText = post.validator(fields({ id: "string", version: "number" })).handler(({ data }) =>
+  asPerson(() => {
+    const compare = () => content.compareText(platform, data.id, data.version);
+    // Without a version, it is the draft beside what is published.
+    return data.version ? withHistory(compare) : compare();
+  }),
+);
 
 export const draftVersion = createServerFn({ method: "GET" }).handler(() => asPerson(async () => (await loadDraft(platform.db)).version));
