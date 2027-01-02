@@ -29,6 +29,8 @@ const HELP = `pnpm site <command>
   password <email>      make a link for a new password
   export <folder>       save all notes and files to a folder
   import <folder>       load a folder; --replace moves what is there to the trash
+  static <folder>       write what is published as files for any web server,
+                        to show at the address after --at
 
 On a server with Docker, run these inside the container:
   docker compose exec site node cli/site.ts invite editor
@@ -37,7 +39,9 @@ On a server with Docker, run these inside the container:
   --on      with setup: cloudflare, vercel, netlify, railway or vps
   --all     with deploy: every site in that folder, one after the other
   --local   use the site on this computer, not one online
-            (invite, password, export, import)
+            (invite, password, export, import, static)
+  --at      with static: the address it will have, like https://example.com/
+  --from    with static: a folder from export, in place of a site
   --ai      with dev: search by meaning, which needs a Cloudflare login
   --port    with dev: another port than 3000`;
 
@@ -50,6 +54,8 @@ const { values, positionals } = parseArgs({
     local: { type: "boolean", default: false },
     replace: { type: "boolean", default: false },
     ai: { type: "boolean", default: false },
+    at: { type: "string" },
+    from: { type: "string", multiple: true },
     port: { type: "string", default: "3000" },
     help: { type: "boolean", short: "h", default: false },
   },
@@ -121,18 +127,25 @@ async function dev() {
   await run("vite", ["dev", "--port", values.port, "--strictPort"], { env: values.ai ? { SITE_AI: "1" } : {} });
 }
 
+const fromHere = (name: string) => path.resolve(process.env.INIT_CWD ?? process.cwd(), name);
+
 function folder() {
   if (!args[0]) throw new Error(`Name the folder: pnpm site ${command} <folder>`);
-  return path.resolve(process.env.INIT_CWD ?? process.cwd(), args[0]);
+  return fromHere(args[0]);
 }
 
 /** Commands for an online site never guess which one. */
 function chooseSite() {
   const isOnline = ["deploy", "domain", "verify"].includes(command);
-  const canBeLocal = ["invite", "password", "export", "import", "doctor"].includes(command);
+  const canBeLocal = ["invite", "password", "export", "import", "static", "doctor"].includes(command);
   if (values.on !== undefined && command !== "setup") throw new Error("--on only works with setup.");
   if (values.all && command !== "deploy") throw new Error("--all only works with deploy.");
   if (values.local && !canBeLocal) throw new Error(`--local does not work with ${command}.`);
+  if ((values.at !== undefined || values.from) && command !== "static") throw new Error("--at and --from only work with static.");
+  if (values.from) {
+    if (values.site !== undefined || values.local) throw new Error("Choose --from, --site or --local, not several.");
+    return;
+  }
   if (values.site !== undefined) {
     if (isServer) throw new Error("--site is for your computer, not for the server.");
     if (values.local) throw new Error("Choose --site or --local, not both.");
@@ -219,6 +232,16 @@ const commands: Record<string, () => Promise<unknown>> = {
     console.log(`Saved ${entries} entries`);
     if (edited) console.log(`${edited} of them have unpublished edits, which were left out. Publish them to export them.`);
   },
+  static: async () => {
+    const { at, from } = values;
+    if (!at) throw new Error("Say which address it will have: add --at https://example.com/");
+    const out = folder();
+    const { copyPublished, writeStatic } = await import("./static.ts");
+    if (!from) mustReachData();
+    const { pages, files, missing } = await writeStatic(out, at, from ? from.map(fromHere) : (to) => withData(values.local, (data) => copyPublished(data, to)));
+    console.log(`Wrote ${pages} pages and ${files} files for ${at}`);
+    if (missing.length) console.log(`Some texts link to files that are not there:\n  ${missing.join("\n  ")}`);
+  },
   import: async () => {
     mustReachData();
     console.log(`Loaded ${await withData(values.local, (data) => importFrom(data, folder(), values.replace))} entries`);
@@ -228,7 +251,7 @@ const commands: Record<string, () => Promise<unknown>> = {
 try {
   if (values.help || !command) console.log(HELP);
   else if (!Object.hasOwn(commands, command)) throw new Error(`There is no command ${command}.\n\n${HELP}`);
-  else if (isServer && ["dev", "sites", "setup", "deploy", "domain"].includes(command)) {
+  else if (isServer && ["dev", "sites", "setup", "deploy", "domain", "static"].includes(command)) {
     throw new Error(`${command} is for your computer, not for the server.`);
   } else {
     chooseSite();

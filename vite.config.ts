@@ -19,6 +19,7 @@ export default defineConfig(({ command }) => {
   return {
     // For a copy without a server; see cli/static.ts.
     base: process.env.SITE_BASE ?? "/",
+    build: { outDir: process.env.SITE_OUT ?? "dist" },
     define: { __HAS_AI__: JSON.stringify(hasAi), __STATIC__: JSON.stringify(process.env.SITE_STATIC === "1") },
     resolve: { alias: { "#platform": path.resolve(import.meta.dirname, `src/platform/${target}-server.ts`) } },
     ...(isServerless && { ssr: { noExternal: true as const } }),

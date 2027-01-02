@@ -21,7 +21,7 @@ jobs:
           node-version: 26
       - run: npm install --global pnpm@12.18.0
       - run: pnpm install --frozen-lockfile
-      - run: node cli/static.ts "$RUNNER_TEMP/demo" --at "https://$GITHUB_REPOSITORY_OWNER.github.io/${GITHUB_REPOSITORY#*/}/"
+      - run: pnpm site static "$RUNNER_TEMP/demo" --from content --from demo --at "https://$GITHUB_REPOSITORY_OWNER.github.io/${GITHUB_REPOSITORY#*/}/"
       - uses: actions/upload-pages-artifact@v5
         with:
           path: ${{ runner.temp }}/demo
