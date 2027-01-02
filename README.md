@@ -39,7 +39,7 @@ pnpm install
 pnpm demo
 ```
 
-Open the invitation link printed in the terminal to become the owner. The demo has its own temporary database and files, which are discarded when you stop it.
+Open the invitation link printed in the terminal to become the owner. The demo has its own temporary database and files, which are discarded when you stop it. It shows the same content as a new site, with the sounds and videos in `demo/` added.
 
 For a site you want to keep working on:
 
