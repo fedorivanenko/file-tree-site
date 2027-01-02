@@ -92,6 +92,14 @@ test("many addresses can't guess one password, and can't lock its owner out", as
   for (let at = 0; at < 50; at++) statuses.add((await login(wrong, `10.1.0.${at}`)).status);
   assert.deepEqual([...statuses], [401]);
   assert.equal((await login(wrong, "10.2.0.1")).status, 429);
+  for (const type of ["application/x-www-form-urlencoded", "application/json; a=application/x-www-form-urlencoded"]) {
+    const form = new Request("https://site.example/api/auth/sign-in/email", {
+      method: "POST",
+      headers: { origin: "https://site.example", "content-type": type, "x-address": "10.2.0.6" },
+      body: new URLSearchParams({ email: "ann@example.com", password: wrong }).toString(),
+    });
+    assert.equal((await handle(platform, form, async () => new Response("page"))).status, 400, "a form would not be counted");
+  }
   assert.equal((await login(password, "10.2.0.2")).status, 429, "also with the right one, or it would tell which it is");
   assert.equal((await login(password, "10.2.0.3", known)).status, 200, "a browser that is known");
   assert.equal((await login(password, "10.2.0.4", `known-login=${"a".repeat(64)}`)).status, 429);

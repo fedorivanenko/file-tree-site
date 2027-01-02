@@ -74,24 +74,30 @@ const OPEN_FOR_APPS = new Set([
   REGISTER,
 ]);
 
-/** Who someone wants to log in as. What can't be read is left to Better Auth, which refuses it. */
-async function emailOf(request: Request) {
-  const body: unknown = await request
-    .clone()
-    .json()
-    .catch(() => null);
+/**
+ * Who someone wants to log in as, and the request with nothing but what was read here. Better Auth
+ * also takes forms, and a login that only it can read would not count towards the limit.
+ */
+async function readLogin(request: Request) {
+  const body: unknown = await request.json().catch(() => null);
   const { email } = (body ?? {}) as { email?: unknown };
-  return typeof email === "string" ? normalizeEmail(email) : null;
+  if (typeof email !== "string") return null;
+  const headers = new Headers(request.headers);
+  headers.set("content-type", "application/json");
+  headers.delete("content-length");
+  return { email: normalizeEmail(email), login: new Request(request.url, { method: "POST", headers, body: JSON.stringify(body) }) };
 }
 
 export async function handleAuth(platform: Platform, request: Request) {
   const { pathname, protocol } = new URL(request.url);
-  const email = `${request.method} ${pathname}` === "POST /api/auth/sign-in/email" ? await emailOf(request) : null;
-  if (email === null) return answerAuth(platform, request);
+  if (`${request.method} ${pathname}` !== "POST /api/auth/sign-in/email") return answerAuth(platform, request);
+  const read = await readLogin(request);
+  if (!read) return Response.json({ message: "Log in on the website." }, { status: 400 });
+  const { email, login } = read;
   if ((await isBlocked(platform, email)) && !(await isKnown(platform, request, email))) {
     return Response.json({ message: "Too many wrong passwords. Try again in an hour." }, { status: 429 });
   }
-  const response = await answerAuth(platform, request);
+  const response = await answerAuth(platform, login);
   if (response.status === 401) await countFailure(platform, email);
   if (response.status !== 200) return response;
   const headers = new Headers(response.headers);

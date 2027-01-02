@@ -146,12 +146,13 @@ test("a site as files: what visitors see and its settings, nothing else", async 
     ["open/", "shown.pdf"],
     ["closed/", "buried.pdf"],
     ["open/", "waiting.pdf"],
+    ["open/", "script.html"],
   ])
     await addFile(platform, editor, { folder, name, type: "application/pdf" }, bytes(`data of ${name}`));
   await save("closed/inside", ["PRIVATE buried"]);
   await save("draft", ["PRIVATE draft"]);
   await save("open/note", ["Public words ", link("one", "/draft"), link("two", "/taken"), link("three", "/open/shown.pdf"), link("four", "/gone.pdf")]);
-  for (const path of ["open/", "open/note", "open/shown.pdf", "closed/inside", "closed/buried.pdf"]) await publish(platform, path);
+  for (const path of ["open/", "open/note", "open/shown.pdf", "open/script.html", "closed/inside", "closed/buried.pdf"]) await publish(platform, path);
   const id = await save("open/note", ["PRIVATE edit"]);
   await content.rename(platform, editor, id, "renamed");
   // Something public now has the address of something hidden.
@@ -173,7 +174,7 @@ test("a site as files: what visitors see and its settings, nothing else", async 
   const files = readdirSync(out, { recursive: true, withFileTypes: true }).filter((file) => file.isFile());
   for (const file of files) {
     const at = path.join(file.parentPath, file.name);
-    assert.doesNotMatch(at, /closed|inside|buried|draft|waiting|elsewhere|hidden/);
+    assert.doesNotMatch(at, /closed|inside|buried|draft|waiting|elsewhere|hidden|script\.html/);
     if (at.endsWith(".html"))
       for (const [, address] of readFileSync(at, "utf8").matchAll(/(?:href|src)="(\/[^"#?]*)/g)) {
         assert.ok(address.startsWith("/below/"), `${address} in ${at}`);

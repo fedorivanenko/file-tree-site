@@ -250,8 +250,10 @@ function withNonce(request: Request, nonce: string) {
 }
 
 const MOST_PAGES = 100;
+/** In characters, all pages together. Anyone can ask for many addresses, and a large site has large pages. */
+const MOST_KEPT = 10_000_000;
 type Page = { type: string; html: string; nonce: string };
-const rendered = new WeakMap<Platform, { revision: string; pages: Map<string, Page> }>();
+const rendered = new WeakMap<Platform, { revision: string; pages: Map<string, Page>; size: number }>();
 
 /**
  * Pages without a login are the same for everyone until something is saved, so
@@ -264,7 +266,7 @@ async function reusePage(platform: Platform, request: Request, renderPage: Rende
   if (pathname.startsWith("/_serverFn/")) return renderPage(withNonce(request, nonce));
   const revision = await getRevision(platform.db);
   let store = rendered.get(platform);
-  if (store?.revision !== revision) rendered.set(platform, (store = { revision, pages: new Map() }));
+  if (store?.revision !== revision) rendered.set(platform, (store = { revision, pages: new Map(), size: 0 }));
   const { pages } = store;
   const key = origin + pathname + search;
   let page = pages.get(key);
@@ -273,8 +275,16 @@ async function reusePage(platform: Platform, request: Request, renderPage: Rende
     const type = response.headers.get("content-type") ?? "";
     if (response.status !== 200 || !type.startsWith("text/html")) return response;
     page = { type, html: await response.text(), nonce };
-    if (pages.size >= MOST_PAGES) pages.delete(pages.keys().next().value as string);
-    pages.set(key, page);
+    // Another request can have been faster.
+    if (page.html.length <= MOST_KEPT && !pages.has(key)) {
+      for (const [old, { html }] of pages) {
+        if (pages.size < MOST_PAGES && store.size + page.html.length <= MOST_KEPT) break;
+        pages.delete(old);
+        store.size -= html.length;
+      }
+      pages.set(key, page);
+      store.size += page.html.length;
+    }
   }
   // Every answer has its own nonce, also when the page is not new.
   return new Response(page.html.replaceAll(page.nonce, nonce), { headers: { "content-type": page.type } });
@@ -310,6 +320,7 @@ async function respond(platform: Platform, request: Request, renderPage: RenderP
   const response = small ? ((await answer(platform, small, url)) ?? (await reusePage(platform, small, renderPage, nonce))) : plain(413, "This is too large");
   const headers = new Headers(response.headers);
   headers.set("referrer-policy", "strict-origin-when-cross-origin");
+  headers.set("x-content-type-options", "nosniff");
   if (!headers.has("content-security-policy")) {
     headers.set("content-security-policy", policyFor(nonce));
   }

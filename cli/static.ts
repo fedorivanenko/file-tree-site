@@ -3,18 +3,20 @@
 // here for a moment, with a copy of what is published and nothing else.
 import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/libsql/migrator";
-import { isFileAddress, kindOf, urlOf } from "../src/content/paths.ts";
+import { featuresFor } from "../src/content/features.ts";
+import { isFileAddress, kindOf, PAGE, urlOf } from "../src/content/paths.ts";
 import { isLive } from "../src/content/store.ts";
 import { findOriginal, type PublicNode } from "../src/content/tree.ts";
 import { rawOf } from "../src/content/links.ts";
 import { entry, moved, setting } from "../src/db/schema.ts";
+import { readSettings } from "../src/db/settings.ts";
 import { createDb, createFiles } from "../src/platform/node.ts";
 import type { Db, Files } from "../src/platform/types.ts";
 import { ROOT } from "./config.ts";
@@ -48,11 +50,13 @@ export async function copyPublished(from: Data, to: Data) {
   // Links from before something moved still find it.
   for (const row of await from.db.select().from(moved)) if (shown.has(row.entryId)) await to.db.insert(moved).values(row);
   for (const row of await from.db.select().from(setting)) if (COPIED.test(row.key)) await to.db.insert(setting).values(row);
+  // Other web servers would run HTML files on the address of the site. Only if visitors may run them here too.
+  const hasPages = featuresFor(await readSettings(to.db), false).live;
   const unseen: string[] = [];
   for (const { id, path, kind, mime } of shown.values()) {
     if (kind !== "file" && kind !== "media") continue;
     // It can still be in a hidden folder, or in no text that is published.
-    if ((await findOriginal(to.db, "public", rawOf({ path })))?.id !== id) {
+    if ((PAGE.test(path) && !hasPages) || (await findOriginal(to.db, "public", rawOf({ path })))?.id !== id) {
       unseen.push(id);
       continue;
     }
@@ -191,7 +195,11 @@ export async function writeStatic(out: string, at: string, source: string[] | ((
     let before: string[] = [];
     if (Array.isArray(source)) {
       for (const folder of source) if (!existsSync(folder)) throw new Error(`There is no folder ${folder}`);
-      for (const folder of source) await cp(folder, env.SEED_DIRECTORY, { recursive: true });
+      for (const folder of source) {
+        // See copyPublished. An export doesn't say whether visitors may run them.
+        const filter = (file: string) => !PAGE.test(file) || statSync(file).isDirectory();
+        await cp(folder, env.SEED_DIRECTORY, { recursive: true, filter });
+      }
     } else {
       const db = await createDb(env);
       try {
