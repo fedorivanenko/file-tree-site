@@ -1,3 +1,4 @@
+import { BASE } from "../content/paths.ts";
 import { siteMetadata } from "../content/metadata.ts";
 // What pages can ask the server for. Every function finds out who is asking;
 // what they may do is decided in content/ and auth/.
@@ -60,7 +61,7 @@ const fields =
 
 export const getSite = createServerFn({ method: "GET" }).handler(async () => {
   const person = await whoIs(platform, getRequest());
-  const { origin } = new URL(getRequest().url);
+  const origin = new URL(getRequest().url).origin + BASE;
   const features = featuresFor(await getSettings(platform.db), person !== null);
   const viewer = person && { id: person.id, name: person.name, role: person.role, largest: platform.files.largest };
   if (!viewer || !readMode(getRequest().headers.get("cookie"))) {

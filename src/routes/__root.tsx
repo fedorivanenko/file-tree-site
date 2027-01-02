@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, HeadContent, Scripts, useRouter } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { based } from "../content/paths.ts";
 import { template } from "../ui/template.ts";
 import { applyTheme } from "../ui/theme.tsx";
 import { markFrames } from "../ui/frames.ts";
@@ -11,9 +12,9 @@ export const Route = createRootRouteWithContext<{ cache: QueryClient }>()({
     meta: [{ charSet: "utf-8" }, { name: "viewport", content: "width=device-width, initial-scale=1" }],
     links: [
       { rel: "stylesheet", href: styles },
-      { rel: "icon", href: template.favicon, sizes: "32x32" },
-      { rel: "icon", href: template.icon, type: "image/svg+xml" },
-      { rel: "apple-touch-icon", href: template.appleIcon },
+      { rel: "icon", href: based(template.favicon), sizes: "32x32" },
+      { rel: "icon", href: based(template.icon), type: "image/svg+xml" },
+      { rel: "apple-touch-icon", href: based(template.appleIcon) },
     ],
   }),
   shellComponent: Document,

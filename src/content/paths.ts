@@ -1,5 +1,16 @@
 import { Problem } from "../db/problem.ts";
 
+/**
+ * Where the site is below its domain: "" almost always, or "/project" on GitHub Pages. Everything
+ * here and in the router has addresses without it; it is only added to what browsers get.
+ */
+export const BASE = (import.meta.env?.BASE_URL ?? "/").replace(/\/$/, "");
+export const based = (url: string) => (url.startsWith("/") ? BASE + url : url);
+/** A copy that is only files. Nothing can be asked of a server: nobody logs in, and search only finds words. */
+export const isStatic = typeof __STATIC__ !== "undefined" && __STATIC__;
+/** The opposite of `based`, for what browsers say. */
+export const unbased = (pathname: string) => (pathname.startsWith(`${BASE}/`) ? pathname.slice(BASE.length) : pathname);
+
 export const IMAGE = /\.(png|jpe?g|webp|gif|avif|svg)$/i;
 /** The pictures that other sites can show with a link. */
 export const SOCIAL = /\.(png|jpe?g|webp|gif)$/i;

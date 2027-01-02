@@ -1,4 +1,5 @@
 // Small helpers for clicks, taps and cursors.
+import { based } from "../content/paths.ts";
 import { announce } from "./feedback.tsx";
 import type { MouseEvent } from "react";
 
@@ -9,7 +10,7 @@ export const isPlainClick = (event: MouseEvent) =>
 /** Copies a full address. False if the browser doesn't allow it. */
 export const copyLink = (url: string) =>
   Promise.resolve()
-    .then(() => navigator.clipboard.writeText(new URL(url, window.location.origin).href))
+    .then(() => navigator.clipboard.writeText(new URL(based(url), window.location.origin).href))
     .then(
       () => {
         announce("Link copied");

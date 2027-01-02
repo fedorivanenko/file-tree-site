@@ -1,8 +1,8 @@
 // Builds the site for Vercel and Netlify and uses it the way they do, with a database of its
-// own. Not part of the other tests, because it writes to dist. Run: pnpm test:hosts
+// own, and writes the demo as files. Not part of the other tests, because it writes to dist. Run: pnpm test:hosts
 import assert from "node:assert/strict";
-import { type ChildProcess, spawn } from "node:child_process";
-import { cpSync, mkdtempSync, writeFileSync } from "node:fs";
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -126,3 +126,25 @@ for (const host of ["vercel", "netlify"] as const) {
     assert.ok(Buffer.from(await some.arrayBuffer()).equals(video.subarray(3_999_998, 4_000_003)));
   });
 }
+
+test("the demo as files: every link leads to one of them, below its address", () => {
+  const out = mkdtempSync(path.join(tmpdir(), "file-tree-site-static-"));
+  after(() => rmSync(out, { recursive: true, force: true }));
+  execFileSync("node", ["cli/static.ts", out, "--at", "https://name.example/project/"], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] });
+  const files = readdirSync(out, { recursive: true, encoding: "utf8" });
+  const pages = files.filter((file) => file.endsWith(".html"));
+  for (const name of ["index.html", "404.html", "listening/index.html", "life.mp4", "media/clip.mp3", "feed.xml", "api/preview.png"])
+    assert.ok(files.includes(path.normalize(name)), name);
+  for (const page of pages) {
+    const html = readFileSync(path.join(out, page), "utf8");
+    assert.doesNotMatch(html, /127\.0\.0\.1/, page);
+    for (const [, address] of html.matchAll(/(?:href|src)="(\/[^"#?]*)/g)) {
+      assert.ok(address.startsWith("/project/"), `${address} in ${page}`);
+      const file = path.join(out, decodeURIComponent(address.slice("/project".length)), address.endsWith("/") ? "index.html" : "");
+      assert.ok(existsSync(file), `${address} in ${page}`);
+    }
+  }
+  const nodes = JSON.parse(readFileSync(path.join(out, "site.json"), "utf8")) as { url: string; passages: string[] }[];
+  // What search looks through.
+  assert.match(nodes.find(({ url }) => url === "/listening/")?.passages.join() ?? "", /A sound inside a note/);
+});

@@ -2,7 +2,7 @@
 import { toHTML } from "@portabletext/to-html";
 import { type Block, type Document, type Mark, textOf } from "./document.ts";
 import { readable } from "./links.ts";
-import { AUDIO, nameOf, PAGE, sizeOfPage, VIDEO } from "./paths.ts";
+import { AUDIO, based, nameOf, PAGE, sizeOfPage, VIDEO } from "./paths.ts";
 
 export const escape = (text: string) =>
   text.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] as string);
@@ -15,7 +15,7 @@ const EXTERNAL = /^(https?:|mailto:|tel:|#)/i;
 
 /** Loads once it can be seen. The page's own styles hide it where live HTML is off. */
 const renderPage = ({ raw }: Target, alt: string, src = "") =>
-  `<iframe src="${escape(raw)}" title="${escape(alt)}" sandbox="allow-scripts" loading="lazy" style="${sizeOfPage(src).join(":")}"></iframe>`;
+  `<iframe src="${escape(based(raw))}" title="${escape(alt)}" sandbox="allow-scripts" loading="lazy" style="${sizeOfPage(src).join(":")}"></iframe>`;
 
 /** The dimensions let the browser reserve space before it loads. */
 export function renderMedia({ raw, width, height }: Target, alt: string) {
@@ -24,12 +24,12 @@ export function renderMedia({ raw, width, height }: Target, alt: string) {
   if (VIDEO.test(raw)) {
     // With scripts it gets controls that look like the page; see ui/media-player.ts.
     // Every page has the whole tree, so nothing is loaded before its entry opens; see tree.tsx.
-    return `<media-player><video src="${escape(raw)}" aria-label="${escape(alt)}"${size} controls playsinline preload="none"></video></media-player>`;
+    return `<media-player><video src="${escape(based(raw))}" aria-label="${escape(alt)}"${size} controls playsinline preload="none"></video></media-player>`;
   }
   if (AUDIO.test(raw)) {
-    return `<media-player><audio src="${escape(raw)}" aria-label="${escape(alt)}" controls preload="none"></audio></media-player>`;
+    return `<media-player><audio src="${escape(based(raw))}" aria-label="${escape(alt)}" controls preload="none"></audio></media-player>`;
   }
-  return `<img src="${escape(raw)}" alt="${escape(alt)}"${size} loading="lazy">`;
+  return `<img src="${escape(based(raw))}" alt="${escape(alt)}"${size} loading="lazy">`;
 }
 
 /**
@@ -42,7 +42,7 @@ export function createRenderer(resolve: Resolve) {
     if (EXTERNAL.test(href)) return href;
     const [, path, hash] = /^([^#]*)(.*)$/s.exec(href) as RegExpExecArray;
     const target = resolve(path, "link");
-    return target && target.url + hash;
+    return target && based(target.url) + hash;
   };
   const image = ({ src, alt }: Block) => {
     const [href, text] = [String(src ?? ""), String(alt ?? "")];
@@ -51,11 +51,11 @@ export function createRenderer(resolve: Resolve) {
     if (!target) return broken(href, escape(text || readable(href)));
     if (PAGE.test(target.raw)) {
       const name = decodeURIComponent(nameOf(target.raw));
-      return `${renderPage(target, text || name, href)}<a class="live" href="${escape(target.raw)}">${escape(name)}</a>`;
+      return `${renderPage(target, text || name, href)}<a class="live" href="${escape(based(target.raw))}">${escape(name)}</a>`;
     }
     // A link around a player would get in the way of its controls.
     if (VIDEO.test(target.raw) || AUDIO.test(target.raw)) return renderMedia(target, text);
-    return `<a href="${escape(target.raw)}">${renderMedia(target, text)}</a>`;
+    return `<a href="${escape(based(target.raw))}">${renderMedia(target, text)}</a>`;
   };
   const table = ({ rows, headerRows }: Block): string => {
     const cells = (row: Block, tag: string) => (row.cells as Block[]).map(({ value }) => `<${tag}>${render(value as Block[], true)}</${tag}>`).join("");
