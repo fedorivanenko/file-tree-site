@@ -275,7 +275,13 @@ async function place({ db }: Platform, person: Person, item: Entry, folder: stri
       db
         .insert(movedTable)
         .select(sql`select value ->> 'from', value ->> 'id' from ${list} where true`)
-        .onConflictDoUpdate({ target: movedTable.path, set: { entryId: sql`excluded.entryId` } }),
+        .onConflictDoUpdate({
+          target: movedTable.path,
+          set: { entryId: sql`excluded.entryId` },
+          // An old address that visitors use doesn't go to a draft.
+          setWhere: sql`exists (select 1 from ${entry} where ${entry.id} = excluded.entryId and ${entry.published})
+            or not exists (select 1 from ${entry} where ${entry.id} = ${movedTable.entryId} and ${entry.published} and ${isLive})`,
+        }),
       ...all.flatMap((each) => pinned(db, links, each)),
     ],
     `${placed.url} is already taken.`,

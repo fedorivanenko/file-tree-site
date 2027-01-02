@@ -130,7 +130,7 @@ pnpm site static ../public --site my-site --at https://example.com/
 
 `--at` is the address where the files will be, which can also be below a domain, like `https://name.github.io/project/`. Instead of `--site`, use `--local` for the site on your computer, or `--from <folder>` for a folder made with `export`. Repeat `--from` to combine several folders.
 
-Only what visitors can see is included. Drafts, hidden entries, accounts and history are left out. With `--site` and `--local`, the title, description, social image and features you chose on the admin page are included too, and old addresses lead to where things are now; an export contains neither. Reading, playing, downloading, searching for words and the RSS feed all work. Logging in, editing, agents and search by meaning need a server.
+Only what visitors can see is included. Drafts, hidden entries, accounts and history are left out. With `--site` and `--local`, the title, description, social image and features you chose on the admin page are included too, and old addresses lead to where things are now; an export contains neither. Reading, playing, downloading, searching for words and the RSS feed all work. Logging in, editing, agents and search by meaning need a server. HTML files are left out unless `Live HTML` is on for everyone, because other web servers run them without the limits that this one sets; with `--from` they are always left out.
 
 The files don't change when the site does, so run the command again, into an empty folder, to update them. On Railway and a VPS, run `export` in the container first and use `--from`.
 

@@ -36,8 +36,10 @@ export function renderMedia({ raw, width, height }: Target, alt: string) {
  * Texts are escaped and links are limited to safe kinds, so that
  * nobody who can write a draft can run code in an editor's browser.
  */
-export function createRenderer(resolve: Resolve) {
-  const broken = (href: string, text: string) => `<span class="broken" title="${escape(readable(href))} is missing or hidden">${text}</span>`;
+export function createRenderer(resolve: Resolve, isPublic = false) {
+  /** Visitors don't learn the address, which can be that of something hidden. */
+  const broken = (href: string, text: string) =>
+    `<span class="broken" title="${isPublic ? "This" : escape(readable(href))} is missing or hidden">${text}</span>`;
   const address = (href: string) => {
     if (EXTERNAL.test(href)) return href;
     const [, path, hash] = /^([^#]*)(.*)$/s.exec(href) as RegExpExecArray;
@@ -48,7 +50,7 @@ export function createRenderer(resolve: Resolve) {
     const [href, text] = [String(src ?? ""), String(alt ?? "")];
     if (/^https:/i.test(href)) return `<img src="${escape(href)}" alt="${escape(text)}" loading="lazy">`;
     const target = resolve(href, "embed");
-    if (!target) return broken(href, escape(text || readable(href)));
+    if (!target) return broken(href, escape(text || (isPublic ? "missing" : readable(href))));
     if (PAGE.test(target.raw)) {
       const name = decodeURIComponent(nameOf(target.raw));
       return `${renderPage(target, text || name, href)}<a class="live" href="${escape(based(target.raw))}">${escape(name)}</a>`;

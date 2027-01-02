@@ -59,7 +59,7 @@ test("links to drafts lead nowhere for visitors", async () => {
     nodes.map(({ path }) => path),
     ["open"],
   );
-  assert.doesNotMatch(nodes[0].html, /href/);
+  assert.doesNotMatch(nodes[0].html, /href|\/other/, "nor say where");
 });
 
 test("visitors get the published text until the draft is published", async () => {
@@ -212,6 +212,11 @@ test("old addresses and links lead to what was renamed", async () => {
   await create(platform, editor, "a/one");
   assert.equal(await html(), '<p><a href="/b/two/">one</a></p>', "a link stays with what it was made for");
   assert.equal(await findMoved(db, "drafts", "/a/one/"), undefined);
+
+  await content.rename(platform, editor, other.id, "another");
+  const draft = await create(platform, writer, "other");
+  await content.rename(platform, writer, draft.id, "elsewhere");
+  assert.equal(await findMoved(db, "public", "/other/"), "/another/", "a draft can't take the old address of something public");
 });
 
 test("links and images in a text keep working when it moves", async () => {

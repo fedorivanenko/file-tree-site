@@ -301,7 +301,7 @@ function buildSite<N extends Node>(
       "meta.description": description = "",
     } = Object.fromEntries(attributes.map(([key, value]) => [key, textOf(value)]));
     const media = mediaKindOf(item);
-    const render = createRenderer(resolver(item.path));
+    const render = createRenderer(resolver(item.path), !withDrafts);
     const html = media
       ? renderMedia(toTarget(item), title)
       : // Only the front page has no row for its title.
