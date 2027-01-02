@@ -90,13 +90,12 @@ function connect(host: HTMLElement) {
     const { currentTime, duration, paused, error } = media;
     // Unknown until the start of the file is there, and endless for some.
     const length = Number.isFinite(duration) ? duration : 0;
-    const label = paused ? labels.play : labels.pause;
+    const label = paused || error ? labels.play : labels.pause;
     button.textContent = `[${label}]`;
     button.ariaLabel = label;
     time.className = error ? "problem" : "";
     time.textContent = error ? labels.unplayable : format(currentTime) + (length ? ` / ${format(length)}` : "");
-    line.hidden = error !== null;
-    line.disabled = !length;
+    line.disabled = !length || error !== null;
     line.max = String(length || 1);
     line.value = String(currentTime);
     line.ariaValueText = format(currentTime);
@@ -104,7 +103,16 @@ function connect(host: HTMLElement) {
   };
   for (const type of ["play", "pause", "ended", "timeupdate", "seeking", "durationchange", "error", "emptied"]) media.addEventListener(type, show);
   // It says itself why it can't play.
-  const toggle = () => (media.paused ? media.play().catch(() => {}) : media.pause());
+  const toggle = () => {
+    if (!media.paused && !media.error) return media.pause();
+    if (media.error) {
+      // The connection may be back. It goes on from where it was.
+      const at = media.currentTime;
+      media.load();
+      if (at) media.addEventListener("loadedmetadata", () => void (media.currentTime = at), { once: true });
+    }
+    media.play().catch(() => {});
+  };
   button.addEventListener("click", toggle);
   if (isVideo) {
     media.controls = false;
