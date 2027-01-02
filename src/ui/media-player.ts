@@ -121,7 +121,8 @@ function connect(host: HTMLElement) {
     media.addEventListener("click", () => media.closest("[contenteditable]") || toggle());
   }
   line.addEventListener("input", () => {
-    media.currentTime = Number(line.value);
+    // Not to the very end: some browsers then ask for what comes after the file, and take the answer for a failure.
+    media.currentTime = Math.max(0, Math.min(Number(line.value), media.duration - 0.1));
     show();
   });
   for (const control of [file, full, button, line]) {
