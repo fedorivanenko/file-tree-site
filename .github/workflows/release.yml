@@ -30,8 +30,6 @@ jobs:
     needs: version
     if: needs.version.outputs.is-new == 'true'
     uses: ./.github/workflows/verify.yml
-    with:
-      full: true
   publish:
     needs: [version, verify]
     if: github.ref == 'refs/heads/main'

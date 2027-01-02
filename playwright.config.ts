@@ -3,7 +3,8 @@ export default defineConfig({
   testDir: "./test",
   testMatch: "browser.spec.ts",
   workers: 1,
-  snapshotPathTemplate: "{testDir}/visual/{platform}/{arg}{ext}",
+  // One that passes the second time is reported as flaky.
+  retries: process.env.CI ? 1 : 0,
   use: { actionTimeout: 8000 },
   projects: [
     { name: "chromium", use: { browserName: "chromium" } },

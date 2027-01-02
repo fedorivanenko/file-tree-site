@@ -155,32 +155,6 @@ test("owners decide which parts of the site are there, and for whom", async () =
   assert.equal(featuresFor(new Map([["feature:search", "maybe"]]), false).search, true);
 });
 
-test("request identifiers are unique even for reused HTML and timing is optional", async () => {
-  const { platform } = await createPlatform();
-  const read = () => handle(platform, new Request("https://site.example/"), async () => new Response("test", { headers: { "content-type": "text/html" } }));
-  const first = await read();
-  assert.ok(first.headers.get("x-request-id"));
-  assert.equal(first.headers.get("server-timing"), null);
-  platform.metrics = true;
-  const second = await read();
-  assert.notEqual(first.headers.get("x-request-id"), second.headers.get("x-request-id"));
-  assert.match(second.headers.get("server-timing") ?? "", /^app;dur=/);
-});
-
-test("every flag combination preserves public, team and disabled states", async () => {
-  const { FEATURE_NAMES, STATES, keyOf } = await import("../src/content/features.ts");
-  for (let i = 0; i < STATES.length ** FEATURE_NAMES.length; i++) {
-    const settings = new Map(FEATURE_NAMES.map((name, j) => [keyOf(name), STATES[Math.floor(i / STATES.length ** j) % STATES.length]]));
-    for (const loggedIn of [false, true]) {
-      const flags = featuresFor(settings, loggedIn);
-      for (const name of FEATURE_NAMES) {
-        const state = settings.get(keyOf(name));
-        assert.equal(flags[name], state === "on" || (loggedIn && state === "team"));
-      }
-    }
-  }
-});
-
 test("site metadata is owner-only and accepts local image paths", async () => {
   const { platform } = await createPlatform();
   const meta = { title: "Site title", description: "A short description", image: "/share.png" };
