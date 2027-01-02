@@ -1,6 +1,6 @@
 // One note, image, video or HTML file in a dialog. What it is stands in the address.
 import { useRef } from "react";
-import { baseOf, isMedium, nameOf, PAGE, VIDEO } from "../content/paths.ts";
+import { based, baseOf, isMedium, nameOf, PAGE, VIDEO } from "../content/paths.ts";
 import type { Node } from "../content/tree.ts";
 import { Dialog } from "./dialog.tsx";
 import { Outline } from "./outline.tsx";
@@ -27,12 +27,12 @@ export function Viewer({ url, node, onClose }: { url: string; node?: Node; onClo
       ) : VIDEO.test(url) ? (
         <media-player class="viewer" key={url}>
           {/* biome-ignore lint/a11y/useMediaCaption: there is no text to show */}
-          <video src={url} aria-label={name} controls playsInline preload="metadata" />
+          <video src={based(url)} aria-label={name} controls playsInline preload="metadata" />
         </media-player>
       ) : PAGE.test(url) ? (
-        <iframe className="viewer" src={url} title={name} sandbox="allow-scripts" />
+        <iframe className="viewer" src={based(url)} title={name} sandbox="allow-scripts" />
       ) : (
-        <img className="viewer" src={url} alt={name} />
+        <img className="viewer" src={based(url)} alt={name} />
       )}
     </Dialog>
   );

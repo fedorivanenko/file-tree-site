@@ -4,6 +4,7 @@ import { createIsomorphicFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { routeTree } from "./routeTree.gen.ts";
 import { parseSearch, stringifySearch } from "./ui/address.ts";
+import { based } from "./content/paths.ts";
 import { NONCE_HEADER } from "./server/nonce.ts";
 import { createCache } from "./ui/site-store.ts";
 import { Message } from "./ui/message.tsx";
@@ -28,7 +29,7 @@ export function getRouter() {
     scrollRestoration: true,
     defaultNotFoundComponent: () => (
       <Message title="No such file or directory">
-        <a href="/">Back to the root directory</a>
+        <a href={based("/")}>Back to the root directory</a>
       </Message>
     ),
     defaultErrorComponent: ({ error }) => <Message title="Something went wrong">{import.meta.env.DEV ? String(error) : "Try again in a moment."}</Message>,

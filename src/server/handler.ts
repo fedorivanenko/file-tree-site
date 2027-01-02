@@ -1,7 +1,7 @@
 // The addresses that are not pages: login, apps, search, the feed and original files.
 import { asApp, handleAuth, whoIs } from "../auth/sessions.ts";
 import { featuresFor, stateOf } from "../content/features.ts";
-import { canonical, isFileAddress, PAGE } from "../content/paths.ts";
+import { BASE, canonical, isFileAddress, isStatic, PAGE } from "../content/paths.ts";
 import { addPiece } from "../content/uploads.ts";
 import { Problem } from "../db/problem.ts";
 import { serveMcp } from "../mcp/server.ts";
@@ -9,7 +9,7 @@ import type { Platform, Range } from "../platform/types.ts";
 import { drawPreview, previewLines } from "./preview.ts";
 import { search } from "../search/index.ts";
 import { NONCE_HEADER } from "./nonce.ts";
-import { findMoved, findOriginal, findRowless, loadSite, renderFeed, renderSitemap, getRevision, getSettings } from "../content/tree.ts";
+import { findMoved, findOriginal, findRowless, loadSite, renderFeed, renderSitemap, getRevision, getSettings, searchable } from "../content/tree.ts";
 
 const LONGEST_QUERY = 200;
 
@@ -155,13 +155,14 @@ async function answer(platform: Platform, request: Request, url: URL): Promise<R
   if (request.method === "PUT" && url.pathname.startsWith("/api/upload/")) return handlePiece(platform, request, url);
   if (request.method !== "GET" && request.method !== "HEAD") return null;
   if (url.pathname === "/api/search") return handleSearch(platform, request, url);
+  if (isStatic && url.pathname === "/site.json") return Response.json((await loadSite(platform.db, "public")).nodes.map(searchable));
   if (url.pathname === "/feed.xml") {
-    return new Response(renderFeed(await loadSite(platform.db, "public"), url.origin), {
+    return new Response(renderFeed(await loadSite(platform.db, "public"), url.origin + BASE), {
       headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=300" },
     });
   }
   if (url.pathname === "/sitemap.xml") {
-    return new Response(await renderSitemap(platform.db, url.origin), {
+    return new Response(await renderSitemap(platform.db, url.origin + BASE), {
       headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=300" },
     });
   }

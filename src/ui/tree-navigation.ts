@@ -1,6 +1,6 @@
 import { type MouseEvent, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { canonical, isMedium } from "../content/paths.ts";
+import { based, canonical, isMedium, unbased } from "../content/paths.ts";
 import type { SiteData } from "../server/api.ts";
 import { canFill, pathTo } from "./address.ts";
 import { isPlainClick } from "./input.ts";
@@ -74,7 +74,7 @@ export function useTreeNavigation(
     setPending((urls) => [...urls, url]);
     loadBranch(url)
       .catch(() => false)
-      .then((isLoaded) => (isLoaded ? next() : window.location.assign(url)))
+      .then((isLoaded) => (isLoaded ? next() : window.location.assign(based(url))))
       .finally(() => setPending((urls) => urls.filter((entry) => entry !== url)));
   };
 
@@ -101,14 +101,15 @@ export function useTreeNavigation(
     const link = target.closest<HTMLAnchorElement>("a[href]");
     const picture = target.closest<HTMLImageElement>(".content img");
     const isLive = link?.matches(".live");
-    const { origin, pathname } = new URL(link?.href ?? picture?.src ?? "", window.location.href);
+    const { origin, pathname: full } = new URL(link?.href ?? picture?.src ?? "", window.location.href);
+    const pathname = unbased(full);
     if ((picture || isLive) && origin === window.location.origin && isMedium(pathname) && canFill(features, pathname)) {
       event.preventDefault();
       place.fill(canonical(pathname));
       return;
     }
     if (!link || link.origin !== window.location.origin || link.hash) return;
-    const url = canonical(link.pathname);
+    const url = canonical(pathname);
     if (url !== "/" && !urls.includes(url)) return;
     event.preventDefault();
     if (url === "/") {
@@ -127,7 +128,7 @@ export function useTreeNavigation(
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when the page opens
   useEffect(() => {
-    showRow(canonical(window.location.pathname));
+    showRow(canonical(unbased(window.location.pathname)));
   }, []);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the result changes

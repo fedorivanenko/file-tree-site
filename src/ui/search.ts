@@ -5,6 +5,7 @@ import { type RefObject, useEffect, useMemo, useState } from "react";
 import { textOf } from "../content/document.ts";
 import type { Site } from "../content/tree.ts";
 import { useHighlight } from "./search-view.ts";
+import { isStatic } from "../content/paths.ts";
 import { find, type Match, rank } from "./rank.ts";
 
 /** How long typing has to pause before the server is asked. */
@@ -48,6 +49,7 @@ export function useSearch(site: Site, query: string, result: number, listing: Re
     const timer = setTimeout(async () => {
       let found: Related["found"] = [];
       try {
+        if (isStatic) throw new Error("There is nobody to ask");
         const response = await fetch(`/api/search?q=${encodeURIComponent(text)}`, { signal });
         if (response.ok) found = ((await response.json()) as { results: Related["found"] }).results;
       } catch {

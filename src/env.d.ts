@@ -7,3 +7,4 @@ declare module "cloudflare:workers" {
 }
 /** Set in vite.config.ts. */
 declare const __HAS_AI__: boolean;
+declare const __STATIC__: boolean;

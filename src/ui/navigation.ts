@@ -1,10 +1,11 @@
 // Where someone is in the tree: what is open, and what they search for. All of it
 // is in the address.
 import { useLocation, useRouter } from "@tanstack/react-router";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { SiteData } from "../server/api.ts";
 import { type Address, pathTo, readAddress, writeAddress } from "./address.ts";
 import type { Store } from "./site-store.ts";
+import { isStatic } from "../content/paths.ts";
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
@@ -24,7 +25,11 @@ export type Place = ReturnType<typeof usePlace>;
 
 export function usePlace(site: SiteData, store: Store) {
   const router = useRouter();
-  const location = useLocation();
+  const latest = useLocation();
+  // A file can't know what comes after "?" in its address. React has to find the page as it was
+  // written, and then the texts that should be open are still missing.
+  const [isReady, setReady] = useState(!isStatic);
+  const location = useMemo(() => (isReady ? latest : { pathname: latest.pathname, search: {} }), [isReady, latest]);
   const urls = useMemo(() => urlsOf(site), [site]);
   const address = useMemo(() => read(site, urls, location), [site, urls, location]);
 
@@ -50,6 +55,13 @@ export function usePlace(site: SiteData, store: Store) {
     const { pathname, searchStr } = router.latestLocation;
     if (next !== pathname + searchStr) await router.navigate({ href: next, replace, state, resetScroll: false });
   };
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the page opens
+  useEffect(() => {
+    if (isReady) return;
+    const { open, full } = now().address;
+    Promise.allSettled([...open, ...(full?.endsWith("/") ? [full] : [])].map(store.loadBranch)).then(() => setReady(true));
+  }, []);
 
   return {
     urls,

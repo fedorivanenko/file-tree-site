@@ -4,6 +4,8 @@ import { notifyManager, QueryClient, useMutation, useQuery, useQueryClient } fro
 import { useRouter } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { applyPatch, type Patch } from "../content/patch.ts";
+import { isStatic } from "../content/paths.ts";
+import { readBranch, readIndex } from "./static-site.ts";
 import { getIndex, getBranch, getSite, type Result, type SiteData } from "../server/api.ts";
 
 const KEY = ["site"];
@@ -54,7 +56,7 @@ export function useSite(loaded: SiteData): { site: SiteData; store: Store } {
         inTurn(async () => {
           const before = now();
           if (before.isEditing || before.indexed || !before.isPartial) return;
-          const index = new Map((await getIndex()).map(({ id, passages }) => [id, passages]));
+          const index = new Map((await (isStatic ? readIndex() : getIndex())).map(({ id, passages }) => [id, passages]));
           // A complete refresh already carries the current passages. Never overlay the older index.
           if (before.nodes.length !== index.size || before.nodes.some((node) => !index.has(node.id))) return read();
           cache.setQueryData<SiteData>(KEY, { ...before, indexed: true, nodes: before.nodes.map((node) => ({ ...node, passages: index.get(node.id) })) });
@@ -63,7 +65,7 @@ export function useSite(loaded: SiteData): { site: SiteData; store: Store } {
         inTurn(async () => {
           const before = now();
           if (!before.isPartial || before.loadedUrls?.includes(url)) return true;
-          const branch = await getBranch({ data: { url } });
+          const branch = await (isStatic ? readBranch(url) : getBranch({ data: { url } }));
           const received = new Map(branch.map((node) => [node.url, node]));
           if (!received.has(url) || branch.some((node) => !before.nodes.some((old) => old.url === node.url && old.id === node.id))) return false;
           if (!before.isEditing)

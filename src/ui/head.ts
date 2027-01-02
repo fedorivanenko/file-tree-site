@@ -1,6 +1,6 @@
 import { template } from "./template.ts";
 import type { SiteData } from "../server/api.ts";
-import { canonical, previewOf } from "../content/paths.ts";
+import { based, canonical, previewOf } from "../content/paths.ts";
 
 /** Title, description and links for the entry at an address, and what other sites show with a link to it. */
 export function pageHead(site: SiteData | undefined, pathname: string) {
@@ -75,7 +75,7 @@ export function pageHead(site: SiteData | undefined, pathname: string) {
         : []),
     ],
     links: [
-      { rel: "alternate", type: "application/rss+xml", title: site.name, href: "/feed.xml" },
+      { rel: "alternate", type: "application/rss+xml", title: site.name, href: based("/feed.xml") },
       ...(site.domain ? [{ rel: "canonical", href: origin + url }] : []),
     ],
   };

@@ -9,6 +9,7 @@ import type { Features } from "../content/features.ts";
 import type { EditorNode, Node } from "../content/tree.ts";
 import type { Desk } from "./editor-session.ts";
 import { Field, NewAttribute, RemoveAttribute, Value } from "./field.tsx";
+import { based } from "../content/paths.ts";
 import { canFill, fullOf } from "./address.ts";
 import { History } from "./history.tsx";
 import { Icon, type IconName } from "./icon.tsx";
@@ -156,7 +157,13 @@ export function Row({ node }: { node: Node }) {
   );
   // The row does the same for a plain click. The link is for new tabs, crawlers and pages without scripts.
   const link = (
-    <a data-search-title="" className="name" href={node.url} aria-expanded={view.open.has(node.url) || view.revealed.has(node.url)} {...dragSource(desk, node)}>
+    <a
+      data-search-title=""
+      className="name"
+      href={based(node.url)}
+      aria-expanded={view.open.has(node.url) || view.revealed.has(node.url)}
+      {...dragSource(desk, node)}
+    >
       {node.name}
     </a>
   );
@@ -175,7 +182,7 @@ export function Row({ node }: { node: Node }) {
               <NameField node={node} desk={desk} isStarted />
             </span>
           ) : (
-            <a className="entry" href={node.url} {...dragSource(desk, node)}>
+            <a className="entry" href={based(node.url)} {...dragSource(desk, node)}>
               <Icon name={iconOf(node)} />
               {name}
             </a>
@@ -286,7 +293,7 @@ function Details({ node, view, children: summary }: { node: Node; view: View; ch
         {node.raw && (
           // The player of a video or sound has this link itself, once there are scripts.
           <p className="original" data-kind={node.kind}>
-            <a href={node.raw}>Original</a>
+            <a href={based(node.raw)}>Original</a>
           </p>
         )}
         {isFolder && !inside?.length && !node.html && <p className="content">{desk ? "Add a note or upload a file below." : copyLabels.empty}</p>}

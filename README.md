@@ -49,6 +49,8 @@ pnpm dev
 
 Both commands seed an empty site from `content/`. Once the site is seeded, changing those files doesn't change the database. Run `pnpm dev --ai` to enable search by meaning locally.
 
+The [online demo](https://fedorivanenko.github.io/file-tree-site/) shows the same content, but only for reading. It is a copy of the site as plain files, so nobody can log in, and search finds words but not meaning. `node cli/static.ts <folder> --at https://name.github.io/project/` writes these files, and every push to `main` updates them on GitHub Pages.
+
 ## How the site works
 
 - Folders and notes open in place. Search highlights matching entries in the tree and can find notes by meaning as well as by words. Move through the tree with the arrow keys and open `[?]` for all shortcuts.
