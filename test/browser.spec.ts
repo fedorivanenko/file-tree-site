@@ -579,8 +579,11 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   const panel = page.getByRole("group", { name: "Format" });
   const line = text.locator("> *").nth(2);
   await expect(panel).toBeHidden();
-  await line.dblclick({ position: { x: 20, y: 10 } });
-  await expect(panel).toBeVisible();
+  // Just after the gallery closes, the editor can still put the cursor back where it was.
+  await expect(async () => {
+    await line.dblclick({ position: { x: 20, y: 10 } });
+    await expect(panel).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 8000 });
   await expect(add).toBeHidden();
   const over = (await panel.boundingBox())!;
   expect(over.y + over.height).toBeLessThanOrEqual((await line.boundingBox())!.y + 2);
