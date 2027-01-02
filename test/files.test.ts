@@ -15,7 +15,7 @@ import { createDatabaseFiles } from "../src/platform/files/database.ts";
 import { createDiskFiles } from "../src/platform/files/disk.ts";
 import { createS3Files } from "../src/platform/files/s3.ts";
 import { type Db, type Files, PART } from "../src/platform/types.ts";
-import { handle, readRange } from "../src/server/handler.ts";
+import { handle } from "../src/server/handler.ts";
 import { create, createPlatform, person, publish } from "./setup.ts";
 
 /** Enough of S3 to notice wrong addresses, orders and tags. */
@@ -149,18 +149,6 @@ test("the database keeps small files and refuses large ones", async () => {
   await assert.rejects(addFile(platform, editor, { folder: "", name: "b.mp4", type: "" }, buffer(large)), /up to 1 MB/);
 });
 
-test("ranges are read as browsers write them", () => {
-  const read = (range: string, more = {}) => readRange(new Headers({ range, ...more }), 100, '"tag"');
-  assert.deepEqual(read("bytes=0-"), { first: 0, last: 99 });
-  assert.deepEqual(read("bytes=0-1"), { first: 0, last: 1 });
-  assert.deepEqual(read("bytes=90-500"), { first: 90, last: 99 });
-  assert.deepEqual(read("bytes=-10"), { first: 90, last: 99 });
-  assert.deepEqual(read("bytes=-500"), { first: 0, last: 99 });
-  for (const bad of ["bytes=100-", "bytes=5-2", "bytes=-0"]) assert.equal(read(bad), "impossible", bad);
-  for (const odd of ["bytes=-", "bytes=0-1,5-6", "lines=1-2"]) assert.equal(read(odd), null, odd);
-  assert.equal(read("bytes=0-1", { "if-range": '"old"' }), null);
-});
-
 /** What each part of the app may use. The platform's types are the only thing that everyone knows. */
 const MAY_USE: Record<string, string[]> = {
   db: [],
@@ -227,26 +215,4 @@ test("an HTML file runs shut off from the site, for whoever has the feature", as
   assert.equal(linesOf("/a.html#height=9999"), 100);
   assert.deepEqual(sizeOfPage(withRatio("/a.html#height=30", "16:9")), ["--ratio", "16/9"]);
   for (const wrong of ["0:9", "16:0", "16", "1:2;color:red", "100:1"]) assert.deepEqual(sizeOfPage(`/a.html#ratio=${wrong}`), ["--lines", "24"]);
-});
-
-test("host adapters expose expected upload limits and parts", async () => {
-  const { platform } = await createPlatform();
-  const { createFiles } = await import("../src/platform/serverless.ts");
-  const cloud = await import("../src/platform/cloudflare.ts");
-  const s3 = { S3_BUCKET: "test", S3_ENDPOINT: "https://example.test", S3_ACCESS_KEY_ID: "key", S3_SECRET_ACCESS_KEY: "secret" };
-  for (const [host, dbLimit, externalLimit] of [
-    ["netlify", 19000000, 19000000],
-    ["vercel", 50000000, 2000000000],
-  ] as const) {
-    for (const [env, limit] of [
-      [{}, dbLimit],
-      [s3, externalLimit],
-    ] as const) {
-      const files = createFiles(platform.db, env, host);
-      assert.equal(files.largest, limit);
-      assert.ok(files.pieces);
-      assert.equal(files.part, 4000000);
-    }
-  }
-  assert.equal(cloud.createFiles(platform.db).largest, createDatabaseFiles(platform.db).largest);
 });

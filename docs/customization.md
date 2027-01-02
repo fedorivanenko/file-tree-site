@@ -10,7 +10,7 @@ Run `pnpm install` and `pnpm demo`. Open the printed link to create a temporary 
 3. Change font, colors, line height and indentation in `src/ui/styles/base.css`. The inset of nested entries uses character widths. Check long names on a phone and focus outlines in both color modes. Adjust components in `styles/tree.css`, `prose.css`, `editing.css` and `touch.css`. Preserve the import order in `style.css`.
 4. Change `keys.search` to a printable character and `keys.edit` to a lowercase letter used with Ctrl or Cmd. Avoid browser shortcuts. The gallery slash inside the editor remains independent.
 5. Set `locale` to `es` for Spanish navigation and search or `en` for English. Extend `src/ui/labels.ts` and the locale union for additional languages. Help paragraphs, editor, admin and server errors still use English. Authors control note language.
-6. Run `pnpm test:browser` after changing appearance. Review screenshots before updating intentional changes with `pnpm exec playwright test --project=chromium --update-snapshots` against a fresh Node build. Keep the default English fixture tests in sync if you change labels or keys.
+6. Run `pnpm test:browser` after changing appearance. It checks what works, not how it looks, so open the site on a wide and a narrow window too. Keep the default English fixture tests in sync if you change labels or keys.
 
 ## Writing and moving content
 

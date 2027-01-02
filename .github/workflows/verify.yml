@@ -1,18 +1,11 @@
 name: CI
-# Pull requests run what most often finds something. Cloudflare's database repeats the same
-# tests, so it only runs on main. Browsers only run before a release, and by hand:
-# Actions → CI → Run workflow.
+# Pull requests run the quick tests. Releases also run them on Cloudflare's database, and the
+# browsers. Nothing runs on main, which only takes branches that are up to date. To run
+# everything by hand: Actions → CI → Run workflow.
 on:
   pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
   workflow_call:
-    inputs:
-      full:
-        description: Also run the browsers
-        type: boolean
-        default: false
 permissions:
   contents: read
 concurrency:
@@ -49,7 +42,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:d1
   browser:
-    if: github.event_name == 'workflow_dispatch' || inputs.full
+    if: github.event_name != 'pull_request'
     strategy:
       fail-fast: false
       matrix:
@@ -65,13 +58,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
       - run: pnpm test:browser --project=${{ matrix.browser }}
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: browser-diffs-${{ matrix.browser }}
-          path: test-results/**/*.png
-          retention-days: 3
-          if-no-files-found: ignore
   # The one check that main requires. A skipped job would count as passed, so it always runs.
   verify:
     if: always()
@@ -81,11 +67,11 @@ jobs:
     steps:
       - run: |
           test "$CODE" = success
-          test "$D1" = success || { test "$D1" = skipped && test "$EVENT" = pull_request; }
-          test "$BROWSER" = success || { test "$BROWSER" = skipped && test "$FULL" != true; }
+          for result in "$D1" "$BROWSER"; do
+            test "$result" = success || { test "$result" = skipped && test "$EVENT" = pull_request; }
+          done
         env:
           CODE: ${{ needs.code.result }}
-          BROWSER: ${{ needs.browser.result }}
           D1: ${{ needs.d1.result }}
+          BROWSER: ${{ needs.browser.result }}
           EVENT: ${{ github.event_name }}
-          FULL: ${{ github.event_name == 'workflow_dispatch' || inputs.full }}
