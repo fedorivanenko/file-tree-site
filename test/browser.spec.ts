@@ -503,7 +503,7 @@ test("save and publish an inline edit", async ({ page, browser }) => {
 
   // Media can be added beside the line that the cursor is in.
   const text = page.locator(created + " [data-search-body][contenteditable]");
-  const add = page.getByRole("button", { name: "Add an image, video or HTML file" });
+  const add = page.getByRole("button", { name: "Add an image, video, sound or HTML file" });
   const middle = async (locator: typeof text) => {
     // The button is away for a moment while the cursor moves.
     const box = await locator.boundingBox();
@@ -523,7 +523,7 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   const offset = await page.evaluate(() => getSelection()?.focusOffset);
   expect(offset).toBeGreaterThan(0);
   await add.click();
-  const gallery = page.getByRole("dialog", { name: "Images, videos and HTML files" });
+  const gallery = page.getByRole("dialog", { name: "Images, videos, sounds and HTML files" });
   await expect(gallery).toBeVisible();
   const box = (await gallery.boundingBox())!;
   const size = page.viewportSize()!;

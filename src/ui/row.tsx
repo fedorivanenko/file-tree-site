@@ -85,6 +85,7 @@ function iconOf({ kind, name }: Node): IconName {
   if (kind === "image") return "image";
   if (kind === "note") return "document";
   if (kind === "video") return "movie";
+  if (kind === "audio") return "music";
   return /\.(json|csv|xml|ya?ml)$/i.test(name) ? "data" : "code";
 }
 
@@ -237,12 +238,12 @@ function Details({ node, view, children: summary }: { node: Node; view: View; ch
     play(details.current, isOpen, hasWaited, finishClosing);
   }, [isOpen, isWaiting, clicked, node.url, finishClosing]);
 
-  // Videos load when their entry opens, and stop when it closes.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: an edit can add a video
+  // Videos and sounds load when their entry opens, and stop when it closes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: an edit can add one
   useEffect(() => {
-    for (const video of details.current?.querySelectorAll<HTMLVideoElement>(":scope > div > .content video") ?? []) {
-      if (isOpen && !isRevealed) video.preload = "metadata";
-      else video.pause();
+    for (const media of details.current?.querySelectorAll<HTMLMediaElement>(":scope > div > .content :is(video, audio)") ?? []) {
+      if (isOpen && !isRevealed) media.preload = "metadata";
+      else media.pause();
     }
   }, [isOpen, isRevealed, node.html]);
 

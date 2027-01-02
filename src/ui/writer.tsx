@@ -256,7 +256,7 @@ function Rich({ body, node, desk, className, onWrite, save, children }: RichProp
         </EditorProvider>
       </Tools>
       {gallery ? (
-        <Dialog title="Images, videos and HTML files" close={closeGallery} size="wide">
+        <Dialog title="Images, videos, sounds and HTML files" close={closeGallery} size="wide">
           <Gallery save={save} remove={desk.commands.removeMedium} onPick={(url) => insert([url])} onFiles={uploads.upload} />
           {uploadStatus}
         </Dialog>

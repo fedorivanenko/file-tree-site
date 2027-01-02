@@ -1,4 +1,4 @@
-// Images, videos and HTML files that belong to texts. They are stored like files, but have
+// Images, videos, sounds and HTML files that belong to texts. They are stored like files, but have
 // no place in the tree: the gallery in the editor is where people find them.
 import { and, desc, eq } from "drizzle-orm";
 import { canChange, type Person } from "../auth/roles.ts";

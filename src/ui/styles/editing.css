@@ -81,7 +81,7 @@
   text-decoration-color: var(--dim);
 }
 
-[data-selected] > :is(img, video, iframe) {
+[data-selected] > :is(img, video, audio, iframe) {
   outline: var(--hair) solid var(--strong);
 }
 

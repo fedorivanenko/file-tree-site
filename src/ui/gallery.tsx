@@ -1,7 +1,7 @@
-// All images, videos and HTML files that belong to texts: to insert, add and delete them.
+// All images, videos, sounds and HTML files that belong to texts: to insert, add and delete them.
 import { useEffect, useRef, useState } from "react";
 import type { Medium } from "../content/media.ts";
-import { PAGE, VIDEO } from "../content/paths.ts";
+import { AUDIO, PAGE, VIDEO } from "../content/paths.ts";
 import { formatSize } from "../content/size.ts";
 import { getMedia, type Result } from "../server/api.ts";
 import { useAction } from "./action.ts";
@@ -50,7 +50,7 @@ export function Gallery({ only, save, remove: removeMedium, onPick, onFiles }: P
     return words.every((word) => text.includes(word));
   });
 
-  const kinds = only ? "images" : "images, videos and HTML files";
+  const kinds = only ? "images" : "images, videos, sounds and HTML files";
   return (
     <div className="gallery">
       <div className="tools">
@@ -58,7 +58,7 @@ export function Gallery({ only, save, remove: removeMedium, onPick, onFiles }: P
           ref={search}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder={only ? "search images" : "search images, videos and HTML"}
+          placeholder={only ? "search images" : "search images, videos, sounds and HTML"}
           aria-label={`Search ${kinds}`}
           autoComplete="off"
           spellCheck={false}
@@ -67,7 +67,7 @@ export function Gallery({ only, save, remove: removeMedium, onPick, onFiles }: P
         <input
           ref={files}
           type="file"
-          accept={only ? "image/png,image/jpeg,image/webp,image/gif" : "image/*,video/*,.html,.htm"}
+          accept={only ? "image/png,image/jpeg,image/webp,image/gif" : "image/*,video/*,audio/*,.html,.htm"}
           multiple={!only}
           hidden
           onChange={(event) => onFiles([...(event.target.files ?? [])])}
@@ -87,6 +87,8 @@ export function Gallery({ only, save, remove: removeMedium, onPick, onFiles }: P
                 <span className="thumb">
                   {VIDEO.test(name) ? (
                     <video src={encodeURI(url)} preload="metadata" muted playsInline />
+                  ) : AUDIO.test(name) ? (
+                    <Icon name="music" />
                   ) : PAGE.test(name) ? (
                     <Icon name="code" />
                   ) : (

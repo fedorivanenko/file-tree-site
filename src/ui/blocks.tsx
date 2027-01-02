@@ -17,7 +17,7 @@ import { getActiveAnnotations } from "@portabletext/editor/selectors";
 import { MarkdownShortcutsPlugin } from "@portabletext/plugin-markdown-shortcuts";
 import { createContext, type ReactNode, useContext, useRef } from "react";
 import type { Block } from "../content/document.ts";
-import { linesOf, nameOf, PAGE, ratioOf, sizeOfPage, VIDEO, withLines, withRatio } from "../content/paths.ts";
+import { AUDIO, linesOf, nameOf, PAGE, ratioOf, sizeOfPage, VIDEO, withLines, withRatio } from "../content/paths.ts";
 import { TextButton } from "./text-button.tsx";
 
 export type Tools = {
@@ -42,6 +42,9 @@ function Media({ node, path, selected }: Pick<BlockObjectRenderProps, "node" | "
       ) : VIDEO.test(url) ? (
         // biome-ignore lint/a11y/useMediaCaption: editor preview of a user file without a caption track
         <video src={url} aria-label={alt} controls playsInline preload="metadata" />
+      ) : AUDIO.test(url) ? (
+        // biome-ignore lint/a11y/useMediaCaption: editor preview of a user file without a caption track
+        <audio src={url} aria-label={alt} controls preload="metadata" />
       ) : (
         <img src={url} alt={alt} draggable={false} />
       )}

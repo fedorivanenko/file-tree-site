@@ -2,7 +2,7 @@
 import { toHTML } from "@portabletext/to-html";
 import { type Block, type Document, type Mark, textOf } from "./document.ts";
 import { readable } from "./links.ts";
-import { nameOf, PAGE, sizeOfPage, VIDEO } from "./paths.ts";
+import { AUDIO, nameOf, PAGE, sizeOfPage, VIDEO } from "./paths.ts";
 
 export const escape = (text: string) =>
   text.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] as string);
@@ -24,6 +24,9 @@ export function renderMedia({ raw, width, height }: Target, alt: string) {
   if (VIDEO.test(raw)) {
     // Every page has the whole tree, so nothing is loaded before its entry opens; see tree.tsx.
     return `<video src="${escape(raw)}" aria-label="${escape(alt)}"${size} controls playsinline preload="none"></video>`;
+  }
+  if (AUDIO.test(raw)) {
+    return `<audio src="${escape(raw)}" aria-label="${escape(alt)}" controls preload="none"></audio>`;
   }
   return `<img src="${escape(raw)}" alt="${escape(alt)}"${size} loading="lazy">`;
 }
@@ -49,8 +52,8 @@ export function createRenderer(resolve: Resolve) {
       const name = decodeURIComponent(nameOf(target.raw));
       return `${renderPage(target, text || name, href)}<a class="live" href="${escape(target.raw)}">${escape(name)}</a>`;
     }
-    // A link around a video would get in the way of its controls.
-    if (VIDEO.test(target.raw)) return renderMedia(target, text);
+    // A link around a player would get in the way of its controls.
+    if (VIDEO.test(target.raw) || AUDIO.test(target.raw)) return renderMedia(target, text);
     return `<a href="${escape(target.raw)}">${renderMedia(target, text)}</a>`;
   };
   const table = ({ rows, headerRows }: Block): string => {

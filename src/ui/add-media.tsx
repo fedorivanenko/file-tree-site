@@ -28,8 +28,8 @@ export function AddMedia({ onAdd }: { onAdd: () => void }) {
       className="add-media"
       style={spot}
       tabIndex={-1}
-      aria-label="Add an image, video or HTML file"
-      title="Add an image, video or HTML file"
+      aria-label="Add an image, video, sound or HTML file"
+      title="Add an image, video, sound or HTML file"
       onMouseDown={(event) => event.preventDefault()}
       onClick={onAdd}
     />

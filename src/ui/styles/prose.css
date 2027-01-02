@@ -47,6 +47,12 @@
   object-fit: contain;
 }
 
+.prose audio {
+  display: block;
+  width: 100%;
+  height: calc(var(--row) * 2);
+}
+
 /* HTML files that run. */
 iframe {
   display: none;
