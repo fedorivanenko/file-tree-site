@@ -3,7 +3,7 @@ import { visibleAttribute, siteMetadata, type Metadata } from "./metadata.ts";
 import { type Attribute, type Block, type Document, readDocument, splitTitle, textOf } from "./document.ts";
 import { createFind, type Find, open, rawOf } from "./links.ts";
 import { createRenderer, escape, passagesOf, renderMedia, type Resolve } from "./render.ts";
-import { encodePath, IMAGE, nameOf, PAGE, parentOf, urlOf, VIDEO } from "./paths.ts";
+import { AUDIO, encodePath, IMAGE, nameOf, PAGE, parentOf, urlOf, VIDEO } from "./paths.ts";
 import type { Db } from "../platform/types.ts";
 import { entry, moved } from "../db/schema.ts";
 import { isLive, sizeOf } from "./store.ts";
@@ -36,7 +36,7 @@ export type Entry = {
 
 type Common = {
   id: string;
-  kind: "folder" | "note" | "image" | "video" | "page" | "file";
+  kind: "folder" | "note" | "image" | "video" | "audio" | "page" | "file";
   path: string;
   url: string;
   /** The address of the original file. Folders and notes have none. */
@@ -226,6 +226,15 @@ export async function renderVersion(db: Db, path: string, source: string) {
   return (lines.length ? `<dl class="metadata">${lines.join("")}</dl>` : "") + render.text(content);
 }
 
+/** What opens in the tree. A sound from before they did still has the address of its file if another entry had the new one. */
+function mediaKindOf(item: Entry) {
+  if (item.kind !== "file" || item.url === rawOf(item)) return null;
+  if (IMAGE.test(item.path)) return "image";
+  if (VIDEO.test(item.path)) return "video";
+  if (AUDIO.test(item.path)) return "audio";
+  return PAGE.test(item.path) ? "page" : null;
+}
+
 /** `finish` decides what a node has beyond what visitors may know. */
 function buildSite<N extends Node>(
   { settings, moved: before }: Snapshot,
@@ -291,7 +300,7 @@ function buildSite<N extends Node>(
       "meta.title": pageTitle = "",
       "meta.description": description = "",
     } = Object.fromEntries(attributes.map(([key, value]) => [key, textOf(value)]));
-    const media = item.kind !== "file" ? null : IMAGE.test(item.path) ? "image" : VIDEO.test(item.path) ? "video" : PAGE.test(item.path) ? "page" : null;
+    const media = mediaKindOf(item);
     const render = createRenderer(resolver(item.path));
     const html = media
       ? renderMedia(toTarget(item), title)

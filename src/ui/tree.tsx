@@ -1,3 +1,4 @@
+import { definePlayer } from "./media-player.ts";
 import { labels as copyLabels } from "./labels.ts";
 import { SyncNotice } from "./sync-notice.tsx";
 import { DraftList, draftsOf, showDrafts } from "./draft-list.tsx";
@@ -33,6 +34,7 @@ import { TextButton } from "./text-button.tsx";
 export function Tree({ loaded }: { loaded: SiteData }) {
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
+  useEffect(definePlayer, []);
   const { site, store } = useSite(loaded);
   const listing = useRef<HTMLUListElement>(null);
   const input = useRef<HTMLInputElement>(null);

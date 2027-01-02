@@ -145,7 +145,7 @@ export function useTreeNavigation(
     revealed,
     motion: { clicked: clicked.current, closing, finishClosing },
     fill: (url: string) => {
-      for (const video of listing.current?.querySelectorAll("video") ?? []) video.pause();
+      for (const media of listing.current?.querySelectorAll<HTMLMediaElement>("video, audio") ?? []) media.pause();
       if (isMedium(url)) place.fill(url);
       else withText(url, () => place.fill(url));
     },

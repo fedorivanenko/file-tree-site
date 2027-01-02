@@ -39,7 +39,7 @@ pnpm install
 pnpm demo
 ```
 
-Open the invitation link printed in the terminal to become the owner. The demo has its own temporary database and files, which are discarded when you stop it.
+Open the invitation link printed in the terminal to become the owner. The demo has its own temporary database and files, which are discarded when you stop it. It shows the same content as a new site, with the sounds and videos in `demo/` added.
 
 For a site you want to keep working on:
 
@@ -57,7 +57,7 @@ Both commands seed an empty site from `content/`. Once the site is seeded, chang
 - If someone else changed the same text while you were writing, you see their version and choose which to keep. Unsaved writing can be recovered after a reload in the same tab.
 - Links to missing or hidden entries are listed next to the drafts, so you can fix them.
 - The menu at the end of each row lets you move, hide, publish or delete an entry, rename an uploaded file, and see its history if that is turned on. Deleting something published only marks it as `deleted`: visitors see it until you click the mark and publish the deletion, or restore it. Editors and owners can restore deleted entries from the trash. Hiding and moving take effect immediately. Renaming takes effect immediately; old URLs and links keep working.
-- Upload ordinary files into folders. They are drafts until you publish them, but a file that replaces a published one is public at once. You can also drop images, videos and HTML files into notes. Select an HTML file in a note to set its height or its ratio, such as 16:9. Click `[+]` beside the line you are writing in, or type `/` on an empty line, to open the media gallery. Select text to make it italic, bold or a link.
+- Upload ordinary files into folders. They are drafts until you publish them, but a file that replaces a published one is public at once. You can also drop images, videos, sounds and HTML files into notes. Videos and sounds play in place, in a folder or in a note. Select an HTML file in a note to set its height or its ratio, such as 16:9. Click `[+]` beside the line you are writing in, or type `/` on an empty line, to open the media gallery. Select text to make it italic, bold or a link.
 - Invite people as owners, editors or writers with one-time links. No email service is needed.
 
 <picture>

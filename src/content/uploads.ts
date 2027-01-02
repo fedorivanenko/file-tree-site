@@ -1,4 +1,4 @@
-// Files that are not notes: images, videos and anything else.
+// Files that are not notes: images, videos, sounds and anything else.
 import { and, eq, lt } from "drizzle-orm";
 import { imageSize } from "image-size";
 import type { Person } from "../auth/roles.ts";
@@ -30,7 +30,7 @@ function measure(name: string, data: ArrayBuffer): Size {
 async function check({ db, files }: Platform, person: Person, { folder, name, size }: About): Promise<{ path: string; existing?: Entry }> {
   const isMedia = folder === MEDIA;
   if (isMedia && !isMedium(name)) {
-    throw new Problem(`${name} can't be shown in a text. Use PNG, JPEG, WebP, AVIF, GIF, SVG, MP4, WebM, MOV or HTML.`);
+    throw new Problem(`${name} can't be shown in a text. Use PNG, JPEG, WebP, AVIF, GIF, SVG, MP4, WebM, MOV, MP3, M4A, AAC, WAV, FLAC, OGG, Opus or HTML.`);
   }
   const path = isMedia ? await freePath(db, name) : folder + name;
   checkPath(path);

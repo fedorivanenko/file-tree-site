@@ -5,7 +5,7 @@ import { mkdir, writeFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { type Page, expect, test } from "@playwright/test";
+import { type Locator, type Page, expect, test } from "@playwright/test";
 
 let origin: string;
 let server: ChildProcess;
@@ -296,6 +296,8 @@ for (const [name, width] of [
   });
 }
 test("save and publish an inline edit", async ({ page, browser }) => {
+  // It goes through all of editing, one thing after the other.
+  test.setTimeout(90_000);
   await page.goto(origin + invite);
   await page.getByLabel("Name").fill("Editor");
   await page.getByLabel("Email").fill("editor@example.com");
@@ -503,7 +505,7 @@ test("save and publish an inline edit", async ({ page, browser }) => {
 
   // Media can be added beside the line that the cursor is in.
   const text = page.locator(created + " [data-search-body][contenteditable]");
-  const add = page.getByRole("button", { name: "Add an image, video or HTML file" });
+  const add = page.getByRole("button", { name: "Add an image, video, sound or HTML file" });
   const middle = async (locator: typeof text) => {
     // The button is away for a moment while the cursor moves.
     const box = await locator.boundingBox();
@@ -523,7 +525,7 @@ test("save and publish an inline edit", async ({ page, browser }) => {
   const offset = await page.evaluate(() => getSelection()?.focusOffset);
   expect(offset).toBeGreaterThan(0);
   await add.click();
-  const gallery = page.getByRole("dialog", { name: "Images, videos and HTML files" });
+  const gallery = page.getByRole("dialog", { name: "Images, videos, sounds and HTML files" });
   await expect(gallery).toBeVisible();
   const box = (await gallery.boundingBox())!;
   const size = page.viewportSize()!;
@@ -793,6 +795,116 @@ async function checkSiteMetadata(page: Page) {
   // Sites that ask for it are not logged in.
   expect((await fetch(origin + "/media/share.png")).status).toBe(200);
   await expect(page.locator(".intro h1")).not.toHaveText("Browser title");
+
+  // A sound plays in its row, and stops when that closes.
+  const chosen = page.waitForEvent("filechooser");
+  await page.getByLabel("Upload files into /", { exact: true }).click();
+  await (await chosen).setFiles({ name: "tone.wav", mimeType: "audio/wav", buffer: silence(20) });
+  const tone = page.locator('li[data-url="/tone/"]');
+  const player = tone.locator("audio");
+  await expect(tone).toBeVisible();
+  const play = tone.getByRole("button", { name: "play", exact: true });
+  const position = tone.getByRole("slider", { name: "Position" });
+  if (!(await play.isVisible())) await tone.locator(".name").first().click();
+  await expect(play).toBeVisible();
+  await expect.poll(() => player.evaluate((audio: HTMLAudioElement) => Math.round(audio.duration))).toBe(20);
+  await expect(tone.getByText("0:00 / 0:20")).toBeVisible();
+  await position.press("End");
+  await expect(tone.getByText("0:19 / 0:20")).toBeVisible();
+  expect(await player.evaluate((audio: HTMLAudioElement) => audio.error && `${audio.error.code} ${audio.error.message}`)).toBe(null);
+  await position.press("Home");
+  const downloading = page.waitForEvent("download");
+  await tone.getByRole("link", { name: "Download" }).click();
+  expect((await downloading).suggestedFilename()).toBe("tone.wav");
+  await expect(tone.getByRole("link", { name: "Original" })).toBeHidden();
+  await play.click();
+  if (await isPlaying(player)) await expect(tone.getByRole("button", { name: "pause", exact: true })).toBeVisible();
+  await tone.locator(".name").first().click();
+  await expect(position).toBeHidden();
+  expect(await player.evaluate((audio: HTMLAudioElement) => audio.paused)).toBe(true);
+
+  // After a problem, the button tries again.
+  await tone.locator(".name").first().click();
+  await page.route("**/tone.wav", (route) => route.fulfill({ status: 404, body: "" }));
+  await player.evaluate((audio: HTMLAudioElement) => audio.load());
+  await expect(tone.getByText("can’t be played")).toBeVisible();
+  await page.unroute("**/tone.wav");
+  await play.click();
+  if (await isPlaying(player)) await expect(tone.getByText("/ 0:20")).toBeVisible();
+  expect(await player.evaluate((audio: HTMLAudioElement) => Math.round(audio.duration))).toBe(20);
+  await tone.locator(".name").first().click();
+
+  // A video has the same controls, and its picture starts and stops it too.
+  const choosing = page.waitForEvent("filechooser");
+  await page.getByLabel("Upload files into /", { exact: true }).click();
+  await (await choosing).setFiles(join(import.meta.dirname, "fixtures/clip.webm"));
+  const film = page.locator('li[data-url="/clip/"]');
+  const watch = film.getByRole("button", { name: "play", exact: true });
+  await expect(film).toBeVisible();
+  if (!(await watch.isVisible())) await film.locator(".name").first().click();
+  await expect(film.getByText("0:00 / 0:04")).toBeVisible();
+  await expect(film.getByRole("link", { name: "Original" })).toBeHidden();
+  const picture = film.locator("video");
+  expect(await picture.evaluate((video: HTMLVideoElement) => video.controls)).toBe(false);
+  await picture.click();
+  await expect.poll(() => picture.evaluate((video: HTMLVideoElement) => video.currentTime)).toBeGreaterThan(0);
+  await picture.click();
+  expect(await picture.evaluate((video: HTMLVideoElement) => video.paused)).toBe(true);
+  await expect(film.getByRole("button", { name: "Full screen" })).toBeVisible();
+  // In the dialog too, where the controls stay in view.
+  await page.goto(origin + "/clip/?full=clip.webm");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator("video")).toBeInViewport();
+  await expect(dialog.getByRole("slider", { name: "Position" })).toBeInViewport({ ratio: 1 });
+
+  // In a text that is being written, dragging along its line moves in the sound and not the sound in the text.
+  await page.goto(origin + "/another/");
+  const text = page.locator('li[data-url="/another/"] [data-search-body][contenteditable]');
+  await text.click();
+  await page.getByRole("button", { name: "Add an image, video, sound or HTML file" }).click();
+  const gallery = page.getByRole("dialog", { name: "Images, videos, sounds and HTML files" });
+  await gallery.locator("input[type=file]").setInputFiles({ name: "clip.wav", mimeType: "audio/wav", buffer: silence(20) });
+  await expect(gallery).toBeHidden();
+  await expect(text.getByText("0:00 / 0:20")).toBeVisible();
+  const box = (await text.getByRole("slider", { name: "Position" }).boundingBox())!;
+  await page.mouse.move(box.x + 4, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 8 });
+  await page.mouse.up();
+  const clip = text.locator("audio");
+  await expect.poll(() => clip.evaluate((audio: HTMLAudioElement) => Math.round(audio.currentTime))).toBe(10);
+  await text.getByRole("button", { name: "play", exact: true }).click();
+  await isPlaying(clip);
+}
+
+/** Waits until a sound plays. False where Firefox can't play any because there are no speakers, as on CI. */
+async function isPlaying(sound: Locator) {
+  const state = () =>
+    sound.evaluate(({ paused, currentTime, error }: HTMLAudioElement) => {
+      if (error) return error.message === "OnMediaSinkAudioError" ? "no speakers" : error.message;
+      return paused ? "paused" : currentTime > 0 ? "playing" : "starting";
+    });
+  await expect.poll(state).toMatch(/^(playing|no speakers)$/);
+  return (await state()) === "playing";
+}
+
+/** A WAV file with 8-bit samples. */
+function silence(seconds: number) {
+  const rate = 8000;
+  const header = Buffer.alloc(44);
+  header.write("RIFF", 0);
+  header.writeUInt32LE(36 + rate * seconds, 4);
+  header.write("WAVEfmt ", 8);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(rate, 24);
+  header.writeUInt32LE(rate, 28);
+  header.writeUInt16LE(1, 32);
+  header.writeUInt16LE(8, 34);
+  header.write("data", 36);
+  header.writeUInt32LE(rate * seconds, 40);
+  return Buffer.concat([header, Buffer.alloc(rate * seconds, 128)]);
 }
 
 test("HTML files get their white page only once they are there", async ({ page }) => {

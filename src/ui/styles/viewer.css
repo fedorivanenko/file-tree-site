@@ -17,7 +17,7 @@ article.viewer > .content {
   padding-bottom: var(--row);
 }
 
-.dialog > :is(img, video, iframe).viewer {
+.dialog > :is(img, media-player, iframe).viewer {
   display: block;
   flex: 1;
   width: 100%;
@@ -29,8 +29,24 @@ article.viewer > .content {
   object-fit: scale-down;
 }
 
-.dialog > video.viewer {
+/* The controls are below the picture, which takes the rest. */
+media-player:is(.viewer, :fullscreen) {
+  display: flex !important;
+  flex-direction: column;
+}
+
+media-player:is(.viewer, :fullscreen) > video {
+  flex: 1;
+  width: 100% !important;
+  height: auto !important;
+  max-height: none !important;
+  min-height: 0;
   object-fit: contain;
+}
+
+media-player:fullscreen {
+  padding: var(--row) var(--edge);
+  background: var(--page);
 }
 
 :root:has(.viewer) {

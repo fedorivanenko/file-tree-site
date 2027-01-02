@@ -57,6 +57,13 @@
       "when": 1798623772964,
       "tag": "0007_removing",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798912882590,
+      "tag": "0008_sounds_open",
+      "breakpoints": true
     }
   ]
 }

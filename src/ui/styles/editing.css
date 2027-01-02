@@ -81,7 +81,7 @@
   text-decoration-color: var(--dim);
 }
 
-[data-selected] > :is(img, video, iframe) {
+[data-selected] > :is(img, media-player, iframe) {
   outline: var(--hair) solid var(--strong);
 }
 
@@ -96,6 +96,17 @@
   left: 0;
   padding: 0 1ch;
   background: var(--page);
+}
+
+/* Beside a sound, whose own button is on the left. */
+.media > media-player:has(audio):has(+ button) {
+  width: auto;
+  margin-right: 12ch;
+}
+
+.media > media-player:has(audio) + button:last-child {
+  right: 0;
+  left: auto;
 }
 
 /* Editors keep a place for the cursor beside every picture. */

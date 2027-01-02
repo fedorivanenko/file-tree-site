@@ -32,8 +32,7 @@
 }
 
 /* A whole number of lines tall, so the text below stays on the grid. */
-.prose img,
-.prose video {
+.prose img {
   display: block;
   width: auto;
   max-width: 100%;
@@ -42,9 +41,45 @@
   object-position: top left;
 }
 
+/* As wide as the text. Tall ones have space beside them, or they would not fit in the window. */
 .prose video {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: calc(var(--row) * 32);
   background: var(--panel);
   object-fit: contain;
+}
+
+/* The browser's player is for pages without scripts; see media-player.ts for the other. */
+.prose media-player,
+.prose audio {
+  display: block;
+  width: 100%;
+}
+
+.prose audio {
+  height: calc(var(--row) * 2);
+}
+
+/* Until the other one is there. */
+@media (scripting: enabled) {
+  media-player:not(:defined) {
+    padding-bottom: var(--row);
+    visibility: hidden;
+  }
+
+  media-player:not(:defined):has(video) {
+    padding-bottom: calc(var(--row) * 2);
+  }
+
+  media-player:not(:defined) > audio {
+    display: none;
+  }
+
+  .original:is([data-kind="audio"], [data-kind="video"]) {
+    display: none;
+  }
 }
 
 /* HTML files that run. */
@@ -110,8 +145,7 @@ code {
 }
 
 @media (max-width: 640px) {
-  .prose img,
-  .prose video {
+  .prose img {
     height: auto;
   }
 }

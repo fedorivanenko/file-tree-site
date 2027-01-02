@@ -669,6 +669,48 @@ test("texts that were .txt files become notes", async () => {
   assert.deepEqual([response.status, response.headers.get("location")], [301, "/a/sine/"]);
 });
 
+test("sounds play in the tree and in texts", async () => {
+  const { platform } = await createPlatform();
+  const { db } = platform;
+  const add = (folder: string, name: string) => addFile(platform, editor, { folder, name, type: "audio/mpeg" }, bytes(Buffer.from("sound")));
+  assert.equal(await add("", "song.mp3"), "/song/");
+  assert.equal(await add("media/", "My clip.mp3"), "/media/My-clip.mp3");
+  const { id } = await create(platform, editor, "note");
+  await content.saveDraft(platform, editor, { id, edits: 0, text: text([image("/media/My-clip.mp3", "Clip")]) });
+  const { nodes } = await loadSite(db, "drafts");
+  const song = nodes.find(({ path }) => path === "song.mp3");
+  assert.equal(song?.kind, "audio");
+  assert.match(song?.html ?? "", /^<media-player><audio src="\/song.mp3" [^>]*controls preload="none"><\/audio><\/media-player>$/);
+  // Without a link around it, which would get in the way of its controls.
+  assert.match(nodes.find(({ path }) => path === "note")?.html ?? "", /<p><media-player><audio src="\/media\/My-clip.mp3" aria-label="Clip"/);
+});
+
+test("sounds from before they played get a new address, unless it is taken", async () => {
+  const { platform } = await createPlatform();
+  const { db } = platform;
+  const old = { kind: "file" as const, updatedAt: 0, updatedBy: "test", published: true };
+  const files = ["a b.MP3", "c.flac", "taken.mp3", "admin.wav", "plain.txt"];
+  await db
+    .insert(entry)
+    .values([
+      ...files.map((path) => ({ ...old, id: path, path, url: `/${encodeURIComponent(path)}` })),
+      { ...old, id: "note", kind: "note" as const, path: "taken", url: "/taken/", source: JSON.stringify({ attributes: [], content: [] }) },
+    ]);
+  const migration = readFileSync(path.join(import.meta.dirname, "../migrations/0008_sounds_open.sql"), "utf8");
+  for (const statement of migration.split("--> statement-breakpoint")) await db.run(sql.raw(statement));
+  const { nodes } = await loadSite(db, "public");
+  assert.deepEqual(
+    files.map((name) => nodes.find(({ path }) => path === name)).map((node) => [node?.url, node?.kind]),
+    [
+      ["/a%20b/", "audio"],
+      ["/c/", "audio"],
+      ["/taken.mp3", "file"],
+      ["/admin.wav", "file"],
+      ["/plain.txt", "file"],
+    ],
+  );
+});
+
 /** A folder with a dated note, another note and a draft. */
 async function createSample() {
   const { platform } = await createPlatform();
@@ -716,8 +758,8 @@ test("the address says what fills the window", () => {
     ["/work/one/", "/work/one/", "/work/one/", "/work/a%20b.webp", "/media/clip.mp4"],
   );
   assert.deepEqual(
-    ["", "nothing", "../work"].map((value) => full(value)),
-    [null, null, null],
+    ["", "nothing", "../work", "media/song.mp3"].map((value) => full(value)),
+    [null, null, null, null],
   );
   // Never the picture of another site.
   for (const value of ["//evil.example/a.png", "https://evil.example/a.png", "\\\\evil.example/a.png"]) {

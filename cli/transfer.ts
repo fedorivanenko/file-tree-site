@@ -28,18 +28,26 @@ function fromFile(name: string, content: string) {
 }
 
 const TYPES: Record<string, string> = {
+  aac: "audio/aac",
   avif: "image/avif",
   csv: "text/csv",
+  flac: "audio/flac",
   gif: "image/gif",
   jpeg: "image/jpeg",
   jpg: "image/jpeg",
   json: "application/json",
+  m4a: "audio/mp4",
   mov: "video/quicktime",
+  mp3: "audio/mpeg",
   mp4: "video/mp4",
+  oga: "audio/ogg",
+  ogg: "audio/ogg",
+  opus: "audio/ogg",
   pdf: "application/pdf",
   png: "image/png",
   svg: "image/svg+xml",
   txt: "text/plain",
+  wav: "audio/wav",
   webm: "video/webm",
   webp: "image/webp",
 };

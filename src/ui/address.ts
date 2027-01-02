@@ -6,7 +6,7 @@
 // Folders that are only open to reveal a result are not part of the address;
 // they follow from the search.
 import type { Features } from "../content/features.ts";
-import { canonical, isMedium, PAGE } from "../content/paths.ts";
+import { AUDIO, canonical, isMedium, PAGE } from "../content/paths.ts";
 import type { Node } from "../content/tree.ts";
 
 type Values = Record<string, string | undefined>;
@@ -29,8 +29,11 @@ export function stringifySearch(values: Values) {
 
 export type Address = { open: string[]; query: string; result: number; full: string | null };
 
+/** Sounds have nothing to see in a dialog. */
+const isVisible = (path: string) => isMedium(path) && !AUDIO.test(path);
+
 /** What the dialog shows for an entry, if it can be in one. */
-export const fullOf = ({ kind, url, raw }: Node) => (kind === "note" ? url : raw && isMedium(raw) ? raw : null);
+export const fullOf = ({ kind, url, raw }: Node) => (kind === "note" ? url : raw && isVisible(raw) ? raw : null);
 
 export const canFill = ({ full, live }: Features, url: string) => full && (live || !PAGE.test(url));
 
@@ -53,7 +56,7 @@ export function readAddress(urls: string[], pathname: string, search: Values, mo
   const shown = canonical(`/${full.replace(/^\/+|\/+$/g, "")}`);
   const note = follow(`${shown}/`);
   return {
-    full: isMedium(shown) ? shown : known.has(note) ? note : null,
+    full: isVisible(shown) ? shown : known.has(note) ? note : null,
     open: named ? urls.filter((url) => named.has(url)) : pathTo(urls, follow(canonical(pathname))),
     query: q,
     result: Math.max(0, (Number.parseInt(result, 10) || 1) - 1),
