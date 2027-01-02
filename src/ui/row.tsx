@@ -284,7 +284,8 @@ function Details({ node, view, children: summary }: { node: Node; view: View; ch
         {metadata}
         {!isFolder && content}
         {node.raw && (
-          <p className="original">
+          // The player of a video or sound has this link itself, once there are scripts.
+          <p className="original" data-kind={node.kind}>
             <a href={node.raw}>Original</a>
           </p>
         )}

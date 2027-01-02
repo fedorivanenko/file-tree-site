@@ -22,11 +22,12 @@ export function renderMedia({ raw, width, height }: Target, alt: string) {
   const size = width && height ? ` width="${width}" height="${height}"` : "";
   if (PAGE.test(raw)) return renderPage({ url: raw, raw }, alt);
   if (VIDEO.test(raw)) {
+    // With scripts it gets controls that look like the page; see ui/media-player.ts.
     // Every page has the whole tree, so nothing is loaded before its entry opens; see tree.tsx.
-    return `<video src="${escape(raw)}" aria-label="${escape(alt)}"${size} controls playsinline preload="none"></video>`;
+    return `<media-player><video src="${escape(raw)}" aria-label="${escape(alt)}"${size} controls playsinline preload="none"></video></media-player>`;
   }
   if (AUDIO.test(raw)) {
-    return `<audio src="${escape(raw)}" aria-label="${escape(alt)}" controls preload="none"></audio>`;
+    return `<media-player><audio src="${escape(raw)}" aria-label="${escape(alt)}" controls preload="none"></audio></media-player>`;
   }
   return `<img src="${escape(raw)}" alt="${escape(alt)}"${size} loading="lazy">`;
 }

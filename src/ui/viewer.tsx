@@ -25,8 +25,10 @@ export function Viewer({ url, node, onClose }: { url: string; node?: Node; onClo
           {node && <div className="content prose" dangerouslySetInnerHTML={{ __html: node.html }} />}
         </article>
       ) : VIDEO.test(url) ? (
-        // biome-ignore lint/a11y/useMediaCaption: there is no text to show
-        <video className="viewer" src={url} aria-label={name} controls playsInline preload="metadata" />
+        <media-player class="viewer" key={url}>
+          {/* biome-ignore lint/a11y/useMediaCaption: there is no text to show */}
+          <video src={url} aria-label={name} controls playsInline preload="metadata" />
+        </media-player>
       ) : PAGE.test(url) ? (
         <iframe className="viewer" src={url} title={name} sandbox="allow-scripts" />
       ) : (

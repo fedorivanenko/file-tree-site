@@ -680,9 +680,9 @@ test("sounds play in the tree and in texts", async () => {
   const { nodes } = await loadSite(db, "drafts");
   const song = nodes.find(({ path }) => path === "song.mp3");
   assert.equal(song?.kind, "audio");
-  assert.match(song?.html ?? "", /^<audio src="\/song.mp3" [^>]*controls preload="none"><\/audio>$/);
+  assert.match(song?.html ?? "", /^<media-player><audio src="\/song.mp3" [^>]*controls preload="none"><\/audio><\/media-player>$/);
   // Without a link around it, which would get in the way of its controls.
-  assert.match(nodes.find(({ path }) => path === "note")?.html ?? "", /<p><audio src="\/media\/My-clip.mp3" aria-label="Clip"/);
+  assert.match(nodes.find(({ path }) => path === "note")?.html ?? "", /<p><media-player><audio src="\/media\/My-clip.mp3" aria-label="Clip"/);
 });
 
 test("sounds from before they played get a new address, unless it is taken", async () => {

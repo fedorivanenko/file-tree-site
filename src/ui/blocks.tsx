@@ -40,11 +40,15 @@ function Media({ node, path, selected }: Pick<BlockObjectRenderProps, "node" | "
       {PAGE.test(url) ? (
         <Page src={src} alt={alt} onResize={selected ? onResize : undefined} />
       ) : VIDEO.test(url) ? (
-        // biome-ignore lint/a11y/useMediaCaption: editor preview of a user file without a caption track
-        <video src={url} aria-label={alt} controls playsInline preload="metadata" />
+        <media-player key={url}>
+          {/* biome-ignore lint/a11y/useMediaCaption: editor preview of a user file without a caption track */}
+          <video src={url} aria-label={alt} controls playsInline preload="metadata" />
+        </media-player>
       ) : AUDIO.test(url) ? (
-        // biome-ignore lint/a11y/useMediaCaption: editor preview of a user file without a caption track
-        <audio src={url} aria-label={alt} controls preload="metadata" />
+        <media-player key={url}>
+          {/* biome-ignore lint/a11y/useMediaCaption: editor preview of a user file without a caption track */}
+          <audio src={url} aria-label={alt} controls preload="metadata" />
+        </media-player>
       ) : (
         <img src={url} alt={alt} draggable={false} />
       )}
