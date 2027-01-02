@@ -6,17 +6,21 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, wri
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
+import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { firstRun } from "../cli/first-run.ts";
 import { bundleForNetlify, bundleForVercel } from "../cli/hosts/bundle.ts";
 import { ROOT } from "../cli/config.ts";
 import { stretch } from "../src/auth/password.ts";
 import { acceptInvite, readSalt } from "../src/auth/people.ts";
-import { publish } from "../src/content/changes.ts";
-import { finishUpload, startUpload } from "../src/content/uploads.ts";
-import { user } from "../src/db/schema.ts";
+import * as content from "../src/content/changes.ts";
+import { addFile, finishUpload, startUpload } from "../src/content/uploads.ts";
+import { entry, user } from "../src/db/schema.ts";
 import { createPlatform, type Host } from "../src/platform/serverless.ts";
+import { copyPublished, writeStatic } from "../cli/static.ts";
 import { startLibsql } from "./libsql-server.ts";
+import { create, createPlatform as createLocal, person, publish } from "./setup.ts";
+import { block, link, text } from "./text.ts";
 
 const TOKEN = "database-token";
 const PASSWORD = "a long password for tests";
@@ -118,7 +122,7 @@ for (const host of ["vercel", "netlify"] as const) {
     assert.equal((await ask(`/api/upload/${id}/1`, { method: "PUT", body: video.subarray(0, part) })).status, 401);
     await finishUpload(platform, owner, id, tags);
     assert.notEqual((await ask("/demo.mp4")).status, 200, "a draft at first");
-    await publish(platform, owner, id, 0);
+    await content.publish(platform, owner, id, 0);
     const whole = await ask("/demo.mp4");
     assert.ok(Buffer.from(await whole.arrayBuffer()).equals(video));
     const some = await ask("/demo.mp4", { headers: { range: "bytes=3999998-4000002" } });
@@ -130,7 +134,10 @@ for (const host of ["vercel", "netlify"] as const) {
 test("the demo as files: every link leads to one of them, below its address", () => {
   const out = mkdtempSync(path.join(tmpdir(), "file-tree-site-static-"));
   after(() => rmSync(out, { recursive: true, force: true }));
-  execFileSync("node", ["cli/static.ts", out, "--at", "https://name.example/project/"], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] });
+  execFileSync("node", ["cli/site.ts", "static", out, "--from", "content", "--from", "demo", "--at", "https://name.example/project/"], {
+    cwd: ROOT,
+    stdio: ["ignore", "ignore", "inherit"],
+  });
   const files = readdirSync(out, { recursive: true, encoding: "utf8" });
   const pages = files.filter((file) => file.endsWith(".html"));
   for (const name of ["index.html", "404.html", "listening/index.html", "life.mp4", "media/clip.mp3", "feed.xml", "api/preview.png"])
@@ -147,4 +154,62 @@ test("the demo as files: every link leads to one of them, below its address", ()
   const nodes = JSON.parse(readFileSync(path.join(out, "site.json"), "utf8")) as { url: string; passages: string[] }[];
   // What search looks through.
   assert.match(nodes.find(({ url }) => url === "/listening/")?.passages.join() ?? "", /A sound inside a note/);
+});
+
+test("a site as files: what visitors see and its settings, nothing else", async () => {
+  const { platform } = await createLocal();
+  const { db } = platform;
+  const editor = person("editor");
+  const bytes = (data: string) => new TextEncoder().encode(data).buffer;
+  const save = async (path: string, ...lines: Parameters<typeof block>[0][]) => {
+    const [{ id, edits }] = await db.select().from(entry).where(eq(entry.path, path));
+    await content.saveDraft(platform, editor, { id, edits, text: text(lines.map((line) => block(line))) });
+    return id;
+  };
+  for (const path of ["open/", "open/note", "closed/", "closed/inside", "draft", "taken"]) await create(platform, editor, path);
+  for (const [folder, name] of [
+    ["open/", "shown.pdf"],
+    ["closed/", "buried.pdf"],
+    ["open/", "waiting.pdf"],
+  ])
+    await addFile(platform, editor, { folder, name, type: "application/pdf" }, bytes(`data of ${name}`));
+  await save("closed/inside", ["PRIVATE buried"]);
+  await save("draft", ["PRIVATE draft"]);
+  await save("open/note", ["Public words ", link("one", "/draft"), link("two", "/taken"), link("three", "/open/shown.pdf"), link("four", "/gone.pdf")]);
+  for (const path of ["open/", "open/note", "open/shown.pdf", "closed/inside", "closed/buried.pdf"]) await publish(platform, path);
+  const id = await save("open/note", ["PRIVATE edit"]);
+  await content.rename(platform, editor, id, "renamed");
+  // Something public now has the address of something hidden.
+  const [hidden] = await db.select().from(entry).where(eq(entry.path, "taken"));
+  await content.rename(platform, editor, hidden.id, "elsewhere");
+  const [pdf] = await db.select().from(entry).where(eq(entry.path, "open/shown.pdf"));
+  await content.rename(platform, editor, pdf.id, "named.pdf");
+  await create(platform, editor, "taken");
+  await publish(platform, "taken");
+  const owner = person("owner");
+  await content.setSiteMetadata(platform, owner, { title: "My own title", description: "About it", image: "" });
+  await content.setDomain(platform, owner, "old.example");
+  await content.setFeature(platform, owner, "theme", "off");
+
+  const out = mkdtempSync(path.join(tmpdir(), "file-tree-site-static-"));
+  after(() => rmSync(out, { recursive: true, force: true }));
+  const { missing } = await writeStatic(out, "https://new.example/below/", (to) => copyPublished(platform, to));
+  assert.deepEqual(missing, []);
+  const files = readdirSync(out, { recursive: true, withFileTypes: true }).filter((file) => file.isFile());
+  for (const file of files) {
+    const at = path.join(file.parentPath, file.name);
+    assert.doesNotMatch(at, /closed|inside|buried|draft|waiting|elsewhere|hidden/);
+    if (!at.includes(`${path.sep}assets${path.sep}`))
+      assert.doesNotMatch(readFileSync(at, "latin1"), /PRIVATE|buried|waiting|elsewhere|old\.example|127\.0\.0\.1/, at);
+  }
+  const read = (name: string) => readFileSync(path.join(out, name), "utf8");
+  const page = read("open/renamed/index.html");
+  assert.match(page, /Public words/);
+  assert.match(page, /href="\/below\/open\/named\.pdf"/);
+  const [note] = (JSON.parse(read("site.json")) as { url: string; html: string }[]).filter(({ url }) => url === "/open/renamed/");
+  assert.doesNotMatch(note.html, /href="[^"]*(draft|taken|elsewhere|gone)/, "links to what is hidden lead nowhere");
+  for (const name of ["named", "shown"]) assert.equal(read(`open/${name}.pdf`), "data of shown.pdf", "at its old address too");
+  assert.match(read("open/note/index.html"), /url=\/below\/open\/renamed\//, "the old address sends people on");
+  assert.match(read("index.html"), /<title>My own title/);
+  assert.match(read("index.html"), /https:\/\/new\.example\/below\//);
 });

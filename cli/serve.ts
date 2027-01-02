@@ -15,7 +15,9 @@ const db = await createDb(env);
 await migrate(db, { migrationsFolder: path.join(ROOT, "migrations") });
 const token = await firstRun({ db: db as unknown as Db, files: createFiles(env) }, env.SEED_DIRECTORY);
 
-const built = path.join(ROOT, "dist/server/server.js");
+/** Where the build is. */
+const DIST = path.join(ROOT, env.SITE_OUT ?? "dist");
+const built = path.join(DIST, "server/server.js");
 const app = (await import(built)).default as { fetch(request: Request): Promise<Response> };
 
 // Without a proxy in front, what visitors claim about their address or domain
@@ -47,7 +49,7 @@ const server = serve({
       headers.set("cache-control", "public, max-age=31536000, immutable");
       return new Response(response.body, { status: 200, headers });
     },
-    staticMiddleware({ dir: path.join(ROOT, "dist/client") }),
+    staticMiddleware({ dir: path.join(DIST, "client") }),
   ],
   fetch(request) {
     request.headers.set(ADDRESS_HEADER, addressOf(request) ?? "");

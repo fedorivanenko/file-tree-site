@@ -30,7 +30,15 @@ test("sites have different search limits unless they say so", () => {
 });
 
 test("commands for an online site refuse to guess which one", () => {
-  for (const args of [["deploy"], ["domain", "add", "example.com"], ["invite"], ["password", "a@example.com"], ["export", "x"], ["import", "x"]]) {
+  for (const args of [
+    ["deploy"],
+    ["domain", "add", "example.com"],
+    ["invite"],
+    ["password", "a@example.com"],
+    ["export", "x"],
+    ["import", "x"],
+    ["static", "x", "--at", "https://example.com"],
+  ]) {
     const { status, stderr } = site(...args);
     assert.equal(status, 1, args.join(" "));
     assert.match(stderr, /Say which site/, args.join(" "));
@@ -44,6 +52,11 @@ test("wrong combinations and names are refused", () => {
   assert.match(site("invite", "--site", "a", "--local").stderr, /not both/);
   assert.match(site("import", "x", "--all").stderr, /only works with deploy/);
   assert.match(site("dev", "--site", "a").stderr, /does not work with dev/);
+  assert.match(site("export", "x", "--local", "--at", "https://example.com").stderr, /only work with static/);
+  assert.match(site("static", "x", "--local", "--from", "y", "--at", "https://example.com").stderr, /not several/);
+  assert.match(site("static", "x", "--from", "content").stderr, /add --at/);
+  assert.match(site("static", "x", "--from", "content", "--at", "example.com").stderr, /not an address/);
+  assert.match(site("static", "x", "--from", "no-such-folder", "--at", "https://example.com").stderr, /There is no folder/);
 });
 
 test("nothing that is typed can become a command on a server", () => {

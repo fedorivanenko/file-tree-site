@@ -49,7 +49,7 @@ pnpm dev
 
 Both commands seed an empty site from `content/`. Once the site is seeded, changing those files doesn't change the database. Run `pnpm dev --ai` to enable search by meaning locally.
 
-The [online demo](https://fedorivanenko.github.io/file-tree-site/) shows the same content, but only for reading. It is a copy of the site as plain files, so nobody can log in, and search finds words but not meaning. `node cli/static.ts <folder> --at https://name.github.io/project/` writes these files, and every push to `main` updates them on GitHub Pages.
+The [online demo](https://fedorivanenko.github.io/file-tree-site/) shows the same content, but only for reading. It is a copy of the site as plain files, so nobody can log in, and search finds words but not meaning. Every push to `main` updates it on GitHub Pages. You can [do the same with your own site](#static-sites).
 
 ## How the site works
 
@@ -119,6 +119,20 @@ pnpm site domain add example.com --site my-site
 To update a site to a new [release](https://github.com/fedorivanenko/file-tree-site/releases), get the new code and run the same deploy command. During the alpha, read the release notes and make a backup first.
 
 Use the CLI to deploy, rather than connecting the repository directly to a hosting provider. Deployment also applies database migrations. Afterwards, `pnpm site verify --site my-site` checks the public page, and `pnpm site doctor --site my-site` checks the configuration and database.
+
+### Static sites
+
+If you only want to show a site, you can write it as plain files and put them on any web server, such as GitHub Pages:
+
+```sh
+pnpm site static ../public --site my-site --at https://example.com/
+```
+
+`--at` is the address where the files will be, which can also be below a domain, like `https://name.github.io/project/`. Instead of `--site`, use `--local` for the site on your computer, or `--from <folder>` for a folder made with `export`. Repeat `--from` to combine several folders.
+
+Only what visitors can see is included. Drafts, hidden entries, accounts and history are left out. With `--site` and `--local`, the title, description, social image and features you chose on the admin page are included too, and old addresses lead to where things are now; an export contains neither. Reading, playing, downloading, searching for words and the RSS feed all work. Logging in, editing, agents and search by meaning need a server.
+
+The files don't change when the site does, so run the command again, into an empty folder, to update them. On Railway and a VPS, run `export` in the container first and use `--from`.
 
 ### Docker without the setup CLI
 
