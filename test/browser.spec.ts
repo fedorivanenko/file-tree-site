@@ -5,7 +5,7 @@ import { mkdir, writeFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { type Page, expect, test } from "@playwright/test";
+import { type Locator, type Page, expect, test } from "@playwright/test";
 
 let origin: string;
 let server: ChildProcess;
@@ -818,10 +818,7 @@ async function checkSiteMetadata(page: Page) {
   expect((await downloading).suggestedFilename()).toBe("tone.wav");
   await expect(tone.getByRole("link", { name: "Original" })).toBeHidden();
   await play.click();
-  const state = () => player.evaluate(({ paused, ended, error }: HTMLAudioElement) => ({ paused, ended, problem: error?.message ?? null }));
-  await expect.poll(state).toEqual({ paused: false, ended: false, problem: null });
-  await expect(tone.getByRole("button", { name: "pause", exact: true })).toBeVisible();
-  await expect.poll(() => player.evaluate((audio: HTMLAudioElement) => audio.currentTime)).toBeGreaterThan(0);
+  if (await isPlaying(player)) await expect(tone.getByRole("button", { name: "pause", exact: true })).toBeVisible();
   await tone.locator(".name").first().click();
   await expect(position).toBeHidden();
   expect(await player.evaluate((audio: HTMLAudioElement) => audio.paused)).toBe(true);
@@ -833,7 +830,7 @@ async function checkSiteMetadata(page: Page) {
   await expect(tone.getByText("can’t be played")).toBeVisible();
   await page.unroute("**/tone.wav");
   await play.click();
-  await expect.poll(state).toEqual({ paused: false, ended: false, problem: null });
+  await isPlaying(player);
   await expect(tone.getByText("/ 0:20")).toBeVisible();
   await tone.locator(".name").first().click();
 
@@ -877,7 +874,18 @@ async function checkSiteMetadata(page: Page) {
   const clip = text.locator("audio");
   await expect.poll(() => clip.evaluate((audio: HTMLAudioElement) => Math.round(audio.currentTime))).toBe(10);
   await text.getByRole("button", { name: "play", exact: true }).click();
-  await expect.poll(() => clip.evaluate((audio: HTMLAudioElement) => audio.paused)).toBe(false);
+  await isPlaying(clip);
+}
+
+/** Waits until a sound plays. False where Firefox can't play any because there are no speakers, as on CI. */
+async function isPlaying(sound: Locator) {
+  const state = () =>
+    sound.evaluate(({ paused, currentTime, error }: HTMLAudioElement) => {
+      if (error) return error.message === "OnMediaSinkAudioError" ? "no speakers" : error.message;
+      return paused ? "paused" : currentTime > 0 ? "playing" : "starting";
+    });
+  await expect.poll(state).toMatch(/^(playing|no speakers)$/);
+  return (await state()) === "playing";
 }
 
 /** A WAV file with 8-bit samples. */
