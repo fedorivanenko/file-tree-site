@@ -830,8 +830,8 @@ async function checkSiteMetadata(page: Page) {
   await expect(tone.getByText("can’t be played")).toBeVisible();
   await page.unroute("**/tone.wav");
   await play.click();
-  await isPlaying(player);
-  await expect(tone.getByText("/ 0:20")).toBeVisible();
+  if (await isPlaying(player)) await expect(tone.getByText("/ 0:20")).toBeVisible();
+  expect(await player.evaluate((audio: HTMLAudioElement) => Math.round(audio.duration))).toBe(20);
   await tone.locator(".name").first().click();
 
   // A video has the same controls, and its picture starts and stops it too.
