@@ -296,6 +296,8 @@ for (const [name, width] of [
   });
 }
 test("save and publish an inline edit", async ({ page, browser }) => {
+  // It goes through all of editing, one thing after the other.
+  test.setTimeout(90_000);
   await page.goto(origin + invite);
   await page.getByLabel("Name").fill("Editor");
   await page.getByLabel("Email").fill("editor@example.com");
@@ -809,6 +811,7 @@ async function checkSiteMetadata(page: Page) {
   await expect(tone.getByText("0:00 / 0:20")).toBeVisible();
   await position.press("End");
   await expect(tone.getByText("0:20 / 0:20")).toBeVisible();
+  expect(await player.evaluate((audio: HTMLAudioElement) => audio.error && `${audio.error.code} ${audio.error.message}`)).toBe(null);
   await position.press("Home");
   const downloading = page.waitForEvent("download");
   await tone.getByRole("link", { name: "Download" }).click();
@@ -820,6 +823,18 @@ async function checkSiteMetadata(page: Page) {
   await tone.locator(".name").first().click();
   await expect(position).toBeHidden();
   expect(await player.evaluate((audio: HTMLAudioElement) => audio.paused)).toBe(true);
+
+  // After a problem, the button tries again.
+  await tone.locator(".name").first().click();
+  await page.route("**/tone.wav", (route) => route.fulfill({ status: 404, body: "" }));
+  await player.evaluate((audio: HTMLAudioElement) => audio.load());
+  await play.click();
+  await expect(tone.getByText("can’t be played")).toBeVisible();
+  await page.unroute("**/tone.wav");
+  await play.click();
+  await expect(tone.getByText("/ 0:20")).toBeVisible();
+  await expect.poll(() => player.evaluate((audio: HTMLAudioElement) => audio.paused)).toBe(false);
+  await tone.locator(".name").first().click();
 
   // A video has the same controls, and its picture starts and stops it too.
   const choosing = page.waitForEvent("filechooser");
